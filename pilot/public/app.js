@@ -141,33 +141,97 @@ function card(p) {
 }
 function showExamples() {
   $("#examples").innerHTML =
-    `<h2>${tested ? "Mức độ phù hợp với bạn" : "Bạn thích ở cùng ai?"}</h2>
- <p>4 hồ sơ minh họa với ảnh tạo bằng AI. ${tested ? "Điểm tạm tính theo 3 lựa chọn ở trên." : "Chọn một người để xem cách so sánh."}</p>
+    `<h2>${tested ? "Mức độ phù hợp với bạn" : "Bạn hợp với ai?"}</h2>
+ <p>Bốn hồ sơ minh họa, ảnh tạo bằng AI. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một người để xem cách so sánh."}</p>
  <div class="grid">${[...examples]
    .sort((a, b) => (tested ? match(b).score - match(a).score : 0))
    .map(card)
    .join("")}</div>`;
 }
+const placeIds=[0,1,7,11]
+function districts(){
+ return `<section class="districts"><h2>Tìm bạn theo khu vực</h2><div>${placeIds.map((id,i)=>btn('district','<span class="district d'+i+'"></span>'+fields.area[1][id]+'<b>→</b>','',id)).join('')}</div></section>`
+}
+function mast(){
+ return `<section class="mast"><div class="wrap">
+ <div class="location">${pin} Hà Nội</div>
+ <h1>Tìm bạn ở ghép<br>hợp nhịp sống</h1>
+ <p>${me?'Chưa có thành viên khác để ghép. Mời bạn bè cùng khám phá xem hai bạn hợp nhau đến đâu.':'Từ giờ đi ngủ đến cách chia tiền nhà, tìm người hợp với cách bạn sống mỗi ngày.'}</p>
+ ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp →','ghost'):''}</div></section>`
+}
+function siteEnd(){
+ $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
+ <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
+ <div><b>Sống chung</b>${btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
+ <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Hỏi Mướp')+btn('safety','An toàn và riêng tư')}</div></div>
+ ${btn('assistant','<img src="/muop.svg" alt=""><span>Hỏi Mướp</span>','launcher')}`
+ $('.launcher').setAttribute('aria-label','Hỏi trợ lý Mướp')
+}
+function landing(){
+ main.innerHTML=mast()+`<div class="wrap"><form id="try">${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
+ <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
+ ${districts()}<section id="examples"></section>
+ <section id="how"><h2>Từ người lạ đến bạn cùng nhà</h2>
+ <div class="steps"><div><h3>Tạo hồ sơ</h3>Chọn khu vực, ngân sách và thói quen của bạn. Bạn có thể dùng biệt danh.</div>
+ <div><h3>Tìm điểm chung</h3>So sánh nếp sống của cả hai và xem điều gì cần trao đổi thêm.</div>
+ <div><h3>Ngỏ lời kết nối</h3>Trò chuyện khi cả hai đồng ý. Hẹn gặp ở nơi công cộng trước khi quyết định.</div></div>${go}</section></div>`
+ showExamples()
+}
+const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
+function runSearch(criteria){
+ if(me){
+   filter=criteria;filtersOpen=false;page='discover';render()
+   scrollTo(0,0)
+ }else{
+   for(const [k,v] of Object.entries(criteria))choice[k]=+v
+   tested=true;landing();$('#examples').scrollIntoView()
+ }
+}
+function assistant(){
+ const town=fields.area[1][me?.area??choice.area]
+ open(`<section id="muop"><div class="muHead"><img src="/muop.svg" alt=""><div><h2>Mướp</h2><small>Trợ lý ở ghép</small></div></div>
+ <div class="thread" role="log" aria-label="Trao đổi với Mướp"><p>Chào bạn, mình là Mướp! Bạn muốn tìm bạn ở ghép ở đâu? Thử nhập “Cầu Giấy dưới 3 triệu” nhé.</p>
+ <div class="quick">${['Tìm bạn ở '+town,'Cách tính điểm','Xem lời mời','Soạn lời chào','Chia chi phí','Gặp mặt an toàn'].map(t=>btn('quick',t)).join('')}</div></div>
+ <form id="ask"><input aria-label="Hỏi Mướp" autocomplete="off" required maxlength="180" name="question" placeholder="Hỏi Mướp…"><button aria-label="Gửi câu hỏi">${icon('M4 4L22 12L4 20L7 12ZM7 12H21')}</button></form></section>`,false)
+}
+function respond(text){
+ const q=normalize(text),thread=$('.thread')
+ const action=(a,t,id='')=>btn('muAction',t,'',a+':'+id)
+ let area=fields.area[1].findIndex(v=>q.includes(normalize(v)))
+ let price=q.match(/(\d+(?:[.,]\d+)?)\s*(?:trieu|tr|cu)|(?:duoi|<=?|toi da)\s*(\d+(?:[.,]\d+)?)/)
+ const units=Number((price?.[1]||price?.[2]||'0').replace(',','.'))*2
+ const budget=me&&/duoi|<(?![=])/.test(q)?Math.ceil(units)-2:Math.floor(units)-1
+ let answer
+ if(/soan|loi chao|mo loi|bat chuyen/.test(q)){
+ const draft='Chào bạn! Mình đang tìm bạn ở ghép tại '+fields.area[1][me?.area??choice.area]+'. Bạn dự định chuyển vào khi nào và thường sinh hoạt theo lịch nào nhỉ?'
+ answer='<textarea aria-label="Bản nháp lời chào" rows="4">'+draft+'</textarea>'+action('copy','Sao chép lời chào')
+ }else if(/an toan|gap mat|lua dao|chuyen tien/.test(q))answer=guides[5][1]
+ else if(/diem|tuong thich|cach ghep/.test(q))answer='Điểm càng cao, nếp sống càng gần nhau. Bản ghép thử chỉ dùng khu vực, ngân sách và giờ ngủ. '+guides[1][1]+action('help','Tìm hiểu thêm')
+ else if(/chia|chi phi|tinh tien/.test(q))answer='Nhập tiền nhà, điện nước và số người để chia đều chi phí mỗi tháng.'+action('bill','Tính chi phí')
+ else if(/loi moi|luot moi|ket noi|da luu|nhan tin/.test(q))answer=me?'Bạn có '+people.filter(p=>p.received&&!p.sent).length+' lời mời mới và '+people.filter(p=>p.saved).length+' hồ sơ đã lưu.'+action('connections','Xem kết nối'):'Đăng nhập để xem lời mời và trò chuyện với người đã kết nối.'+action('login','Đăng nhập')
+ else if(/an ho so|rieng tu/.test(q))answer=guides[3][1]+' '+guides[4][1]
+ else if(/ho so|dang ky/.test(q))answer=me?'Bạn có thể sửa thông tin, ảnh và thói quen ở đây.'+action('edit','Sửa hồ sơ'):'Tạo hồ sơ để xem thành viên thật và so sánh nếp sống.'+action('join','Tạo hồ sơ')
+ else if(price&&(budget<0||budget>23))answer='Bạn có thể chọn từ 0,5 đến 12 triệu đồng mỗi tháng, theo từng mức 500 nghìn.'
+ else if(area>=0||price||/tim ban/.test(q)){
+ const criteria={}
+ if(area>=0)criteria.area=String(area)
+ if(price)criteria.budget=String(budget)
+ const description=[area>=0?fields.area[1][area]:'',price?(me?'tối đa ':'')+fields.budget[1][budget]:''].filter(Boolean).join(', ')
+ answer=me?(!people.length?'Chưa có thành viên khác để ghép. Bạn có thể mời bạn bè cùng tham gia.'+action('share','Mời bạn bè'):'Tìm trong '+people.length+' hồ sơ đang hiển thị'+(description?' với lựa chọn '+description:'')+'?'+action('search','Xem kết quả',encodeURIComponent(JSON.stringify(criteria)))):'Ghép thử với 4 hồ sơ minh họa, dùng '+(description||'lựa chọn hiện tại')+'. Các mục còn lại giữ theo trang chủ.'+action('search','Ghép thử',encodeURIComponent(JSON.stringify(criteria)))
+ }else answer='Mình hỗ trợ tìm theo khu vực ở Hà Nội và ngân sách, giải thích điểm hoặc soạn lời chào. Bạn thử “Hà Đông 2,5 triệu” nhé!'+action('help','Mở trợ giúp')
+ thread.insertAdjacentHTML('beforeend','<p class="mine">'+esc(text)+'</p><div class="reply">'+answer+'</div>')
+ thread.scrollTop=thread.scrollHeight
+}
 function render() {
+ siteEnd()
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
  ${
    me
      ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("logout", "Đăng xuất", "logout")}`
-     : btn("how", "Cách ghép đôi", "wide") + btn("login", "Đăng nhập") + go
+     : btn("how", "Cách ghép đôi", "wide") + btn("help","Trợ giúp","wide") + btn("login", "Đăng nhập") + go
  }</nav>`;
   if (me) return dashboard();
-  main.innerHTML = `<div class="hero"><div class="photo"></div><div class="wrap">
- <div class="location">${pin} Hà Nội</div><h1>Tìm bạn ở ghép<br><em>hợp nhịp sống.</em></h1>
- <p>Tìm người cùng khu vực, vừa ngân sách và hợp với nếp sống của bạn.</p>
- </div></div>
- <div class="wrap"><form id="try">${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
- <button class="primary">Thử ghép đôi <span>→</span></button></form>
- <section id="examples"></section>
- <section id="how"><h2>Gặp bạn cùng nhà</h2>
- <div class="steps"><div><h3>01 &nbsp; Tạo hồ sơ</h3>Chia sẻ thói quen ở nhà và mức chi mỗi tháng. Bạn có thể dùng biệt danh.</div>
- <div><h3>02 &nbsp; So sánh hai chiều</h3>Xem điểm chung và những điều nên hỏi nhau trước khi quyết định.</div>
- <div><h3>03 &nbsp; Kết nối hai chiều</h3>Chỉ trò chuyện khi cả hai đồng ý. Hãy gặp ở nơi công cộng và đừng vội chuyển tiền.</div></div>${go}</section></div>`;
-  showExamples();
+ landing()
 }
 function dashboard() {
   if (page === "edit") {
@@ -183,7 +247,7 @@ function dashboard() {
         match(b).score - match(a).score,
     );
   if (page === "connections"&&!list.some(p=>p.saved||p.sent||p.received)){
- main.innerHTML='<div class="wrap panel"><h1>Kết nối</h1><div class="noResults"><h2>Bắt đầu từ một hồ sơ bạn quan tâm</h2><p>Lưu người bạn muốn tìm hiểu hoặc gửi lời mời để bắt đầu trò chuyện khi cả hai đồng ý.</p>'+btn('discover','Khám phá hồ sơ','primary')+btn('share','Mời bạn bè')+'</div>'+toolbox()+'</div>'
+ main.innerHTML='<div class="wrap panel"><h1>Kết nối</h1><div class="noResults connectionIntro"><img src="/muop.svg" width="88" alt=""><h2>Bắt đầu từ một hồ sơ bạn quan tâm</h2><p>Lưu người bạn muốn tìm hiểu hoặc gửi lời mời để bắt đầu trò chuyện khi cả hai đồng ý.</p>'+btn('discover','Khám phá hồ sơ','primary')+btn('share','Mời bạn bè')+'</div>'+toolbox()+'</div>'
  return
  }
   if (page === "connections") {
@@ -237,7 +301,7 @@ const countAnswers=p=>Object.keys(p.extra?.answers||{}).length
 function passport(p,own=false){
  const x=defaults(p)
  return `<article class="passport">
- <div class="scenery"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
+ <div class="scenery d${placeIds.includes(p.area)?placeIds.indexOf(p.area):2}"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
  <div class="passBody">
  ${p.bio?'<p class="about">'+esc(p.bio)+'</p>':''}
  <div class="facts"><span>${wallet}${moneyRange(p)}</span><span>${glyph.calendar}${x.move?'Từ '+esc(x.move.split('-').reverse().join('/')):'Ngày chuyển linh hoạt'}</span></div>
@@ -248,9 +312,6 @@ function passport(p,own=false){
 }
 function mySummary(){
  return `<section class="summary">${portrait(me)}<div><small>Hồ sơ của bạn</small><h3>${esc(me.name)}, ${me.age}</h3><div class="facts"><span>${pin}${fields.area[1][me.area]}</span><span>${wallet}${moneyRange(me)}</span></div></div>${btn('preview','Xem hồ sơ →','outline')}</section>`
-}
-function inviteBox(){
- return `<section class="welcome"><div><small>RoommateMatch Hà Nội</small><h2>Rủ bạn cùng thử<br>độ tương thích</h2><p>Chưa có hồ sơ khác để ghép. Mời một người bạn tham gia để so sánh thói quen sống của hai người.</p>${btn('share',glyph.share+' Mời bạn bè','primary')}</div><img src="/westlake.webp" alt="Hai người bạn ngắm Hồ Tây từ ban công lúc hoàng hôn"></section>`
 }
 const guides=[
  ['Làm sao để có thêm gợi ý?', 'Chọn Xóa bộ lọc để xem tất cả thành viên đang hiển thị. Nếu chưa có ai, bạn có thể gửi đường dẫn trang chủ cho bạn bè.'],
@@ -311,7 +372,7 @@ function discover(list){
  <label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Chỉ hiện người đạt điều kiện</label>${btn('reset','Xóa bộ lọc')}</form></details>`
  const results=`<section class="matches"><div class="toolsRow">${filters}<label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${list.length?'<h2>'+list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2><p>Thử nới ngân sách hoặc xem lại tất cả khu vực.</p>'+btn('reset','Xem tất cả hồ sơ','primary')+'</div>'}</section>`
- main.innerHTML='<div class="wrap panel discovery">'+warning+(people.length?title+results:inviteBox()+mySummary())+toolbox()+'</div>'
+ main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery">'+warning+(people.length?title+results:mySummary())+toolbox()+'</div>'
 }
 
 let googleReady = false,
@@ -859,6 +920,7 @@ document.addEventListener("submit", async (e) => {
   const f = e.target,
     b = Object.fromEntries(new FormData(f)),
     s = e.submitter;
+  if(f.id==='ask'){if(b.question.trim())respond(b.question.trim());f.reset();f.elements.question.focus();return}
   if (f.id === "filters") return;
   if (f.id === "try") {
     choice = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v]));
@@ -961,6 +1023,22 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+ if(a==='district')return runSearch({area:b.dataset.id})
+ if(a==='assistant')return assistant()
+ if(a==='safety')return open('<h2>An toàn và riêng tư</h2><p>'+guides[4][1]+'</p><p>'+guides[5][1]+'</p>')
+ if(a==='quick')return respond(b.textContent)
+ if(a==='muAction'){
+ const [task,data]=b.dataset.id.split(':')
+ if(task==='copy'){
+ const t=b.previousElementSibling
+ try{await navigator.clipboard.writeText(t.value);b.textContent='Đã sao chép'}catch{t.select();b.textContent='Chọn Sao chép trên thiết bị'}
+ return
+ }
+ modal.close()
+ if(task==='search')return runSearch(JSON.parse(decodeURIComponent(data)))
+ if(['edit','connections','join','login'].includes(task))return $('nav [data-a="'+task+'"]').click()
+ return openUtility(task)
+ }
  if(['preview','share','topics','nextTopic','bill','help'].includes(a))return openUtility(a)
  if(['sendLink','copyLink','copyTopic'].includes(a)){
  try{
