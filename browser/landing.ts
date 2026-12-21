@@ -35,6 +35,7 @@ export interface LandingState {
   quickSearchScope: "discover" | "listings" | "pass";
   sortSamples: "move" | "budget";
   savedOnly: boolean;
+  missingArea?: string;
   heroArea: LandingArea;
   heroMaxBudget: number;
   compareTab: LandingCompareTab;
@@ -444,6 +445,11 @@ function miniScoreRing(score: number): string {
 const savedSamples = new Set<string>();
 const heartIcon = '<path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/>';
 export function renderTryResults(): string {
+  if (landingState.missingArea && !landingState.savedOnly) {
+    return `<div class="lp-try-empty" role="status"><div><strong>Chưa có hồ sơ mẫu cho “${esc(landingState.missingArea)}”.</strong>
+    <p>Chọn một trong ba khu vực bên trên để xem ví dụ hoặc mở bảng tin phòng trọ.</p></div>
+    <a href="/?tin=all" data-page="listings" class="btn btn-primary">Xem phòng trọ</a></div>`;
+  }
   const matches = SAMPLE_PROFILES.filter(p =>
     landingState.savedOnly ? savedSamples.has(p.id) :
       p.area === landingState.heroArea && p.budgetMin <= landingState.heroMaxBudget
@@ -465,7 +471,7 @@ export function renderTryResults(): string {
       (p) => `<article class="lp-sample-card">
         <div class="lp-sample-top">
           <div class="lp-sample-identity">
-            <div class="initial-avatar ${p.age % 2 === 0 ? "blue" : "pink"}">${esc(initials(p.name))}</div>
+            <span aria-hidden="true" class="sample-portrait" style="background-position:${SAMPLE_PROFILES.indexOf(p)*12.5}% 50%"></span>
             <div>
               <div class="lp-sample-name-row">
                 <strong>${esc(p.name)}</strong>
@@ -724,8 +730,8 @@ export function renderLandingPage(): string {
       <div class="lp-container lp-header-inner">
         ${brandMarkup(true)}
         <nav class="lp-nav" aria-label="Điều hướng trang giới thiệu">
-          <a href="#cach-hoat-dong" class="lp-nav-link">Cách hoạt động</a>
-          <a href="/?tin=all" class="lp-nav-link" data-page="listings">Tìm trọ</a>
+          <a href="#cach-hoat-dong" class="lp-nav-link">Cách tìm bạn</a>
+          <a href="/?tin=all" class="lp-nav-link" data-page="listings">Phòng trọ</a>
           <a href="/?pass-do=all" class="lp-nav-link" data-page="pass-market">Chợ đồ cũ</a>
           <a href="/?auth=login" class="lp-nav-link" data-action="go-auth" data-mode="login">Đăng nhập</a>
           <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Đăng ký</a>
@@ -738,8 +744,8 @@ export function renderLandingPage(): string {
         </div>
       </div>
       <nav id="lp-mobile-drawer" class="lp-mobile-drawer" ${landingState.mobileMenuOpen ? "" : "hidden"} aria-label="Menu di động">
-        <a href="#cach-hoat-dong" class="lp-mobile-link" data-action="lp-close-menu">Cách hoạt động</a>
-        <a href="/?tin=all" class="lp-mobile-link" data-page="listings">Tìm trọ</a>
+        <a href="#cach-hoat-dong" class="lp-mobile-link" data-action="lp-close-menu">Cách tìm bạn</a>
+        <a href="/?tin=all" class="lp-mobile-link" data-page="listings">Phòng trọ</a>
         <a href="/?pass-do=all" class="lp-mobile-link" data-page="pass-market">Chợ đồ cũ</a>
         <a href="/?auth=login" class="lp-mobile-link" data-action="go-auth" data-mode="login">Đăng nhập</a>
       </nav>
@@ -750,8 +756,8 @@ export function renderLandingPage(): string {
       <section class="lp-hero">
         <div class="lp-container lp-hero-grid">
           <div class="lp-hero-copy">
-            <h1>Tìm bạn ở ghép<br><em>tại Hà Nội</em></h1>
-            <p class="lp-hero-lead">Chọn người cùng nếp sống, gần trường và vừa túi tiền.</p>
+            <h1>Tìm bạn ở ghép<br><em>tại Hà Nội.</em></h1>
+            <p class="lp-hero-lead">Tìm người ở cùng gần trường hoặc nơi làm việc, vừa ngân sách và hợp giờ giấc của bạn.</p>
             <form id="lp-quick-search" class="lp-quick-search" data-scope="${landingState.quickSearchScope}" aria-label="Tìm nhanh bạn ở ghép, phòng trọ hoặc đồ pass">
               <div class="lp-qs-tabs" role="tablist" aria-label="Chế độ tìm kiếm">
                 <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "discover"}" class="lp-qs-tab ${landingState.quickSearchScope === "discover" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="discover">${ico('<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M16 3a4 4 0 0 1 0 8m2 3q4 1 4 7"/>',21)}<span>Bạn ở ghép</span></button>
@@ -761,24 +767,21 @@ export function renderLandingPage(): string {
               <div class="lp-qs-row">
                 <input list="locations-hn" type="search" aria-label="Khu vực, trường học hoặc nhu cầu" name="q" maxlength="120" placeholder="${esc(QS_PLACEHOLDERS[landingState.quickSearchScope])}">
                 <datalist id="locations-hn">${[...LANDING_AREAS,"PTIT","Mộ Lao","Văn Quán","Triều Khúc","ĐH Kiến Trúc","ĐH Hà Nội"].map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>
-                <button type="submit" class="btn btn-primary" aria-label="Tìm ngay">${ico('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',21)}<span>Tìm ngay</span></button>
+                <button type="submit" class="btn btn-primary" aria-label="Tìm kiếm">${ico('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',21)}<span>Tìm kiếm</span></button>
               </div>
               <div class="lp-hero-chips" role="group" aria-label="Tìm nhanh theo trường đại học và khu vực">
-                <span class="lp-hero-chips-label">Gợi ý</span>
+                <span class="lp-hero-chips-label">Gần</span>
                 ${HERO_LANDMARK_CHIPS.slice(0,4).map(
-                  (c) => `<button type="button" class="lp-hero-chip" data-action="lp-hero-chip" data-query="${esc(c.query ?? c.label)}">${esc(c.label)}</button>`,
+                  (c) => `<button type="button" class="lp-hero-chip" data-action="lp-hero-chip" data-query="${esc(c.query ?? c.label)}">${esc(c.label.replace(/^Gần /,""))}</button>`,
                 ).join("")}
               </div>
             </form>
+            <a class="offer-link" href="/?tin=all" data-page="listings">Bạn có chỗ trống? <b>Đến bảng tin để đăng phòng →</b></a>
           </div>
           <div class="lp-hero-stage">
-            <div class="lp-photo-frame" style="background-image:url('${HERO_LQIP}')">
-              <picture>
-                <source srcset="/static/media/hero-morning-640.webp 640w, /static/media/hero-morning.webp 1280w" sizes="100vw" type="image/webp">
-                <img src="/static/media/hero-morning.jpg" width="1280" height="714" alt="Hai bạn trẻ Việt Nam trò chuyện cùng nhau trong phòng chung ngập nắng buổi sáng" fetchpriority="high" decoding="async">
-              </picture>
+            <div class="lp-photo-frame">
+              <img src="/static/media/hanoi-move.webp" width="1536" height="1024" alt="Hai bạn cùng phòng sắp xếp đồ trong ngày chuyển trọ tại Hà Nội" fetchpriority="high">
             </div>
-
           </div>
         </div>
 
@@ -787,8 +790,8 @@ export function renderLandingPage(): string {
           <section class="lp-try-panel" id="thu-loc" tabindex="-1" aria-label="Hồ sơ minh họa theo khu vực">
             <div class="lp-try-controls">
               <div class="lp-try-title-wrap">
-                <h2>Khám phá bạn ở ghép</h2>
-                <p>Hồ sơ minh họa theo khu vực. <a href="/?register=1" data-action="go-auth" data-mode="register">Tạo hồ sơ để tìm bạn</a></p>
+                <h2>Bạn ở ghép theo khu vực</h2>
+                <p>Hồ sơ mẫu theo khu vực. <a href="/?register=1" data-action="go-auth" data-mode="register">Tạo hồ sơ để tìm bạn</a></p>
               </div>
               <div class="sample-tools">
                 <button type="button" data-action="show-saved" aria-pressed="${landingState.savedOnly}">${ico(heartIcon,19)} Đã lưu (${savedSamples.size})</button>
@@ -797,8 +800,8 @@ export function renderLandingPage(): string {
               <div class="lp-try-inputs" ${landingState.savedOnly?"hidden":""}>
                 <div class="lp-area-group" id="lp-area-group" role="radiogroup" aria-label="Chọn khu vực tìm phòng">
                   ${LANDING_AREAS.map((area) => {
-                    const checked = landingState.heroArea === area;
-                    return `<button type="button" class="lp-area-btn ${checked ? "is-active" : ""}" role="radio" aria-checked="${checked}" tabindex="${checked ? "0" : "-1"}" data-action="lp-select-area" data-area="${esc(area)}">${esc(area)}</button>`;
+                    const checked = !landingState.missingArea && landingState.heroArea === area;
+                    return `<button type="button" class="lp-area-btn ${checked ? "is-active" : ""}" role="radio" aria-checked="${checked}" tabindex="${checked || (landingState.missingArea && area === LANDING_AREAS[0]) ? "0" : "-1"}" data-action="lp-select-area" data-area="${esc(area)}">${esc(area)}</button>`;
                   }).join("")}
                 </div>
                 <div class="lp-budget-control">
@@ -825,33 +828,30 @@ export function renderLandingPage(): string {
           </div>
           <div class="lp-eco-grid">
             <article class="lp-eco-card">
-              <div class="lp-eco-media" style="background-image:url('/static/media/bg-morning-apartment.webp')">
-                <span class="lp-eco-tag">Nếp sống hai chiều</span>
+              <div class="lp-eco-media" style="background-image:url('/static/media/hero-morning.webp')">
               </div>
               <div class="lp-eco-body">
-                <h3>Ghép bạn hai chiều và thử sống chung</h3>
-                <p>16 tình huống đời thực từ điều hòa mùa nóng, người yêu ghé phòng đến cách nhắc tiền — nói trước khi đặt cọc.</p>
-                <a href="/?register=1" class="lp-sample-link" data-action="go-auth" data-mode="register">Làm hồ sơ 2 phút</a>
+                <h3>Tìm người hợp nếp sống</h3>
+                <p>Hỏi trước về giờ ngủ, khách ghé thăm và cách chia tiền điện.</p>
+                <a href="/?register=1" class="lp-sample-link" data-action="go-auth" data-mode="register">Tạo hồ sơ</a>
               </div>
             </article>
             <article class="lp-eco-card">
               <div class="lp-eco-media" style="background-image:url('/static/media/bg-golden-terrace.webp')">
-                <span class="lp-eco-tag">Minh bạch điện nước</span>
               </div>
               <div class="lp-eco-body">
                 <h3>Tìm trọ, ở ghép và sang nhượng</h3>
-                <p>Tách rõ tiền phòng, cọc, giá điện nước, phí dịch vụ và tự đánh dấu những khoản còn thiếu để bạn nhớ hỏi chủ nhà.</p>
+                <p>So sánh giá phòng, tiền cọc và các khoản phải trả mỗi tháng.</p>
                 <a href="/?tin=all" class="lp-sample-link" data-page="listings">Xem bảng tin phòng</a>
               </div>
             </article>
             <article class="lp-eco-card">
               <div class="lp-eco-media" style="background-image:url('/static/media/bg-daylight-study.webp')">
-                <span class="lp-eco-tag">Pass đồ quanh khu</span>
               </div>
               <div class="lp-eco-body">
-                <h3>Chợ Pass đồ sinh viên quanh khu</h3>
-                <p>Nhượng lại bàn học, tủ lạnh mini, quạt, đệm hay đồ tặng miễn phí ngay trong quận — gặp trực tiếp xem đồ, không cọc mù.</p>
-                <a href="/?pass-do=all" class="lp-sample-link" data-page="pass-market">Dạo chợ Pass đồ</a>
+                <h3>Đồ dùng sinh viên</h3>
+                <p>Tìm bàn học, quạt hay tủ lạnh gần nơi ở. Xem đồ trước khi thanh toán.</p>
+                <a href="/?pass-do=all" class="lp-sample-link" data-page="pass-market">Xem chợ đồ cũ</a>
               </div>
             </article>
           </div>
@@ -862,7 +862,7 @@ export function renderLandingPage(): string {
       <section class="lp-compare-band lp-section-reveal" aria-labelledby="lp-compare-heading">
         <div class="lp-container">
           <div class="lp-compare-head">
-            <h2 id="lp-compare-heading">Biết hợp ở đâu. Biết cần bàn gì.</h2>
+            <h2 id="lp-compare-heading">Hai bạn có thể ở cùng nhau không?</h2>
             <p>Điểm tương thích tách rõ phần điều kiện cứng, thói quen hai chiều và các tình huống cần thống nhất trước khi chuyển vào.</p>
           </div>
 
@@ -939,7 +939,7 @@ export function renderLandingPage(): string {
               <img src="/static/media/closing-space.jpg" width="1440" height="804" alt="Không gian phòng khách chung ngập ánh nắng chiều ấm trong căn hộ tại Hà Nội" loading="lazy" decoding="async">
             </picture>
             <div class="lp-closing-overlay">
-              <h2 id="lp-closing-heading">Chọn người hợp nhịp trước khi chuyển vào ở chung.</h2>
+              <h2 id="lp-closing-heading">Tìm người ở cùng tại Hà Nội</h2>
               <a href="/?register=1" class="btn btn-hero-light lp-closing-cta" data-action="go-auth" data-mode="register">Bắt đầu tìm bạn ở ghép ${ico(ARROW_SVG, 16)}</a>
             </div>
           </div>
@@ -1028,10 +1028,10 @@ let revealObserver: IntersectionObserver | null = null;
 
 function updateAreaRadios(rootEl: HTMLElement): void {
   rootEl.querySelectorAll<HTMLButtonElement>("[data-action='lp-select-area']").forEach((btn) => {
-    const active = btn.dataset.area === landingState.heroArea;
+    const active = !landingState.missingArea && btn.dataset.area === landingState.heroArea;
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-checked", String(active));
-    btn.tabIndex = active ? 0 : -1;
+    btn.tabIndex = active || (landingState.missingArea && btn.dataset.area === LANDING_AREAS[0]) ? 0 : -1;
   });
 }
 
@@ -1172,7 +1172,8 @@ export function bindLandingBehaviors(
       const area = /ha dong|ptit|van quan|kien truc|mo lao/.test(normalized) ? "Hà Đông"
         : /cau giay|dich vong|mai dich/.test(normalized) ? "Cầu Giấy"
         : /thanh xuan|dh ha noi|trieu khuc|hanu/.test(normalized) ? "Thanh Xuân" : null;
-      if (area || !query) {
+      {
+        landingState.missingArea = area || !query ? undefined : query;
         if (area) landingState.heroArea = area;
         landingState.savedOnly = false;
         const saved = pageEl?.querySelector<HTMLElement>('[data-action="show-saved"]');
@@ -1294,6 +1295,7 @@ export function bindLandingBehaviors(
       event.stopPropagation();
       const area = trigger.dataset.area as LandingArea | undefined;
       if (!area || !LANDING_AREAS.includes(area)) return;
+      landingState.missingArea = undefined;
       landingState.heroArea = area;
       updateAreaRadios(rootEl);
       refreshTrySection(rootEl);
@@ -1398,6 +1400,7 @@ export function bindLandingBehaviors(
       }
       if (nextIdx >= 0) {
         event.preventDefault();
+        landingState.missingArea = undefined;
         landingState.heroArea = LANDING_AREAS[nextIdx];
         updateAreaRadios(rootEl);
         refreshTrySection(rootEl);
