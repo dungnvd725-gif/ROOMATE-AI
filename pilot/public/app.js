@@ -314,9 +314,63 @@ function showExamples() {
    .map(card)
    .join("")}</div>`;
 }
-const placeIds=[0,1,7,11]
+const placeIds=[0,1,7,11,2,3,4,5,8,10]
+const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Hồ Tây','Phố cổ Hà Nội','Nguyễn Trãi','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng']
+function areaCount(id){
+ return people.filter(p=>p.area===id).length
+}
+function districtButton(id,i){
+ const count=me?areaCount(id):0
+ const current=me?filter.area===String(id):tested&&choice.area===id
+ const subtitle=count?count+' hồ sơ đang hiển thị':landmarks[i]
+ return `<button type="button" data-a="district" data-id="${id}" ${current?'aria-current="true"':''}>
+ <span class="district"><span class="scene d${i}"></span></span>
+ <strong>${fields.area[1][id]}</strong><small>${subtitle}</small></button>`
+}
 function districts(){
- return `<section class="districts"><h2>Tìm bạn theo khu vực</h2><div>${placeIds.map((id,i)=>btn('district','<span class="district d'+i+'"></span>'+fields.area[1][id]+'<b>→</b>','',id)).join('')}</div></section>`
+ return `<section class="districts" id="areas" aria-labelledby="areaTitle">
+ <h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
+ <p>${me?'Chọn khu vực để tìm bạn ở ghép theo các tiêu chí đang chọn.':'Chọn một khu vực để ghép thử với 4 hồ sơ mẫu.'}</p>
+ <div class="areaGrid">${placeIds.map(districtButton).join('')}</div>
+ ${btn('allAreas','Xem tất cả khu vực '+icon('M6 9L12 15L18 9'),'moreAreas')}
+ <small class="areaNote">Ảnh minh họa tạo bằng AI${me&&people.length?' — Số hồ sơ theo khu vực được tính trước khi lọc.':''}</small>
+ </section>${benefits()}`
+}
+function allAreas(){
+ open('<h2>Chọn khu vực ở Hà Nội</h2><p>'+ (me?'Giữ các tiêu chí khác khi đổi khu vực.':'Ghép thử bằng hồ sơ minh họa.')+'</p><div class="areaList">'+fields.area[1].map((area,i)=>{
+ const count=areaCount(i)
+ return btn('district',area+(me&&count?'<small>'+count+' hồ sơ</small>':'<span>→</span>'),'',i)
+ }).join('')+'</div>')
+}
+function chooseDistrict(id){
+ if(modal.open)modal.close()
+ if(!me){
+  const form=$('#fast')
+  if(!trialMode&&form){
+   for(const key of ['budget','sleep'])if(form.elements[key].value!=='')choice[key]=+form.elements[key].value
+  }
+  runSearch({area:id})
+  $('#examples h2').textContent='Ghép thử tại '+fields.area[1][id]
+  return
+ }
+ const draft=queryDraft()
+ if(draft.error){note(draft.error);$('#phrase').focus();return}
+ quickResults({...draft.criteria,area:id})
+ $('.matches').scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})
+}
+const perks=[
+ ['3 tiêu chí','Ghép thử','Chọn khu vực, ngân sách mỗi tháng và giờ ngủ. Điểm ghép thử giúp bạn so sánh với bốn hồ sơ mẫu. Khi đăng nhập, điểm được tính theo thông tin chi tiết của cả hai người.'],
+ ['4 thói quen','Nếp sống','Bạn có thể chọn giờ ngủ, mức độ dọn dẹp, tần suất mời khách và thói quen nuôi thú cưng. Với từng mục, hãy đặt khoảng bạn chấp nhận và mức độ quan trọng.'],
+ [prompts.length+' tình huống','Hiểu nhau hơn','Các câu hỏi tùy chọn giúp hai bạn biết nên trao đổi điều gì, từ cách chia hóa đơn tới việc giữ yên tĩnh. Bạn có thể trả lời dần khi sửa hồ sơ.'],
+ ['Hai chiều','Kết nối','Chỉ khi hai bên cùng đồng ý, cuộc trò chuyện mới mở. Điểm tương thích không xác minh danh tính. Hãy gặp ở nơi công cộng và không chuyển cọc cho người lạ.']
+]
+function benefits(){
+ return '<section class="why"><h2>Vì sao chọn RoommateMatch?</h2><div>'+perks.map(([value,label],i)=>btn('perk','<strong>'+value+'</strong><small>'+label+'</small><i aria-hidden="true"></i>','perk p'+i,i)).join('')+'</div></section>'
+}
+function benefitInfo(index){
+ const [value,label,info]=perks[index]
+ const [action,text]=index===2?['topics','Thử một câu hỏi']:index===3?['safety','Xem hướng dẫn an toàn']:me?['edit','Chỉnh sửa hồ sơ']:index===0?['startTrial','Ghép thử ngay']:['join','Tạo hồ sơ']
+ open('<h2>'+label+'</h2><p>'+info+'</p>'+btn(action,text,'primary'))
 }
 function mast(){
  return `<section class="mast"><div class="wrap">
@@ -336,7 +390,7 @@ function siteEnd(){
 function landing(){
  main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
- <section id="examples"></section>${districts()}
+ ${!tested&&!Object.keys(sampleFilter).length?districts():''}<section id="examples"></section>${tested||Object.keys(sampleFilter).length?districts():''}
  ${stories()}<section id="how"><h2>Từ người lạ đến bạn cùng nhà</h2>
  <div class="steps"><div><h3>Tạo hồ sơ</h3>Chọn khu vực, ngân sách và thói quen của bạn. Bạn có thể dùng biệt danh.</div>
  <div><h3>Tìm điểm chung</h3>So sánh nếp sống của cả hai và xem điều gì cần trao đổi thêm.</div>
@@ -466,7 +520,7 @@ const countAnswers=p=>Object.keys(p.extra?.answers||{}).length
 function passport(p,own=false){
  const x=defaults(p)
  return `<article class="passport">
- <div class="scenery d${placeIds.includes(p.area)?placeIds.indexOf(p.area):2}"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
+ <div class="scenery scene d${placeIds.indexOf(p.area)}"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
  <div class="passBody">
  ${p.bio?'<p class="about">'+esc(p.bio)+'</p>':''}
  <div class="facts"><span>${wallet}${moneyRange(p)}</span><span>${glyph.calendar}${x.move?'Từ '+esc(x.move.split('-').reverse().join('/')):'Ngày chuyển linh hoạt'}</span></div>
@@ -558,7 +612,7 @@ function discover(list){
  const results=`<section class="matches"><div class="toolsRow">${filters}<label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  ${list.length?'<h2>'+list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':''}</section>`
- main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery '+(!people.length?'emptyPool':'')+'">'+warning+(people.length?title:'')+quickPanel()+results+(!people.length?mySummary():'')+toolbox()+stories()+'</div>'
+ main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery '+(!people.length?'emptyPool':'')+'">'+warning+(people.length?title:'')+quickPanel()+results+districts()+(!people.length?mySummary():'')+toolbox()+stories()+'</div>'
 }
 
 let googleReady = false,
@@ -1221,7 +1275,10 @@ document.onclick = async (e) => {
  if(['acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
- if(a==='district')return runSearch({area:b.dataset.id})
+ if(a==='district')return chooseDistrict(b.dataset.id)
+ if(a==='allAreas')return allAreas()
+ if(a==='perk')return benefitInfo(+b.dataset.id)
+ if(a==='startTrial'){modal.close();trialMode=true;sampleFilter={};tested=false;landing();$('.finder').scrollIntoView({block:'center'});$('#try select').focus({preventScroll:true});return}
  if(a==='assistant')return assistant()
  if(a==='safety')return open('<h2>An toàn và riêng tư</h2><p>'+guides[4][1]+'</p><p>'+guides[5][1]+'</p>')
  if(a==='quick')return respond(b.textContent)
