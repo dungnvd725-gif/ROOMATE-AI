@@ -4,6 +4,22 @@ import { run } from "./api/pilot.js";
 import { del } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import {parseSearch, fits, suggestions} from './public/search.js'
+for(const amount of ['2.500.000đ','2tr5','2,5 triệu','dưới 3tr','2500000']){
+  assert.equal(parseSearch(amount).result.budget,'4')
+}
+assert.equal(parseSearch('Nam Từ Liêm').result.area,'5')
+assert.equal(parseSearch('PTIT 21 tuổi 2tr5').result.age,'21')
+assert.equal(parseSearch('PTIT 21 tuổi 2tr5').result.school,'0')
+assert.equal(suggestions('cau gi',false)[0].label,'Cầu Giấy')
+assert.ok(parseSearch('HUST',false).error)
+assert.ok(parseSearch('17 tuổi').error)
+assert.ok(parseSearch('Hà Đông Tây Hồ').error)
+const combined=parseSearch('Nữ Cầu Giấy dưới 3 triệu không hút thuốc').result
+assert.deepEqual(combined,{gender:'0',area:'0',budget:'4',smoke:'0'})
+assert.ok(fits({gender:0,area:0,budget:4,smoke:0},combined))
+assert.ok(!fits({gender:0,area:0,budget:5,smoke:0},combined))
+console.log('QUICK_SEARCH_OK')
 const file = "checks/" + randomUUID() + ".json";
 const a = {},
   b = {};
@@ -126,8 +142,10 @@ try {
   assert(
     (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
   );
-  const saved=await call(b,"saveSearch",{criteria:{area:"0",smoke:"1",photo:"on"}})
+  const saved=await call(b,"saveSearch",{criteria:{area:"0",smoke:"1",photo:"on",school:"0",home:"1",score:"2",age:"21",pets:"1"}})
   assert.equal(saved.searches.length,1)
+  assert.equal(saved.searches[0].criteria.age,"21")
+  await call(b,"saveSearch",{criteria:{score:"5"}},400)
   assert(!saved.people[0].permissions && !saved.people[0].searches)
   assert.equal((await call(a,"read")).searches.length,0)
   assert.equal((await call(b,"removeSearch",{searchId:saved.searches[0].id})).searches.length,0)

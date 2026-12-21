@@ -161,12 +161,13 @@ function profile(b) {
 const revision="2026-12-22";
 function searchCriteria(input){
   const filters={}
-  for(const key of ["area","budget","sleep","smoke","gender","noise","clean","guest","eligible","photo"]){
+  for(const key of ["area","budget","sleep","smoke","gender","noise","clean","guest","eligible","photo","age","pets","school","home","score"]){
     const value=input?.[key]
     if(value==null||value==="") continue
     if(["eligible","photo"].includes(key))check(value==="on")
+    else if(key==="age")check(typeof value==="string" && /^\d{2}$/.test(value) && +value>=18)
     else {
-      const values=key==="gender"?[0,1,2]:fields[key][1]
+      const values=({gender:[0,1,2],school:SCHOOL_CAMPUSES,home:HOMETOWNS,pets:[0,1],score:[0,1,2]})[key]||fields[key][1]
       check(typeof value==="string" && /^\d{1,2}$/.test(value) && +value<values.length)
     }
     filters[key]=value
