@@ -158,6 +158,22 @@ function profile(b) {
   if (b.extra) p.extra = extra(b.extra, b.budget);
   return p;
 }
+const revision="2026-12-22";
+function searchCriteria(input){
+  const filters={}
+  for(const key of ["area","budget","sleep","smoke","gender","noise","clean","guest","eligible","photo"]){
+    const value=input?.[key]
+    if(value==null||value==="") continue
+    if(["eligible","photo"].includes(key))check(value==="on")
+    else {
+      const values=key==="gender"?[0,1,2]:fields[key][1]
+      check(typeof value==="string" && /^\d{1,2}$/.test(value) && +value<values.length)
+    }
+    filters[key]=value
+  }
+  check(Object.keys(filters).length>0,"Chọn ít nhất một tiêu chí trước khi lưu.")
+  return filters
+}
 const limits = new Map();
 export default async function handler(req, res) {
   return run(req, res, path);
@@ -356,8 +372,10 @@ export async function run(req, res, path) {
               "Tài khoản Google đã được dùng hoặc email không khớp.",
             );
           check(users.length < 100, "Đợt thử nghiệm đã đủ 100 thành viên.");
-          check(b.consent === true);
+          check(b.consent === true && b.terms===true && b.matchConsent===true && b.revision===revision,"Hãy tải lại trang và xem lại các lựa chọn đồng ý.");
+
           me = {
+            permissions:{revision,acceptedAt:now,account:true,matching:true},
             login,
             salt,
             key: key.toString("hex"),
@@ -412,6 +430,18 @@ export async function run(req, res, path) {
             delete me.device;
             delete me.challenge;
           }
+        } else if(action==="privacy"){
+          check(typeof b.paused==="boolean" && b.revision===revision)
+          me.paused=b.paused
+          me.permissions={...me.permissions,matching:!b.paused,matchingAt:now,matchingRevision:revision}
+        } else if(action==="saveSearch"){
+          const item=searchCriteria(b.criteria)
+          me.searches??=[]
+          check(!me.searches.some(x=>JSON.stringify(x.criteria)===JSON.stringify(item)),"Bộ lọc này đã được lưu.")
+          check(me.searches.length<5,"Bạn đã lưu 5 bộ lọc. Hãy xóa bớt một bộ trước khi lưu.")
+          me.searches.push({id:id(),criteria:item})
+        } else if(action==="removeSearch"){
+          me.searches=(me.searches||[]).filter(x=>x.id!==b.searchId)
         } else if (action === "update") me.p = profile(b);
         else if (action === "logout" || action === "delete") {
           cookie = "";
@@ -438,7 +468,7 @@ export async function run(req, res, path) {
           const u = users.find((x) => x.id === b.to);
           check(
             u &&
-              u !== me &&
+              u !== me && !u.paused && !me.paused &&
               !me.blocked.includes(u.id) &&
               !u.blocked.includes(me.id),
             "Không còn hồ sơ này.",
@@ -562,7 +592,7 @@ export async function run(req, res, path) {
       const people = users
         .filter(
           (u) =>
-            u !== me &&
+            u !== me && !u.paused && !me.paused &&
             (!u.p.extra?.hidden ||
               (u.sent.includes(me.id) && me.sent.includes(u.id))) &&
             !u.blocked.includes(me.id) &&
@@ -604,6 +634,9 @@ export async function run(req, res, path) {
         });
       return res.json({
         googleLinked: !!me.googleSub,
+        paused: !!me.paused,
+        permissions: me.permissions,
+        searches: me.searches||[],
         me: me.p,
         hasKey: !!me.device,
         recovery,

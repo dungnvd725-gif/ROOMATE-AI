@@ -134,15 +134,77 @@ function portrait(p) {
       ? `<img class="pic" src="${esc(p.photo)}" alt="">`
       : `<div class="pic initials">${esc(p.name[0].toUpperCase())}</div>`;
 }
+const revision='2026-12-22'
+let searches=[],paused=false,permissions
+const policyLink=(hash,label)=>'<a href="/chinh-sach.html#'+hash+'" rel="noopener" target="_blank">'+label+'</a>'
+const heart=icon('M12 21L3 12C-3 4 7 0 12 7C17 0 27 4 21 12Z')
+const shield=icon('M12 2L21 6V11Q20 19 12 22Q4 19 3 11V6ZM8 12L11 15L16 9')
+const lens=icon('M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11')
+function criteriaTitle(c){
+ return Object.entries(c).filter(([,v])=>v!=='').map(([k,v])=>k==='eligible'?'Đạt điều kiện':k==='photo'?'Có ảnh':k==='gender'?genders[v]:(k==='budget'?'Tối đa ':'')+fields[k][1][v]).join(', ')
+}
+function savedSearches(){
+ open('<h2>Tìm kiếm đã lưu</h2><p>Lưu tối đa 5 bộ lọc trong tài khoản của bạn.</p>'+ (searches.length?searches.map(s=>'<div class="savedRow">'+btn('useSearch',esc(criteriaTitle(s.criteria)),'',s.id)+btn('removeSearch','Xóa','danger',s.id)+'</div>').join(''):'<p>Vào Khám phá, chọn Bộ lọc rồi nhấn Lưu tìm kiếm.</p>')+btn('goto','Mở bộ lọc','primary','filters'))
+}
+function privacyPanel(){
+ open('<h2>Quyền riêng tư</h2><p>'+ (paused?'Đã dừng ghép đôi. Hồ sơ không hiển thị với bất kỳ thành viên nào.':'Bạn đang cho phép dùng hồ sơ để ghép đôi. '+(me.extra?.hidden?'Chỉ người đã kết nối thấy hồ sơ.':'Thành viên đăng nhập có thể xem hồ sơ và lựa chọn sinh hoạt của bạn.'))+'</p><p>Dừng ghép đôi sẽ rút đồng ý chia sẻ, ẩn hồ sơ cả với người đã kết nối và ngừng nhắn tin. Dữ liệu hiện có vẫn được giữ cho đến khi bạn xóa tài khoản.</p>'+policyLink('quyen','Xem các quyền dữ liệu')+'<div class="accountLinks">'+btn('togglePrivacy',paused?'Đồng ý chia sẻ lại hồ sơ để ghép đôi':'Rút đồng ý và dừng ghép đôi')+btn('downloadSelf','Tải bản sao hồ sơ và bộ lọc')+btn('goto','Quản lý hoặc xóa tài khoản','','settings')+'</div>')
+}
+function accountPanel(){
+ const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+' ›</span>','',id)
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+}
+async function memberAction(a,b){
+ const id=b.dataset.id
+ if(a==='account')return accountPanel()
+ if(a==='privacy')return privacyPanel()
+ if(a==='searches')return savedSearches()
+ if(a==='downloadSelf'){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({profile:me,searches,permissions,paused},null,2)],{type:'application/json'}))
+ link.download='RoommateMatch-ho-so.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);return
+ }
+ if(a==='useSearch'){const item=searches.find(x=>x.id===id);modal.close();if(item)runSearch({...item.criteria});return}
+ if(a==='goto'){
+ if(id==='searches')return savedSearches()
+ if(id==='privacy')return privacyPanel()
+ if(id==='help')return openUtility('help')
+ if(['messages','received','saved'].includes(id)){
+ const [label,test]={messages:['Tin nhắn',p=>p.sent&&p.received],received:['Lời mời đến',p=>!p.sent&&p.received],saved:['Hồ sơ đã lưu',p=>p.saved]}[id]
+ const matches=people.filter(test)
+ open('<h2>'+label+'</h2>'+ (matches.length?matches.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+fields.area[1][p.area]+'</small></span>›','contactRow',p.id)).join(''):'<p>Chưa có hồ sơ trong mục này.</p>')+btn('account','Quay lại tài khoản'));return
+ }
+ modal.close()
+ if(id==='filters'){filtersOpen=true;page='discover';render();if($('.prepare'))$('.prepare').open=true;$('.filterBox')?.scrollIntoView();return}
+ if(page!=='edit'){page='edit';render()}
+ if(id==='settings')$('.settings').scrollIntoView()
+ else $('#edit').scrollIntoView()
+ return
+ }
+ b.disabled=true
+ try{
+ if(a==='togglePrivacy'){
+ if(!confirm(paused?'Cho phép dùng hồ sơ và lựa chọn sinh hoạt để tính điểm và chia sẻ lại theo cài đặt hiển thị của bạn?':'Dừng ghép đôi và nhắn tin với tất cả thành viên?'))return
+ await request('privacy',{paused:!paused,revision});modal.close();page='discover';render();scrollTo(0,0);return
+ }
+ if(a==='removeSearch'){await request('removeSearch',{searchId:id});if(page==='discover')dashboard();savedSearches();return}
+ if(a==='saveSearch'){await request('saveSearch',{criteria:filter});filtersOpen=false;dashboard();note('Đã lưu bộ lọc vào Tìm kiếm đã lưu');return}
+ if(a==='favorite'){await request('save',{to:id});dashboard();note(people.find(p=>p.id===id)?.saved?'Đã lưu hồ sơ':'Đã bỏ lưu')}
+ }catch(err){note(err.message)}finally{b.disabled=false}
+}
+
 function card(p) {
-  return `<button class="card" data-a="detail" data-id="${p.id}"><div class="image">${portrait(p)}${me || tested ? '<b class="score">' + match(p).score + (me && !match(p).eligible ? "% (chưa đạt)" : "% phù hợp") + "</b>" : ""}</div>
- <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div><p>${fields.noise[1][p.noise]}, ngủ ${fields.sleep[1][p.sleep].toLowerCase()}</p>
- <strong>${p.sent && p.received ? "Nhắn tin" : p.received ? "Đã gửi lời mời cho bạn" : p.sent ? "Đã gửi lời mời" : "Xem độ tương thích"} →</strong></section></button>`;
+ const score=me||tested?match(p):null
+ const favorite=me?`<button class="fav" data-a="favorite" data-id="${p.id}" aria-pressed="${!!p.saved}" aria-label="${p.saved?'Bỏ lưu':'Lưu'} hồ sơ ${esc(p.name)}">${heart}</button>`:''
+ return `<article class="entry">${favorite}<button class="card" data-a="detail" data-id="${p.id}"><div class="image">${portrait(p)}${score?'<b class="score">'+score.score+(me&&!score.eligible?'% (chưa đạt)':'% phù hợp')+'</b>':''}</div>
+ <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div>
+ <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span></div>
+ ${p.bio?'<p>'+esc(p.bio)+'</p>':''}
+ <strong>${p.sent&&p.received?'Nhắn tin':p.received?'Xem lời mời':p.sent?'Đã gửi lời mời':'Xem độ tương thích'} →</strong></section></button></article>`
 }
 function showExamples() {
   $("#examples").innerHTML =
-    `<h2>${tested ? "Mức độ phù hợp với bạn" : "Bạn hợp với ai?"}</h2>
- <p>Bốn hồ sơ minh họa, ảnh tạo bằng AI. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một người để xem cách so sánh."}</p>
+    `<h2>${tested ? "Mức độ phù hợp với bạn" : "Gặp gỡ bạn ở ghép"}</h2>
+ <p>4 hồ sơ mẫu với ảnh minh họa tạo bằng AI. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một người để xem cách so sánh."}</p>
  <div class="grid">${[...examples]
    .sort((a, b) => (tested ? match(b).score - match(a).score : 0))
    .map(card)
@@ -155,22 +217,23 @@ function districts(){
 function mast(){
  return `<section class="mast"><div class="wrap">
  <div class="location">${pin} Hà Nội</div>
- <h1>Tìm bạn ở ghép<br>hợp nhịp sống</h1>
- <p>${me?'Chưa có thành viên khác để ghép. Mời bạn bè cùng khám phá xem hai bạn hợp nhau đến đâu.':'Từ giờ đi ngủ đến cách chia tiền nhà, tìm người hợp với cách bạn sống mỗi ngày.'}</p>
- ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp →','ghost'):''}</div></section>`
+ <h1>Tìm bạn ở ghép<br>hợp với bạn</h1>
+ <p>${me?'Chưa có thành viên khác để ghép. Mời bạn bè cùng khám phá xem hai bạn hợp nhau đến đâu.':'Ghép thử miễn phí theo khu vực, ngân sách và giờ ngủ. Không cần đăng ký.'}</p>
+ ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp →','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('how','Cách ghép đôi →','ghost')}</div></section>`
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
  <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
  <div><b>Sống chung</b>${btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
- <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Hỏi Mướp')+btn('safety','An toàn và riêng tư')}</div></div>
+ <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Hỏi Mướp')+btn('safety','An toàn và riêng tư')}</div></div><div class="wrap legalBar">${policyLink('dieu-khoan','Điều khoản sử dụng')+policyLink('rieng-tu','Chính sách quyền riêng tư')+policyLink('cookie','Cookie')+policyLink('an-toan','Khiếu nại')}<small>Dự thảo</small></div>
  ${btn('assistant','<img src="/muop.svg" alt=""><span>Hỏi Mướp</span>','launcher')}`
  $('.launcher').setAttribute('aria-label','Hỏi trợ lý Mướp')
 }
 function landing(){
  main.innerHTML=mast()+`<div class="wrap"><form id="try">${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
- ${districts()}<section id="examples"></section>
+ <section id="examples"></section>${districts()}
+ <section class="safeStrip"><div>${shield}<h2>Làm quen an toàn</h2><p>Chỉ nhắn tin khi cả hai đồng ý. Hẹn gặp ở nơi công cộng và không chuyển cọc cho người lạ.</p>${btn('safety','Xem cách bảo vệ mình →')}</div><img src="/hanoi-move.webp" loading="lazy" alt="Hai người bạn cùng dọn vào nhà"></section>
  <section id="how"><h2>Từ người lạ đến bạn cùng nhà</h2>
  <div class="steps"><div><h3>Tạo hồ sơ</h3>Chọn khu vực, ngân sách và thói quen của bạn. Bạn có thể dùng biệt danh.</div>
  <div><h3>Tìm điểm chung</h3>So sánh nếp sống của cả hai và xem điều gì cần trao đổi thêm.</div>
@@ -227,7 +290,7 @@ function render() {
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
  ${
    me
-     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("logout", "Đăng xuất", "logout")}`
+     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("account",icon("M3 6H21M3 12H21M3 18H21")+" Tài khoản","acct")}`
      : btn("how", "Cách ghép đôi", "wide") + btn("help","Trợ giúp","wide") + btn("login", "Đăng nhập") + go
  }</nav>`;
   if (me) return dashboard();
@@ -238,6 +301,10 @@ function dashboard() {
     main.innerHTML =
       '<div class="wrap profilePage"><aside><h1>Hồ sơ của bạn</h1>' + passport(me,true) + btn("preview","Xem hồ sơ","outline")+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div>";
     return;
+  }
+  if(paused){
+    main.innerHTML='<div class="wrap panel discovery"><div class="noResults">'+shield+'<h2>Bạn đã dừng ghép đôi</h2><p>Hồ sơ và tin nhắn đang được ẩn với mọi thành viên.</p>'+btn('privacy','Quản lý quyền riêng tư','primary')+'</div>'+mySummary()+toolbox()+'</div>'
+    return
   }
   let list = people
     .slice()
@@ -278,7 +345,7 @@ function dashboard() {
     Object.entries(filter).every(([k, v]) =>
       k === "eligible"
         ? match(p).eligible
-        : v === "" || (k === "budget" ? p[k] <= +v : p[k] === +v),
+        : k==="photo"?!!p.photo : v === "" || (k === "budget" ? p[k] <= +v : p[k] === +v),
     ),
   );
   discover(list)
@@ -368,11 +435,12 @@ function discover(list){
  const sorters={budget:(a,b)=>a.budget-b.budget,move:(a,b)=>(a.extra?.move||'z').localeCompare(b.extra?.move||'z')}
  if(sorters[sortBy])list.sort(sorters[sortBy])
  const filters=`<details class="filterBox" ${filtersOpen?'open':''}><summary>${glyph.adjust} Bộ lọc ${active?'('+active+')':''}</summary>
- <form id="filters">${['area','budget','gender','sleep','smoke'].map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')}
- <label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Chỉ hiện người đạt điều kiện</label>${btn('reset','Xóa bộ lọc')}</form></details>`
+ <form id="filters">${['area','budget','gender','sleep','smoke','noise','clean','guest'].map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')}
+ <label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Đạt điều kiện</label><label><input type="checkbox" name="photo" ${filter.photo?'checked':''}> Có ảnh</label>${btn('reset','Xóa bộ lọc')}</form></details>`
  const results=`<section class="matches"><div class="toolsRow">${filters}<label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
- ${list.length?'<h2>'+list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2><p>Thử nới ngân sách hoặc xem lại tất cả khu vực.</p>'+btn('reset','Xem tất cả hồ sơ','primary')+'</div>'}</section>`
- main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery">'+warning+(people.length?title+results:mySummary())+toolbox()+'</div>'
+ <div class="searchActions">${active?'<span>'+esc(criteriaTitle(filter))+'</span>'+btn('saveSearch','Lưu tìm kiếm','outline'):''}${btn('searches',lens+' Tìm kiếm đã lưu ('+searches.length+')')}</div>
+ ${list.length?'<h2>' +list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2><p>Thử nới ngân sách hoặc xem lại tất cả khu vực.</p>'+btn('reset','Xem tất cả hồ sơ','primary')+'</div>'}</section>`
+ main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery">'+warning+(people.length?title+results:mySummary()+'<details class="prepare" ' + (filtersOpen||active?'open':'') + '><summary>Chuẩn bị bộ lọc tìm bạn</summary>'+results.replace('Chưa có ai khớp với bộ lọc','Chưa có thành viên khác').replace('Thử nới ngân sách hoặc xem lại tất cả khu vực.','Bạn có thể lưu lựa chọn để tìm lại khi có thêm thành viên.')+'</details>' )+toolbox()+'</div>'
 }
 
 let googleReady = false,
@@ -469,7 +537,7 @@ ${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt")
 <div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div></form>`;
 }
 function settings() {
-  return `<section class="settings"><h3>Đăng nhập & bảo mật</h3><p>Khóa truy cập cho phép dùng mã PIN, vân tay hoặc nhận diện khuôn mặt của thiết bị. Mỗi tài khoản có một khóa.</p>
+  return `<section class="settings"><h3>Đăng nhập & bảo mật</h3><p>${googleLinked?'Đã liên kết Google':'Chưa liên kết Google'}. Liên kết Google không xác minh danh tính.</p>${btn("privacy","Quyền riêng tư","outline")}<p>Khóa truy cập cho phép dùng mã PIN, vân tay hoặc nhận diện khuôn mặt của thiết bị. Mỗi tài khoản có một khóa.</p>
 ${googleLinked ? btn("unlinkGoogle", "Gỡ liên kết Google") : googleReady ? btn("linkGoogle", "Liên kết Google") : ""}${hasKey ? btn("removeKey", "Gỡ khóa truy cập") : supportKey() ? btn("enroll", "Thêm khóa truy cập") : ""}${btn("rotate", "Tạo lại mã khôi phục")}${btn("delete", "Xóa tài khoản", "danger")}</section>`;
 }
 function backup(code) {
@@ -550,7 +618,7 @@ function form(type) {
   const steps = [
     [
       "Thông tin cá nhân",
-      `${join ? googleArea() + account + password(true) + "<small class=loginHint>Email dùng làm tên đăng nhập riêng, chưa xác minh qua thư. Bạn sẽ nhận mã khôi phục sau khi đăng ký.</small>" : ""}
+      `${join ? '<p class="notice">Bản thử nghiệm, hãy dùng thông tin giả. Xem '+policyLink('rieng-tu','quyền riêng tư và cách dùng Google')+' trước khi nhập.</p>'+googleArea() + account + password(true) + "<small class=loginHint>Email dùng làm tên đăng nhập riêng, chưa xác minh qua thư. Bạn sẽ nhận mã khôi phục sau khi đăng ký.</small>" : ""}
  <div class="pairs"><label>Tên hiển thị<input name="name" required value="${esc(p.name)}" minlength="2" maxlength="35"></label><label>Tuổi<input name="age" type="number" required min="18" max="99" value="${p.age || ""}"></label></div>
  <div class="pairs">${select("gender", p)}${pick("Muốn ở cùng", "preferred", ["Không quan trọng", ...genders], x.preferred)}</div>
  ${avatarEditor(p.photo, p.photo)}
@@ -583,7 +651,7 @@ function form(type) {
       "Xem lại hồ sơ",
       `<div id="review"></div><p>Chỉ thành viên đã đăng nhập thấy hồ sơ và các lựa chọn sống chung. Tránh ghi địa chỉ cụ thể hoặc số điện thoại. Bản thử tối đa 100 người, giữ 40 tin nhắn bạn gửi gần nhất. Bạn có thể xóa tài khoản trong Hồ sơ.</p>
  ${checkBox("hidden", "Tạm ẩn khỏi Khám phá và dừng nhận lời mời")}
- ${join ? '<label><input name="consent" type="checkbox" required> Tôi đủ 18 tuổi và đồng ý lưu, chia sẻ hồ sơ với thành viên khác để ghép đôi.</label>' : ""}`,
+ ${join ? '<div class="notice">Dự thảo chờ duyệt, chỉ dùng dữ liệu thử. '+policyLink('dieu-khoan','Điều khoản sử dụng')+' và '+policyLink('rieng-tu','Chính sách quyền riêng tư')+'</div><label><input name="terms" type="checkbox" required> Tôi đủ 18 tuổi và đã đọc điều khoản thử nghiệm.</label><label><input name="consent" type="checkbox" required> Tôi đồng ý để RoommateMatch lưu và xử lý thông tin đăng nhập nhằm tạo và bảo vệ tài khoản.</label><label><input type="checkbox" name="matchConsent" required> Tôi đồng ý dùng hồ sơ và lựa chọn sinh hoạt để tính điểm và chia sẻ với thành viên theo cài đặt hiển thị. Tôi có thể rút lại trong Tài khoản.</label>' : ""}`,
     ],
   ];
   return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
@@ -850,6 +918,7 @@ async function request(action, data = {}) {
   googleLinked = !!d.googleLinked;
   hasKey = d.hasKey;
   me = d.me;
+  searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
   people = d.people || [];
   return d;
 }
@@ -984,7 +1053,7 @@ document.addEventListener("submit", async (e) => {
       delete b.file;
       if (f.googleToken) b.credential = f.googleToken;
       for (const k of [...Object.keys(fields), "age", "gender"]) b[k] = +b[k];
-      b.consent = !!b.consent;
+      b.consent = !!b.consent; b.terms=!!b.terms; b.matchConsent=!!b.matchConsent; b.revision=revision;
     }
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
@@ -1023,6 +1092,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+ if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
  if(a==='district')return runSearch({area:b.dataset.id})
  if(a==='assistant')return assistant()
  if(a==='safety')return open('<h2>An toàn và riêng tư</h2><p>'+guides[4][1]+'</p><p>'+guides[5][1]+'</p>')

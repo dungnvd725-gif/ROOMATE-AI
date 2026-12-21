@@ -38,6 +38,9 @@ const pass = randomUUID();
 const data = {
   name: "Test",
   consent: true,
+  terms: true,
+  matchConsent: true,
+  revision:"2026-12-22",
   age: 24,
   gender: 1,
   area: 0,
@@ -104,6 +107,7 @@ assert(
 );
 console.log("SCORING_OK");
 try {
+  await call(a,"join",{ ...upgraded, login:"test01@example.com",matchConsent:false },400);
   const initial = await call(a, "join", {
     ...upgraded,
     login: "test01@example.com",
@@ -122,6 +126,16 @@ try {
   assert(
     (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
   );
+  const saved=await call(b,"saveSearch",{criteria:{area:"0",smoke:"1",photo:"on"}})
+  assert.equal(saved.searches.length,1)
+  assert(!saved.people[0].permissions && !saved.people[0].searches)
+  assert.equal((await call(a,"read")).searches.length,0)
+  assert.equal((await call(b,"removeSearch",{searchId:saved.searches[0].id})).searches.length,0)
+  const revision=data.revision
+  assert.equal((await call(a,"privacy",{paused:true,revision})).people.length,0)
+  assert.equal((await call(b,"read")).people.length,0)
+  await call(b,"message",{to:first.id,text:"Hello"},400)
+  assert.equal((await call(a,"privacy",{paused:false,revision})).people.length,1)
   await call(a, "logout");
   await call(a, "login", { login: "test01@example.com", pass });
   assert.equal((await call(a, "read")).people[0].messages[0].text, "Hello");
