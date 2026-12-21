@@ -588,7 +588,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         {
             id: "habit-sleep",
             groupCode: "A",
-            sectionTitle: "Nhóm A · Giờ giấc sinh hoạt",
+            sectionTitle: "Nhóm A – Giờ giấc sinh hoạt",
             kind: "habit_tolerance",
             habitKey: "sleep",
         },
@@ -598,7 +598,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-late_freq",
             groupCode: "A",
-            sectionTitle: "Nhóm A · Nhịp thức khuya",
+            sectionTitle: "Nhóm A – Nhịp thức khuya",
             kind: "scenario",
             scenarioId: "late_freq",
             contextNote: sleep >= 4
@@ -611,7 +611,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-noise_light",
         groupCode: "A",
-        sectionTitle: "Nhóm A · Ánh sáng và tiếng ồn lúc ngủ",
+        sectionTitle: "Nhóm A – Ánh sáng và tiếng ồn lúc ngủ",
         kind: "scenario",
         scenarioId: "noise_light",
         contextNote: sleep >= 1 && sleep <= 2
@@ -624,14 +624,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-noise_level",
         groupCode: "E",
-        sectionTitle: "Nhóm E · Tiếng ồn trong sinh hoạt",
+        sectionTitle: "Nhóm E – Tiếng ồn trong sinh hoạt",
         kind: "scenario",
         scenarioId: "noise_level",
     });
     cards.push({
         id: "sc-noise_cutoff",
         groupCode: "E",
-        sectionTitle: "Nhóm E · Khung giờ yên tĩnh",
+        sectionTitle: "Nhóm E – Khung giờ yên tĩnh",
         kind: "scenario",
         scenarioId: "noise_cutoff",
         contextNote: noiseLevel >= 4
@@ -644,14 +644,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-cook_freq",
         groupCode: "H",
-        sectionTitle: "Nhóm H · Thói quen nấu nướng",
+        sectionTitle: "Nhóm H – Thói quen nấu nướng",
         kind: "scenario",
         scenarioId: "cook_freq",
     });
     cards.push({
         id: "habit-clean",
         groupCode: "B",
-        sectionTitle: "Nhóm B · Nhịp dọn dẹp bếp và đồ dùng",
+        sectionTitle: "Nhóm B – Nhịp dọn dẹp bếp và đồ dùng",
         kind: "habit_tolerance",
         habitKey: "clean",
         contextNote: cookFreq === 1
@@ -664,7 +664,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-kitchen_waste",
             groupCode: "B",
-            sectionTitle: "Nhóm B · Xử lý rác thực phẩm",
+            sectionTitle: "Nhóm B – Xử lý rác thực phẩm",
             kind: "scenario",
             scenarioId: "kitchen_waste",
             contextNote: cookFreq >= 4
@@ -675,7 +675,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-food_smell",
         groupCode: "H",
-        sectionTitle: "Nhóm H · Nhạy cảm mùi thức ăn",
+        sectionTitle: "Nhóm H – Nhạy cảm mùi thức ăn",
         kind: "scenario",
         scenarioId: "food_smell",
         contextNote: cookFreq === 1
@@ -686,14 +686,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-wc_clean_habit",
         groupCode: "J",
-        sectionTitle: "Nhóm J · Thói quen dùng nhà vệ sinh",
+        sectionTitle: "Nhóm J – Thói quen dùng nhà vệ sinh",
         kind: "scenario",
         scenarioId: "wc_clean_habit",
     });
     cards.push({
         id: "sc-wc_clean_freq",
         groupCode: "J",
-        sectionTitle: "Nhóm J · Tần suất cọ rửa WC",
+        sectionTitle: "Nhóm J – Tần suất cọ rửa WC",
         kind: "scenario",
         scenarioId: "wc_clean_freq",
         contextNote: wcHabit >= 3
@@ -704,7 +704,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-ac_usage",
         groupCode: "F",
-        sectionTitle: "Nhóm F · Sử dụng điều hòa",
+        sectionTitle: "Nhóm F – Sử dụng điều hòa",
         kind: "scenario",
         scenarioId: "ac_usage",
     });
@@ -712,7 +712,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-ac_sleep_temp",
             groupCode: "F",
-            sectionTitle: "Nhóm F · Nhiệt độ điều hòa khi ngủ",
+            sectionTitle: "Nhóm F – Nhiệt độ điều hòa khi ngủ",
             kind: "scenario",
             scenarioId: "ac_sleep_temp",
             contextNote: acUsage >= 4
@@ -723,7 +723,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-ac_temp",
         groupCode: "F",
-        sectionTitle: "Nhóm F · Chia tiền điện mùa nóng",
+        sectionTitle: "Nhóm F – Chia tiền điện mùa nóng",
         kind: "scenario",
         scenarioId: "ac_temp",
         contextNote: acUsage === 1
@@ -734,7 +734,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "habit-guests",
         groupCode: "C",
-        sectionTitle: "Nhóm C · Tần suất có khách",
+        sectionTitle: "Nhóm C – Tần suất có khách",
         kind: "habit_tolerance",
         habitKey: "guests",
     });
@@ -742,7 +742,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-guest_notice",
             groupCode: "C",
-            sectionTitle: "Nhóm C · Thông báo khi có khách",
+            sectionTitle: "Nhóm C – Thông báo khi có khách",
             kind: "scenario",
             scenarioId: "guest_notice",
             contextNote: guests >= 4
@@ -753,7 +753,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-overnight",
         groupCode: "C",
-        sectionTitle: "Nhóm C · Khách ngủ qua đêm",
+        sectionTitle: "Nhóm C – Khách ngủ qua đêm",
         kind: "scenario",
         scenarioId: "overnight",
         contextNote: guests === 1
@@ -763,7 +763,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-partner_visit",
         groupCode: "C",
-        sectionTitle: "Nhóm C · Người yêu / Bạn thân ghé phòng",
+        sectionTitle: "Nhóm C – Người yêu / Bạn thân ghé phòng",
         kind: "scenario",
         scenarioId: "partner_visit",
     });
@@ -771,14 +771,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-allergy_health",
         groupCode: "D",
-        sectionTitle: "Nhóm D · Dị ứng và giới hạn sức khỏe",
+        sectionTitle: "Nhóm D – Dị ứng và giới hạn sức khỏe",
         kind: "scenario",
         scenarioId: "allergy_health",
     });
     cards.push({
         id: "habit-pets",
         groupCode: "D",
-        sectionTitle: "Nhóm D · Sinh hoạt với thú cưng",
+        sectionTitle: "Nhóm D – Sinh hoạt với thú cưng",
         kind: "habit_tolerance",
         habitKey: "pets",
         contextNote: allergy === 2
@@ -789,7 +789,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-pet_attitude",
             groupCode: "D",
-            sectionTitle: "Nhóm D · Sống chung với thú cưng người khác",
+            sectionTitle: "Nhóm D – Sống chung với thú cưng người khác",
             kind: "scenario",
             scenarioId: "pet_attitude",
         });
@@ -798,14 +798,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-share_personal",
         groupCode: "G",
-        sectionTitle: "Nhóm G · Chia sẻ đồ dùng cá nhân",
+        sectionTitle: "Nhóm G – Chia sẻ đồ dùng cá nhân",
         kind: "scenario",
         scenarioId: "share_personal",
     });
     cards.push({
         id: "sc-accept_sharing",
         groupCode: "G",
-        sectionTitle: "Nhóm G · Đồ vật chấp nhận dùng chung",
+        sectionTitle: "Nhóm G – Đồ vật chấp nhận dùng chung",
         kind: "scenario",
         scenarioId: "accept_sharing",
     });
@@ -813,14 +813,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-common_space_freq",
         groupCode: "I",
-        sectionTitle: "Nhóm I · Dùng không gian chung",
+        sectionTitle: "Nhóm I – Dùng không gian chung",
         kind: "scenario",
         scenarioId: "common_space_freq",
     });
     cards.push({
         id: "sc-space_split",
         groupCode: "I",
-        sectionTitle: "Nhóm I · Phân chia không gian",
+        sectionTitle: "Nhóm I – Phân chia không gian",
         kind: "scenario",
         scenarioId: "space_split",
     });
@@ -828,21 +828,21 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-conflict_react",
         groupCode: "K",
-        sectionTitle: "Nhóm K · Cách xử lý khi có bất đồng",
+        sectionTitle: "Nhóm K – Cách xử lý khi có bất đồng",
         kind: "scenario",
         scenarioId: "conflict_react",
     });
     cards.push({
         id: "sc-feedback_pref",
         groupCode: "K",
-        sectionTitle: "Nhóm K · Cách muốn được góp ý",
+        sectionTitle: "Nhóm K – Cách muốn được góp ý",
         kind: "scenario",
         scenarioId: "feedback_pref",
     });
     cards.push({
         id: "sc-money_style",
         groupCode: "K",
-        sectionTitle: "Nhóm K · Phong cách chia và nhắc tiền",
+        sectionTitle: "Nhóm K – Phong cách chia và nhắc tiền",
         kind: "scenario",
         scenarioId: "money_style",
     });
@@ -850,14 +850,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-privacy_need",
         groupCode: "L",
-        sectionTitle: "Nhóm L · Mức độ riêng tư cá nhân",
+        sectionTitle: "Nhóm L – Mức độ riêng tư cá nhân",
         kind: "scenario",
         scenarioId: "privacy_need",
     });
     cards.push({
         id: "sc-interaction_want",
         groupCode: "L",
-        sectionTitle: "Nhóm L · Mức độ tương tác mong muốn",
+        sectionTitle: "Nhóm L – Mức độ tương tác mong muốn",
         kind: "scenario",
         scenarioId: "interaction_want",
     });

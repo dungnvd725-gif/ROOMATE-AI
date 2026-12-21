@@ -135,8 +135,8 @@ function portrait(p) {
       : `<div class="pic initials">${esc(p.name[0].toUpperCase())}</div>`;
 }
 function card(p) {
-  return `<button class="card" data-a="detail" data-id="${p.id}"><div class="image">${portrait(p)}${me || tested ? '<b class="score">' + match(p).score + (me && !match(p).eligible ? "% · Chưa đạt" : "% phù hợp") + "</b>" : ""}</div>
- <section><h3>${esc(p.name)}, ${p.age}</h3>${fields.area[1][p.area]} · ${fields.budget[1][p.budget]}<p>${fields.sleep[1][p.sleep]} · ${fields.noise[1][p.noise]}</p>
+  return `<button class="card" data-a="detail" data-id="${p.id}"><div class="image">${portrait(p)}${me || tested ? '<b class="score">' + match(p).score + (me && !match(p).eligible ? "% (chưa đạt)" : "% phù hợp") + "</b>" : ""}</div>
+ <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div><p>${fields.noise[1][p.noise]}, ngủ ${fields.sleep[1][p.sleep].toLowerCase()}</p>
  <strong>${p.sent && p.received ? "Nhắn tin" : p.received ? "Đã gửi lời mời cho bạn" : p.sent ? "Đã gửi lời mời" : "Xem độ tương thích"} →</strong></section></button>`;
 }
 function showExamples() {
@@ -152,13 +152,13 @@ function render() {
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
  ${
    me
-     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ? " •" : ""), page === "connections" ? "active" : "")}${btn("edit", "Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("logout", "Đăng xuất", "logout")}`
+     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("logout", "Đăng xuất", "logout")}`
      : btn("how", "Cách ghép đôi", "wide") + btn("login", "Đăng nhập") + go
  }</nav>`;
   if (me) return dashboard();
   main.innerHTML = `<div class="hero"><div class="photo"></div><div class="wrap">
  <div class="location">${pin} Hà Nội</div><h1>Tìm bạn ở ghép<br><em>hợp nhịp sống.</em></h1>
- <p>Từ giờ đi ngủ đến thói quen dọn dẹp, tìm người có cùng thói quen và ngân sách với bạn.</p>
+ <p>Tìm người cùng khu vực, vừa ngân sách và hợp với nếp sống của bạn.</p>
  </div></div>
  <div class="wrap"><form id="try">${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">Thử ghép đôi <span>→</span></button></form>
@@ -172,7 +172,7 @@ function render() {
 function dashboard() {
   if (page === "edit") {
     main.innerHTML =
-      '<div class="wrap narrow">' + form("edit") + settings() + "</div>";
+      '<div class="wrap profilePage"><aside><h1>Hồ sơ của bạn</h1>' + passport(me,true) + btn("preview","Xem hồ sơ","outline")+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div>";
     return;
   }
   let list = people
@@ -182,6 +182,10 @@ function dashboard() {
         Number(match(b).eligible) - Number(match(a).eligible) ||
         match(b).score - match(a).score,
     );
+  if (page === "connections"&&!list.some(p=>p.saved||p.sent||p.received)){
+ main.innerHTML='<div class="wrap panel"><h1>Kết nối</h1><div class="noResults"><h2>Bắt đầu từ một hồ sơ bạn quan tâm</h2><p>Lưu người bạn muốn tìm hiểu hoặc gửi lời mời để bắt đầu trò chuyện khi cả hai đồng ý.</p>'+btn('discover','Khám phá hồ sơ','primary')+btn('share','Mời bạn bè')+'</div>'+toolbox()+'</div>'
+ return
+ }
   if (page === "connections") {
     main.innerHTML =
       '<div class="wrap panel"><h1>Kết nối</h1>' +
@@ -194,7 +198,7 @@ function dashboard() {
         ["Bạn đã kết nối", (p) => p.received && p.sent],
         ["Lời mời đã gửi", (p) => p.sent && !p.received],
       ]
-        .map(
+        .filter(([,test])=>list.some(test)).map(
           ([title, test]) =>
             "<h2>" +
             title +
@@ -213,17 +217,103 @@ function dashboard() {
         : v === "" || (k === "budget" ? p[k] <= +v : p[k] === +v),
     ),
   );
-  main.innerHTML = `<div class="wrap panel"><h1>Tìm bạn ở ghép</h1>${me.extra?.hidden ? '<p class="warn">Bạn đang ẩn hồ sơ. Mở Hồ sơ để bật lại kết nối.</p>' : !me.extra ? '<p class="warn">Hãy bổ sung nếp sống để nhận điểm chính xác hơn. ' + btn("edit", "Cập nhật hồ sơ") + "</p>" : ""}<div class="layout"><form id="filters"><h3>Bộ lọc</h3>
- ${["area", "budget", "gender", "sleep", "smoke"]
-   .map((k) => select(k, filter, true))
-   .join("")
-   .replace(
-     "Ngân sách mỗi người",
-     "Ngân sách tối đa",
-   )}<label><input type="checkbox" name="eligible" ${filter.eligible ? "checked" : ""}> Chỉ hiện người đạt điều kiện</label>${btn("reset", "Xóa bộ lọc")}</form>
- <div><p>${list.length} hồ sơ · Ưu tiên người đạt điều kiện</p><div class="grid">${list.map(card).join("")}</div>
- ${list.length ? "" : people.length ? "Hãy thử mở rộng bộ lọc." : "Chưa có thành viên khác để ghép. Bạn có thể chia sẻ đường dẫn trang chủ cho bạn bè cùng tham gia."}</div></div></div>`;
+  discover(list)
 }
+const glyph={
+  sleep:moon,clean:icon('M10 3Q10 11 2 12Q10 13 10 21Q11 13 19 12Q11 11 10 3ZM19 2V8M16 5H22'),
+  guests:icon('M15 21V18Q15 14 9 14T3 18V21M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M17 4Q22 7 17 10M18 14Q22 15 22 20'),
+  pets:icon('M5 17Q12 3 19 17Q21 23 12 20Q3 23 5 17ZM4 9v1M9 4v2M15 4v2M20 9v1'),
+  calendar:icon('M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7'),
+  share:icon('M12 15V2M7 7L12 2L17 7M5 11H3V21H21V11H19'),
+  chat:icon('M3 5Q3 3 5 3H19Q21 3 21 5V15Q21 17 19 17H10L4 21V17H3ZM8 8H16M8 12H13'),
+  book:icon('M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20'),
+  adjust:icon('M3 7H7M11 7H21M3 17H13M17 17H21M11 7A2 2 0 1 1 7 7A2 2 0 0 1 11 7M17 17A2 2 0 1 1 13 17A2 2 0 0 1 17 17')
+}
+const moneyRange=p=> {
+ const min=p.extra?.min, price=fields.budget[1][p.budget]
+ return min==null?'Tối đa '+price:min===p.budget?price:fields.budget[1][min].split(' ')[0]+' – '+price
+}
+const countAnswers=p=>Object.keys(p.extra?.answers||{}).length
+function passport(p,own=false){
+ const x=defaults(p)
+ return `<article class="passport">
+ <div class="scenery"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
+ <div class="passBody">
+ ${p.bio?'<p class="about">'+esc(p.bio)+'</p>':''}
+ <div class="facts"><span>${wallet}${moneyRange(p)}</span><span>${glyph.calendar}${x.move?'Từ '+esc(x.move.split('-').reverse().join('/')):'Ngày chuyển linh hoạt'}</span></div>
+ ${[x.school,x.hometown?'Quê ở '+x.hometown:''].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')}
+ <div class="traits">${Object.entries(habits).map(([k,[title,labels]])=>`<div>${glyph[k]}<div><small>${title}</small><strong>${labels[x.habits[k]-1]}</strong></div></div>`).join('')}</div>
+ ${own?`<div class="answerCount">Đã trả lời ${countAnswers(p)} trên ${prompts.length} tình huống<progress max="${prompts.length}" value="${countAnswers(p)}"></progress></div>`:''}
+ </div></article>`
+}
+function mySummary(){
+ return `<section class="summary">${portrait(me)}<div><small>Hồ sơ của bạn</small><h3>${esc(me.name)}, ${me.age}</h3><div class="facts"><span>${pin}${fields.area[1][me.area]}</span><span>${wallet}${moneyRange(me)}</span></div></div>${btn('preview','Xem hồ sơ →','outline')}</section>`
+}
+function inviteBox(){
+ return `<section class="welcome"><div><small>RoommateMatch Hà Nội</small><h2>Rủ bạn cùng thử<br>độ tương thích</h2><p>Chưa có hồ sơ khác để ghép. Mời một người bạn tham gia để so sánh thói quen sống của hai người.</p>${btn('share',glyph.share+' Mời bạn bè','primary')}</div><img src="/westlake.webp" alt="Hai người bạn ngắm Hồ Tây từ ban công lúc hoàng hôn"></section>`
+}
+const guides=[
+ ['Làm sao để có thêm gợi ý?', 'Chọn Xóa bộ lọc để xem tất cả thành viên đang hiển thị. Nếu chưa có ai, bạn có thể gửi đường dẫn trang chủ cho bạn bè.'],
+ ['Vì sao điểm cao nhưng chưa thể gửi lời mời?', 'Điểm tổng thể hiện mức tương đồng. Hai bạn còn cần cùng khu vực, ngân sách giao nhau, ngày chuyển cách nhau tối đa 45 ngày và đáp ứng điều kiện riêng. Xem lý do trong hồ sơ của người đó.'],
+ ['Khi nào có thể nhắn tin?', 'Gửi lời mời từ hồ sơ bạn quan tâm. Khi đối phương đồng ý, mở Kết nối và chọn người đó để nhắn tin. Dùng Tải tin mới để xem phản hồi.'],
+ ['Tôi có thể tạm ẩn hồ sơ không?', 'Vào Hồ sơ, chọn Chỉnh sửa hồ sơ. Ở bước Xem lại, bật Tạm ẩn rồi lưu thay đổi. Những người đã kết nối vẫn có thể trò chuyện với bạn.'],
+ ['Ai nhìn thấy thông tin của tôi?', 'Thành viên đăng nhập có thể xem hồ sơ đang hiển thị và lựa chọn sinh hoạt. Tránh đăng địa chỉ cụ thể, giấy tờ tùy thân và số điện thoại lên hồ sơ.'],
+ ['Gặp mặt lần đầu cần lưu ý gì?', 'Hẹn ở nơi công cộng, báo cho người thân và tự xác minh thông tin trước khi quyết định ở chung. Không chuyển tiền chỉ vì điểm tương thích cao. Bạn có thể chặn từ hồ sơ.']
+]
+function toolbox(){
+ return `<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true">›</b>')).join('')}</div></section>`
+}
+function split(){
+ const money=n=>Math.round(n).toLocaleString('vi-VN')+' ₫'
+ const inputs=[...document.querySelectorAll('#costs input')]
+ const out=$('#estimate')
+ if(!inputs.every(i=>i.value!==''&&i.checkValidity())){out.textContent='Nhập số tiền từ 0 đến 100 triệu đồng và số người từ 2 đến 10';return}
+ const [rent,power,other,n]=inputs.map(i=>i.valueAsNumber),total=rent+power+other,each=total/n,delta=(me.budget+1)*500000-each
+ out.innerHTML=`Mỗi người mỗi tháng<h3>${money(each)}</h3>Tổng chi phí ${money(total)}<br>${delta>=0?'Còn lại ':'Vượt '}${money(Math.abs(delta))} so với ngân sách tối đa của bạn`
+}
+let topicIndex=0
+function topic(){
+ const q=prompts[topicIndex]
+ $('#conversation').innerHTML='<small>'+esc(q.topic)+'</small><h3>'+esc(q.discussion)+'</h3>'
+}
+function showGuide(term=''){
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d')
+ $('#guide').innerHTML=guides.filter(g=>norm(g.join(' ')).includes(norm(term.trim()))).map(([title,answer])=>'<details><summary>'+title+'</summary><p>'+answer+'</p></details>').join('')||'Thử tìm “kết nối”, “điểm” hoặc “tạm ẩn”'
+}
+function openUtility(a){
+ if(a==='preview')open(passport(me,true)+btn('edit','Chỉnh sửa hồ sơ','primary'))
+ if(a==='help'){
+ open('<h2>Trung tâm trợ giúp</h2><label>Tìm câu trả lời<input id="lookup" type="search" placeholder="Nhập từ khóa"></label><section id="guide"></section>')
+ showGuide()
+ }
+ if(a==='topics'){
+ open('<h2>Gợi ý trò chuyện</h2><section id="conversation"></section>'+btn('nextTopic','Câu tiếp theo','primary')+btn('copyTopic','Sao chép câu hỏi'))
+ topicIndex=Math.floor(Date.now()/86400000)%prompts.length;topic()
+ }
+ if(a==='nextTopic'){topicIndex=(topicIndex+1)%prompts.length;topic()}
+ if(a==='bill'){
+ open(`<h2>Chia chi phí</h2><p>Thử thay các con số minh họa bằng chi phí thực tế của cả nhà</p><div id="costs" class="pairs">${['Tiền nhà (đồng)','Điện nước (đồng)','Chi phí khác (đồng)','Số người ở'].map((t,i)=>`<label>${t}<input required type="number" inputmode="numeric" min="${i===3?2:0}" max="${i===3?10:100000000}" value="${[4000000,500000,100000,2][i]}"></label>`).join('')}</div><div id="estimate" aria-live="polite"></div>`)
+ split()
+ }
+ if(a==='share'){
+ open(`<h2>Mời bạn bè ở ghép</h2><p>Đường dẫn mở trang chủ và không chứa thông tin cá nhân của bạn.</p><label>Đường dẫn mời<input readonly value="${esc(location.origin)}/"></label>${navigator.share?btn('sendLink','Chia sẻ','primary'):''}${btn('copyLink','Sao chép đường dẫn','alt')}`)
+ }
+}
+let sortBy='match',filtersOpen=false
+function discover(list){
+ const active=Object.values(filter).filter(Boolean).length
+ const title='<div class="heading"><h1>Tìm bạn ở ghép</h1>'+btn('share',glyph.share+' Mời bạn bè','outline')+'</div>'
+ const warning=me.extra?.hidden?'<div class="warn">Bạn đã tạm ẩn hồ sơ '+btn('edit','Bật lại trong Hồ sơ')+'</div>':!me.extra?'<div class="warn">Bổ sung nếp sống để nhận điểm chính xác hơn '+btn('edit','Cập nhật hồ sơ')+'</div>':''
+ const sorters={budget:(a,b)=>a.budget-b.budget,move:(a,b)=>(a.extra?.move||'z').localeCompare(b.extra?.move||'z')}
+ if(sorters[sortBy])list.sort(sorters[sortBy])
+ const filters=`<details class="filterBox" ${filtersOpen?'open':''}><summary>${glyph.adjust} Bộ lọc ${active?'('+active+')':''}</summary>
+ <form id="filters">${['area','budget','gender','sleep','smoke'].map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')}
+ <label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Chỉ hiện người đạt điều kiện</label>${btn('reset','Xóa bộ lọc')}</form></details>`
+ const results=`<section class="matches"><div class="toolsRow">${filters}<label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
+ ${list.length?'<h2>'+list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2><p>Thử nới ngân sách hoặc xem lại tất cả khu vực.</p>'+btn('reset','Xem tất cả hồ sơ','primary')+'</div>'}</section>`
+ main.innerHTML='<div class="wrap panel discovery">'+warning+(people.length?title+results:inviteBox()+mySummary())+toolbox()+'</div>'
+}
+
 let googleReady = false,
   googleLinked = false,
   googleScript;
@@ -335,8 +425,8 @@ function catalog(label, name, items, current) {
 function habitForm(x) {
   return Object.entries(habits)
     .map(
-      ([k, [label, values]]) => `<section class="habit"><h3>${label}</h3>
-<div class="pairs">${pick("Thói quen của bạn", "h_" + k, values, x.habits[k], 1)}${pick("Mức quan trọng", "w_" + k, ["1 · Ít", "2 · Thấp", "3 · Vừa", "4 · Cao", "5 · Rất cao"], x.weights[k], 1)}</div>
+      ([k, [label, values]]) => `<section class="habit"><h3>${glyph[k]}${label}</h3>
+<div class="pairs">${pick("Thói quen của bạn", "h_" + k, values, x.habits[k], 1)}${pick("Mức quan trọng", "w_" + k, ["Rất thấp", "Thấp", "Vừa", "Cao", "Rất cao"], x.weights[k], 1)}</div>
 <div class="pairs">${pick("Chấp nhận từ", "lo_" + k, values, x.tolerances[k][0], 1)}${pick("Đến mức", "hi_" + k, values, x.tolerances[k][1], 1)}</div></section>`,
     )
     .join("");
@@ -482,7 +572,7 @@ function advance(f, next) {
     if (f.id === "join") open(loginForm());
     else {
       page = "discover";
-      render();
+      render();scrollTo(0,0)
     }
     return false;
   }
@@ -493,17 +583,7 @@ function advance(f, next) {
       x.answers,
     ).filter((v) => v.field !== "lifestyle.ac_temp");
     const avatar = f.avatar ?? me?.photo;
-    $("#review").innerHTML =
-      (avatar
-        ? '<img class="reviewPhoto" alt="Ảnh sẽ lưu" src="' + esc(avatar) + '">'
-        : "") +
-      `<h3>${esc(b.name)}, ${b.age} · ${fields.area[1][+b.area]}</h3><p>${fields.budget[1][x.min].split(" ")[0]} – ${fields.budget[1][+b.budget]} · ${Object.keys(x.answers).length} tình huống đã trả lời</p>` +
-      Object.entries(habits)
-        .map(
-          ([k, [label, v]]) =>
-            `<div class="spread">${label}<b>${v[x.habits[k] - 1]}</b></div>`,
-        )
-        .join("") +
+    $("#review").innerHTML = passport({name:b.name,age:+b.age,area:+b.area,budget:+b.budget,bio:b.bio,photo:avatar,extra:x},true)+
       warnings
         .map((w) => '<p class="warn">' + esc(w.message) + "</p>")
         .join("");
@@ -535,7 +615,7 @@ function breakdown(m, p) {
  ${m.reasons.map((r) => "<p>" + esc(r) + "</p>").join("")}
  ${!me.extra || !p.extra ? "<p>Điểm tạm tính. Hồ sơ cũ chưa bổ sung đủ tùy chọn nên dùng khoảng chấp nhận mặc định.</p>" : ""}
  ${metrics.map(([title, n]) => `<div class="spread">${title}<b>${n == null ? "Chưa rõ" : n + "%"}</b></div>${n == null ? "" : '<meter min="0" max="100" value="' + n + '"></meter>'}`).join("")}
- <p>${l.aligned}/${l.compared} tình huống cùng quan điểm. Trường học ${t.school ?? "—"} điểm · Quê quán ${t.hometown ?? "—"} điểm.</p></div>
+ <p>${l.aligned}/${l.compared} tình huống cùng quan điểm. Trường học ${t.school ?? "—"} điểm – Quê quán ${t.hometown ?? "—"} điểm.</p></div>
  ${
    l.discuss.length
      ? "<h3>Câu hỏi nên trao đổi</h3>" +
@@ -543,7 +623,7 @@ function breakdown(m, p) {
          .filter((q) => l.discuss.includes(q.id))
          .map(
            (q) =>
-             `<details><summary>${esc(q.topic)}</summary><p>${esc(q.discussion)}</p>Bạn · ${esc(q.options[me.extra.answers[q.id] - 1])}<br>Đối phương · ${esc(q.options[p.extra.answers[q.id] - 1])}</details>`,
+             `<details><summary>${esc(q.topic)}</summary><p>${esc(q.discussion)}</p>Bạn chọn ${esc(q.options[me.extra.answers[q.id] - 1])}<br>Đối phương chọn ${esc(q.options[p.extra.answers[q.id] - 1])}</details>`,
          )
          .join("")
      : ""
@@ -628,7 +708,7 @@ function sides() {
 function agreement(p) {
   const n = p.note;
   return `<details id="shared"><summary>Thống nhất trước khi ở chung</summary><p>Ghi chú chung để hai bạn cùng xem. Khi sửa, người kia cần xác nhận lại. Ngắt kết nối sẽ xóa ghi chú.</p>
- ${n ? `<p class="insight">Bản ${n.version} · ${n.both ? "Cả hai đã đồng ý" : n.mine ? "Đợi người kia xác nhận" : "Chờ bạn xác nhận"}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</p>${!n.mine ? btn("agree", "Đồng ý với bản này", "primary") : ""}` : ""}
+ ${n ? `<p class="insight">Bản ${n.version} – ${n.both ? "Cả hai đã đồng ý" : n.mine ? "Đợi người kia xác nhận" : "Chờ bạn xác nhận"}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</p>${!n.mine ? btn("agree", "Đồng ý với bản này", "primary") : ""}` : ""}
  <form id="agreement"><label>Đề xuất của bạn<textarea required name="text" maxlength="500" rows="5" placeholder="Chia tiền nhà, ngày đóng tiền, lịch dọn dẹp, giờ yên tĩnh, khách ở lại…">${esc(n?.text)}</textarea></label><button class="primary">Gửi đề xuất</button></form></details>`;
 }
 async function record(action, data = {}) {
@@ -645,8 +725,8 @@ function detail(id) {
   const m = match(p),
     { score, rows } = m;
   const connected = p.sent && p.received;
-  open(`<div class="person">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} · ${fields.area[1][p.area]}</div></div>
- <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(" · ")}</p><p>${esc(p.bio)}</p>${me ? btn("save", p.saved ? "♥ Đã lưu" : "♡ Lưu hồ sơ", "bookmark") : ""}
+  open(`${me&&!connected?passport(p):`<div class="person">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} – ${fields.area[1][p.area]}</div></div>
+ <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(" – ")}</p><p>${esc(p.bio)}</p>`}${me ? btn("save", p.saved ? "♥ Đã lưu" : "♡ Lưu hồ sơ", "bookmark") : ""}
  ${connected ? `<div id="msgs"></div><form id="chat"><input name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required><button class="primary">Gửi</button></form>${btn("refresh", "Tải tin mới")}${btn("suggest", "Gợi ý mở lời")}${agreement(p)}` : ""}
  <h2>${score}% tương thích</h2>
  <p>${me ? "Điểm tham khảo từ hồ sơ của hai bạn." : "Hồ sơ minh họa. So sánh theo 3 lựa chọn trên trang chủ."}</p>
@@ -716,7 +796,7 @@ function avatarEditor(value, original) {
   return `<div class="avatarBox">
  <div class="avatarView">${value ? '<img alt="Ảnh đại diện xem trước" src="' + esc(value) + '">' : icon("M4 20V18a8 6 0 0 1 16 0V20 M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0")}</div>
  <div class="avatarInfo"><strong>Ảnh đại diện</strong>
- <small>Không bắt buộc · JPG, PNG, WebP tối đa 10 MB</small>
+ <small>Không bắt buộc, JPG, PNG, WebP tối đa 10 MB</small>
  <input type="file" name="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Chọn ảnh đại diện">
  <div class="avatarActions">${btn("pickPhoto", value ? "Đổi ảnh" : "Chọn ảnh", "alt")}${value ? btn("dropPhoto", "Gỡ ảnh", "danger") : ""}${original && value !== original ? btn("undoPhoto", "Khôi phục ảnh cũ") : ""}</div>
  <small aria-live="polite">${original && !value ? "Ảnh cũ sẽ được gỡ khi bạn lưu hồ sơ." : ""}</small></div></div>`;
@@ -846,10 +926,11 @@ document.addEventListener("submit", async (e) => {
     }
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
-    page = "discover";
+    page = f.id==="edit"?"edit":"discover";
     filter = {};
     render();
     scrollTo(0, 0);
+    if(f.id==="edit")note('Đã lưu hồ sơ')
     if (result.recovery) backup(result.recovery);
   } catch (err) {
     note(
@@ -861,11 +942,14 @@ document.addEventListener("submit", async (e) => {
     if (s) s.disabled = false;
   }
 });
+document.oninput=e=>{if(e.target.closest('#costs'))split();if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
+ if(e.target.id==='sortBy'){sortBy=e.target.value;filtersOpen=!!$('.filterBox')?.open;return dashboard()}
   if (e.target.name === "file") return previewFile(e.target);
   if (e.target.closest("#sides")) return sides();
   if (e.target.closest("#filters")) {
-    filter = Object.fromEntries(new FormData($("#filters")));
+    filtersOpen=true
+ filter = Object.fromEntries(new FormData($("#filters")));
     dashboard();
   }
   if (e.target.closest("#try")) {
@@ -877,6 +961,15 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+ if(['preview','share','topics','nextTopic','bill','help'].includes(a))return openUtility(a)
+ if(['sendLink','copyLink','copyTopic'].includes(a)){
+ try{
+ if(a==='sendLink')await navigator.share({title:'RoommateMatch',text:'Cùng thử xem chúng mình có hợp ở chung không nhé!',url:location.origin+'/'})
+ else {await navigator.clipboard.writeText(a==='copyLink'?location.origin+'/':$('#conversation h3').textContent);note('Đã sao chép')}
+ }catch(err){if(err.name!=='AbortError')note('Hãy chọn nội dung và sao chép thủ công.')}
+ return
+ }
+ if(a==='edit'&&modal.open){modal.close();if(page==='edit'){document.querySelector('#edit').scrollIntoView();return}}
   if (a === "pickPhoto") return b.form.elements.file.click();
   if (a === "dropPhoto" || a === "undoPhoto")
     return changePhoto(b.form, a === "dropPhoto" ? "" : me.photo);
@@ -918,7 +1011,7 @@ document.onclick = async (e) => {
   if (a === "login" || a === "join") return open(form(a));
   if (a === "how") return $("#how").scrollIntoView();
   if (a === "detail") return detail(b.dataset.id);
-  if (a === "reset") {
+  if (a === "reset") {filtersOpen=false;
     filter = {};
     return dashboard();
   }
@@ -987,7 +1080,7 @@ document.onclick = async (e) => {
         );
       await request(a, { to: focusId });
       modal.close();
-      if (a === "logout" || a === "delete") {
+      if (a === "logout" || a === "delete") {filtersOpen=false;sortBy="match";
         page = "discover";
         filter = {};
         choice = { area: 0, budget: 4, sleep: 1 };
