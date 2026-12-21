@@ -1,3 +1,77 @@
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+} from "@simplewebauthn/server";
+import { SCHOOL_CAMPUSES, HOMETOWNS } from "../public/profile-catalog.js";
+function extra(x, max) {
+  const valid = (v, n = 5) => Number.isInteger(v) && v >= 1 && v <= n;
+  check(
+    x && Number.isInteger(x.min) && x.min >= 0 && x.min <= max,
+    "Kiểm tra lại khoảng ngân sách.",
+  );
+  check([0, 1, 2, 3].includes(x.preferred));
+  check(
+    x.move === "" ||
+      (typeof x.move === "string" &&
+        /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(x.move) &&
+        Number.isFinite(Date.parse(x.move))),
+  );
+  check(x.school === "" || SCHOOL_CAMPUSES.some((t) => t.value === x.school));
+  check(x.hometown === "" || HOMETOWNS.includes(x.hometown));
+  const out = {
+    min: x.min,
+    move: x.move,
+    preferred: x.preferred,
+    school: x.school,
+    hometown: x.hometown,
+    noPets: !!x.noPets,
+    noSmoking: !!x.noSmoking,
+    hidden: !!x.hidden,
+    answers: {},
+    habits: {},
+    tolerances: {},
+    weights: {},
+  };
+  for (const k of Object.keys(habits)) {
+    const t = x.tolerances?.[k];
+    check(
+      valid(x.habits?.[k]) &&
+        valid(x.weights?.[k]) &&
+        Array.isArray(t) &&
+        t.length === 2 &&
+        t.every((v) => valid(v)) &&
+        t[0] <= t[1],
+      "Kiểm tra mức chấp nhận.",
+    );
+    out.habits[k] = x.habits[k];
+    out.tolerances[k] = t;
+    out.weights[k] = x.weights[k];
+  }
+  for (const q of prompts) {
+    const v = x.answers?.[q.id];
+    if (v !== undefined) {
+      check(valid(v, q.options.length));
+      out.answers[q.id] = v;
+    }
+  }
+  return out;
+}
+function verifyPassword(me, pass) {
+  check(
+    timingSafeEqual(
+      scryptSync(strPass(pass), me.salt, 64),
+      Buffer.from(me.key, "hex"),
+    ),
+    "Mật khẩu chưa đúng.",
+  );
+}
+function rotate(me) {
+  const value = randomBytes(16).toString("hex");
+  me.recovery = hash(value);
+  return value;
+}
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
 import {
   randomBytes,
@@ -5,7 +79,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { fields } from "../public/model.js";
+import { fields, habits, prompts, fullScore } from "../public/model.js";
 const path = "pilot-v1.json",
   access = "private",
   id = () => randomBytes(24).toString("hex");
@@ -41,6 +115,7 @@ function profile(b) {
     check(Number.isInteger(b[k]) && opts[b[k]]);
     p[k] = b[k];
   }
+  if (b.extra) p.extra = extra(b.extra, b.budget);
   return p;
 }
 const limits = new Map();
@@ -62,8 +137,8 @@ export async function run(req, res, path) {
     const b = req.body,
       action = b.action,
       now = Date.now();
-    check(JSON.stringify(b).length < 23000);
-    if (["login", "join"].includes(action)) {
+    check(JSON.stringify(b).length < 30000);
+    if (["login", "join", "recover", "keyStart", "keyLogin"].includes(action)) {
       const ip = req.headers["x-real-ip"] || "local";
       if (limits.size > 5000) limits.clear();
       let rate = limits.get(ip);
@@ -92,12 +167,97 @@ export async function run(req, res, path) {
         continue;
       }
       let me = users.find((u) => u.session === token && u.expire > now),
-        cookie;
-      if (action === "login" || action === "join") {
-        const login = str(b.login, 30, 4).toLowerCase();
+        cookie,
+        recovery,
+        optionsJSON;
+      const rpID = process.env.VERCEL
+        ? "roommatematch-hanoi.vercel.app"
+        : "localhost";
+      const expectedOrigin = process.env.VERCEL
+        ? "https://" + rpID
+        : "http://localhost:8041";
+      if (["enrollStart", "enroll", "keyStart", "keyLogin"].includes(action)) {
+        const enroll = action.startsWith("enroll");
+        if (!enroll)
+          me = users.find(
+            (u) => u.login === str(b.login, 120, 4).toLowerCase(),
+          );
         check(
-          /^[a-z0-9._-]+$/.test(login),
-          "Tên đăng nhập chỉ dùng chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.",
+          me && (enroll || me.device),
+          "Chưa có khóa truy cập. Hãy đăng nhập với mật khẩu và thêm khóa trong Hồ sơ.",
+        );
+        if (enroll) verifyPassword(me, b.pass);
+        if (action.endsWith("Start")) {
+          optionsJSON = enroll
+            ? await generateRegistrationOptions({
+                rpID,
+                rpName: "RoommateMatch",
+                userID: Buffer.from(me.id),
+                userName: me.login,
+                authenticatorSelection: {
+                  userVerification: "required",
+                  residentKey: "preferred",
+                },
+              })
+            : await generateAuthenticationOptions({
+                rpID,
+                userVerification: "required",
+                allowCredentials: [{ id: me.device.id }],
+              });
+          me.challenge = {
+            value: optionsJSON.challenge,
+            enroll,
+            until: now + 120000,
+          };
+        } else {
+          const c = me.challenge;
+          check(
+            c && c.until > now && c.enroll === enroll,
+            "Yêu cầu đã hết hạn. Hãy thử lại.",
+          );
+          const opts = {
+            response: b.response,
+            expectedOrigin,
+            expectedRPID: rpID,
+            expectedChallenge: c.value,
+            requireUserVerification: true,
+          };
+          try {
+            if (enroll) {
+              const r = await verifyRegistrationResponse(opts);
+              check(r.verified);
+              const { id, publicKey, counter } = r.registrationInfo.credential;
+              me.device = {
+                id,
+                publicKey: Buffer.from(publicKey).toString("base64"),
+                counter,
+              };
+            } else {
+              check(b.response.id === me.device.id);
+              const r = await verifyAuthenticationResponse({
+                ...opts,
+                credential: {
+                  ...me.device,
+                  publicKey: Buffer.from(me.device.publicKey, "base64"),
+                },
+              });
+              check(r.verified);
+              me.device.counter = r.authenticationInfo.newCounter;
+              cookie = id();
+              me.session = hash(cookie);
+              me.expire = now + 604800000;
+            }
+          } catch {
+            check(false, "Không xác nhận được khóa truy cập. Hãy thử lại.");
+          }
+          delete me.challenge;
+        }
+      } else if (["login", "join", "recover"].includes(action)) {
+        const login = str(b.login, 120, 4).toLowerCase();
+        check(
+          /^[a-z0-9._-]{4,30}$/.test(login) ||
+            /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login),
+          "Nhập email hợp lệ hoặc tên không dấu 4–30 ký tự.",
         );
         check(
           typeof b.pass === "string" &&
@@ -123,6 +283,17 @@ export async function run(req, res, path) {
             p: profile(b),
           };
           users.push(me);
+          recovery = rotate(me);
+        } else if (action === "recover") {
+          check(
+            me?.recovery && hash(str(b.code, 64)) === me.recovery,
+            "Tên đăng nhập hoặc mã khôi phục không đúng.",
+          );
+          me.salt = id();
+          me.key = scryptSync(b.pass, me.salt, 64).toString("hex");
+          delete me.device;
+          delete me.challenge;
+          recovery = rotate(me);
         } else
           check(
             me && timingSafeEqual(key, Buffer.from(me.key, "hex")),
@@ -133,7 +304,14 @@ export async function run(req, res, path) {
         me.expire = now + 604800000;
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
-        if (action === "update") me.p = profile(b);
+        if (action === "rotate" || action === "removeKey") {
+          verifyPassword(me, b.pass);
+          if (action === "rotate") recovery = rotate(me);
+          else {
+            delete me.device;
+            delete me.challenge;
+          }
+        } else if (action === "update") me.p = profile(b);
         else if (action === "logout" || action === "delete") {
           cookie = "";
           me.session = null;
@@ -147,6 +325,8 @@ export async function run(req, res, path) {
             );
             users.splice(users.indexOf(me), 1);
             for (const u of users) {
+              if (u.notes) delete u.notes[me.id];
+              u.saved = u.saved?.filter((i) => i !== me.id);
               u.sent = u.sent.filter((i) => i !== me.id);
               u.blocked = u.blocked.filter((i) => i !== me.id);
               u.messages = u.messages.filter((m) => m.to !== me.id);
@@ -162,14 +342,59 @@ export async function run(req, res, path) {
               !u.blocked.includes(me.id),
             "Không còn hồ sơ này.",
           );
-          if (action === "block") me.blocked.push(u.id);
-          else if (action === "invite") {
+          const owner = me.id < u.id ? me : u,
+            peer = owner === me ? u : me;
+          if (action === "agreement" || action === "agree") {
+            check(
+              me.sent.includes(u.id) && u.sent.includes(me.id),
+              "Hai bạn chưa kết nối.",
+            );
+            owner.notes ??= {};
+            const current = owner.notes[peer.id];
+            check(
+              b.version === (current?.version || 0),
+              "Bản ghi đã thay đổi. Hãy mở lại cuộc trò chuyện.",
+            );
+            if (action === "agreement") {
+              check(
+                current || Object.keys(owner.notes).length < 10,
+                "Đã đủ 10 bản ghi chung.",
+              );
+              owner.notes[peer.id] = {
+                text: str(b.text, 500),
+                version: b.version + 1,
+                approved: [me.id],
+              };
+            } else {
+              check(current && !current.approved.includes(me.id));
+              current.approved.push(me.id);
+            }
+          } else if (action === "save") {
+            me.saved ??= [];
+            me.saved = me.saved.includes(u.id)
+              ? me.saved.filter((x) => x !== u.id)
+              : [...me.saved, u.id];
+          } else if (action === "block") {
+            me.blocked.push(u.id);
+            if (owner.notes) delete owner.notes[peer.id];
+          } else if (action === "invite") {
+            check(
+              !me.p.extra?.hidden && !u.p.extra?.hidden,
+              "Hồ sơ đang tạm ẩn.",
+            );
+            check(
+              fullScore(me.p, u.p).eligible,
+              "Hai hồ sơ chưa đáp ứng điều kiện ghép đôi.",
+            );
             if (!me.sent.includes(u.id)) me.sent.push(u.id);
-          } else if (action === "withdraw")
+          } else if (action === "withdraw") {
             me.sent = me.sent.filter((x) => x !== u.id);
-          else if (action === "decline")
             u.sent = u.sent.filter((x) => x !== me.id);
-          else if (action === "message") {
+            if (owner.notes) delete owner.notes[peer.id];
+          } else if (action === "decline") {
+            check(!me.sent.includes(u.id));
+            u.sent = u.sent.filter((x) => x !== me.id);
+          } else if (action === "message") {
             check(
               me.sent.includes(u.id) && u.sent.includes(me.id),
               "Hai bạn chưa kết nối.",
@@ -217,6 +442,7 @@ export async function run(req, res, path) {
           throw e;
         }
       }
+      if (optionsJSON) return res.json({ optionsJSON });
       if (cookie !== undefined)
         res.setHeader(
           "Set-Cookie",
@@ -231,6 +457,8 @@ export async function run(req, res, path) {
         .filter(
           (u) =>
             u !== me &&
+            (!u.p.extra?.hidden ||
+              (u.sent.includes(me.id) && me.sent.includes(u.id))) &&
             !u.blocked.includes(me.id) &&
             !me.blocked.includes(u.id),
         )
@@ -244,9 +472,31 @@ export async function run(req, res, path) {
                   ...u.messages.filter((m) => m.to === me.id),
                 ].sort((a, b) => a.at - b.at)
               : [];
-          return { ...u.p, id: u.id, sent, received, messages };
+          const n =
+            sent && received
+              ? me.id < u.id
+                ? me.notes?.[u.id]
+                : u.notes?.[me.id]
+              : null;
+          const note = n
+            ? {
+                version: n.version,
+                text: n.text,
+                mine: n.approved.includes(me.id),
+                both: n.approved.length === 2,
+              }
+            : null;
+          return {
+            ...u.p,
+            note,
+            saved: !!me.saved?.includes(u.id),
+            id: u.id,
+            sent,
+            received,
+            messages,
+          };
         });
-      return res.json({ me: me.p, people });
+      return res.json({ me: me.p, hasKey: !!me.device, recovery, people });
     }
   } catch (e) {
     if (path.startsWith("checks/") && !e.status)
@@ -261,13 +511,11 @@ export async function run(req, res, path) {
         e.constructor.name,
         e instanceof BlobPreconditionFailedError ? "stale" : "unavailable",
       );
-    return res
-      .status(e.status || 503)
-      .json({
-        error: e.status
-          ? e.message
-          : "Chưa thể lưu hoặc tải dữ liệu. Vui lòng thử lại.",
-      });
+    return res.status(e.status || 503).json({
+      error: e.status
+        ? e.message
+        : "Chưa thể lưu hoặc tải dữ liệu. Vui lòng thử lại.",
+    });
   }
 }
 function strPass(s) {

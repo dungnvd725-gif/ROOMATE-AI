@@ -1,3 +1,4 @@
+import { defaults, fullScore, prompts } from "./public/model.js";
 // Integration test in a new, isolated private object. Never read or write the member database.
 import { run } from "./api/pilot.js";
 import { del } from "@vercel/blob";
@@ -49,22 +50,91 @@ const data = {
   bio: "",
   pass,
 };
+const upgraded = {
+  ...data,
+  extra: {
+    ...defaults(data),
+    min: 2,
+    move: "2027-03-01",
+    answers: { quiet: 1, expenses: 2 },
+  },
+};
+assert.equal(prompts.length, 36);
+assert(fullScore(upgraded, upgraded).eligible);
+assert.equal(fullScore(upgraded, upgraded).lifestyle.aligned, 2);
+for (const bad of [
+  { area: 1 },
+  { budget: 1 },
+  { extra: { ...upgraded.extra, move: "2027-05-01" } },
+  { extra: { ...upgraded.extra, preferred: 1 } },
+  {
+    extra: {
+      ...upgraded.extra,
+      tolerances: {
+        sleep: [5, 5],
+        guests: [5, 5],
+        pets: [5, 5],
+        clean: [5, 5],
+      },
+    },
+  },
+]) {
+  const other = { ...upgraded, ...bad };
+  const m = fullScore(upgraded, other);
+  assert(!m.eligible);
+  assert.equal(m.score, fullScore(other, upgraded).score);
+}
+assert(
+  !fullScore(
+    { ...upgraded, smoke: 1 },
+    { ...upgraded, extra: { ...upgraded.extra, noSmoking: true } },
+  ).eligible,
+);
+assert(
+  !fullScore(
+    {
+      ...upgraded,
+      extra: {
+        ...upgraded.extra,
+        habits: { ...upgraded.extra.habits, pets: 5 },
+      },
+    },
+    { ...upgraded, extra: { ...upgraded.extra, noPets: true } },
+  ).eligible,
+);
+console.log("SCORING_OK");
 try {
-  await call(a, "join", { ...data, login: "test01" });
+  const initial = await call(a, "join", {
+    ...upgraded,
+    login: "test01@example.com",
+  });
   const first = (await call(b, "join", { ...data, login: "test02" })).people[0];
   assert(!first.key && !first.login && !first.session);
+  assert(!first.recovery && !first.device && !first.challenge);
+  assert((await call(b, "save", { to: first.id })).people[0].saved);
   await call(b, "invite", { to: first.id });
   const second = (await call(a, "read")).people[0];
   assert(second.received);
   await call(a, "message", { to: second.id, text: "Hello" }, 400);
   await call(a, "invite", { to: second.id });
   await call(b, "message", { to: first.id, text: "Hello" });
+  await call(a, "agreement", { version: 0, text: "Chia đôi", to: second.id });
+  assert(
+    (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
+  );
   await call(a, "logout");
-  await call(a, "login", { login: "test01", pass });
+  await call(a, "login", { login: "test01@example.com", pass });
   assert.equal((await call(a, "read")).people[0].messages[0].text, "Hello");
   await call(b, "block", { to: first.id });
   assert.equal((await call(a, "read")).people.length, 0);
-  await call(a, "delete", { pass });
+  const change = {
+    login: "test01@example.com",
+    pass: randomUUID(),
+    code: initial.recovery,
+  };
+  assert((await call(a, "recover", change)).recovery !== initial.recovery);
+  await call(a, "recover", change, 400);
+  await call(a, "delete", { pass: change.pass });
   await call(b, "delete", { pass });
   console.log("PILOT_STORAGE_OK");
 } finally {

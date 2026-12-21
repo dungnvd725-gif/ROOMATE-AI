@@ -697,3 +697,225 @@ summary {
     font-size: 14px;
   }
 }
+.secret,
+.progress,
+.spread,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.secret {
+  position: relative;
+}
+.secret input[type] {
+  padding-right: 62px;
+}
+.secret button {
+  position: absolute;
+  right: 3px;
+  color: var(--green);
+  background: transparent !important;
+}
+#login button[type="button"]:not(.alt) {
+  background: none;
+  font-size: 15px;
+  padding: 10px 7px;
+}
+#login .alt,
+.alt {
+  background: #edf6f4;
+  border: 1px solid #bcd7cf;
+  color: var(--green);
+  width: 100%;
+  display: block;
+  margin: 7px 0 12px;
+}
+small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+code {
+  display: block;
+  color: var(--green);
+  padding: 16px;
+  background: #f3f7f5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.progress {
+  margin-bottom: 21px;
+}
+.progress button {
+  flex: 1;
+  color: #55706a;
+  background: #edf4f2;
+  font-size: 15px;
+  padding: 7px;
+}
+.progress .current {
+  background: var(--green);
+  color: white;
+}
+.stage h2 {
+  margin: 6px 0 20px;
+}
+.stage select,
+.stage input,
+.stage label,
+.stage summary {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.stage input[type="date"] {
+  appearance: none;
+  min-height: 48px;
+}
+.habit,
+.settings,
+.insight,
+.more {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 6px;
+}
+.habit .pairs label {
+  font-size: 14px;
+}
+.settings {
+  margin-top: 25px;
+}
+.settings button,
+.bookmark {
+  background: #edf6f4;
+  margin: 5px 6px 14px 0;
+  color: var(--green);
+}
+.settings .danger {
+  background: #fff2ee;
+  color: #943526;
+}
+.controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+  margin-top: 16px;
+}
+.controls button {
+  font-size: 16px;
+}
+.wizard .controls .primary {
+  width: auto !important;
+  flex: 1;
+}
+dialog:has(.wizard) {
+  padding-bottom: 0;
+}
+dialog .controls {
+  padding-bottom: 12px;
+}
+.wizard > [data-a="login"] {
+  display: block;
+  margin: auto;
+  padding-bottom: 20px;
+  font-size: 15px;
+}
+.spread {
+  font-size: 15px;
+  padding-top: 10px;
+}
+.insight {
+  border-radius: 16px;
+  background: #f1f8f6;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.insight b {
+  white-space: nowrap;
+}
+meter {
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+meter::-webkit-meter-optimum-value {
+  background: #008673;
+}
+.warn {
+  background: #fff4e6;
+  border-radius: 12px;
+  padding: 14px;
+  color: #713f20;
+}
+@media (max-width: 480px) {
+  .stage h2 {
+    font-size: 24px;
+  }
+  .stage .pairs {
+    grid-template-columns: 100%;
+  }
+  .habit .pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .habit select {
+    font-size: 15px;
+  }
+  .habit .pairs label {
+    font-size: 13px;
+  }
+  .controls button {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+  .progress {
+    gap: 5px;
+  }
+  .spread {
+    font-size: 14px;
+  }
+}
+#shared {
+  padding: 15px;
+  border-radius: 12px;
+  background: #f4f8f5;
+}
+#shared textarea {
+  resize: vertical;
+}
+#sides select {
+  min-width: 0;
+}
+#sides label {
+  min-width: 0;
+}
+.card .score {
+  max-width: 92%;
+}
+#filters select {
+  width: 100%;
+}
+.stage[hidden] {
+  display: none;
+}
+@media (max-width: 480px) {
+  #filters label {
+    min-width: 0;
+  }
+  .stage input[type="date"] {
+    width: 100%;
+  }
+  .wizard .controls button {
+    font-size: 14px;
+  }
+  .progress button {
+    min-width: 0;
+  }
+  .stage h3 {
+    font-size: 18px;
+  }
+}
