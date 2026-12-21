@@ -17,6 +17,7 @@ export interface LandingSampleProfile {
   otherAccept: number;
   sleepHours: string;
   moveText: string;
+  moveDays?: number;
   discussTopic: string;
   lifestyleText: string;
   verified: boolean;
@@ -32,6 +33,8 @@ export interface LandingDemoMessage {
 export interface LandingState {
   mobileMenuOpen: boolean;
   quickSearchScope: "discover" | "listings" | "pass";
+  sortSamples: "move" | "budget";
+  savedOnly: boolean;
   heroArea: LandingArea;
   heroMaxBudget: number;
   compareTab: LandingCompareTab;
@@ -120,6 +123,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 90,
     sleepHours: "22:30 – 23:00",
     moveText: "Chuyển ngay",
+    moveDays: 0,
     discussTopic: "Khách qua đêm",
     lifestyleText: "5/6 câu trùng đáp án",
     verified: true,
@@ -138,6 +142,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 86,
     sleepHours: "22:30 – 23:30",
     moveText: "Chuyển sau 5 ngày",
+    moveDays: 5,
     discussTopic: "Khách qua đêm",
     lifestyleText: "5/6 câu trùng đáp án",
     verified: true,
@@ -156,6 +161,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 82,
     sleepHours: "23:30 – 00:00",
     moveText: "Chuyển sau 14 ngày",
+    moveDays: 14,
     discussTopic: "Chia tiền điều hòa",
     lifestyleText: "4/6 câu trùng đáp án",
     verified: false,
@@ -174,6 +180,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 89,
     sleepHours: "22:00 – 23:00",
     moveText: "Chuyển sau 7 ngày",
+    moveDays: 7,
     discussTopic: "Lịch dọn bếp",
     lifestyleText: "5/6 câu trùng đáp án",
     verified: true,
@@ -192,6 +199,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 84,
     sleepHours: "23:00 – 00:00",
     moveText: "Chuyển sau 10 ngày",
+    moveDays: 10,
     discussTopic: "Khách cuối tuần",
     lifestyleText: "4/6 câu trùng đáp án",
     verified: true,
@@ -210,6 +218,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 81,
     sleepHours: "22:30 – 23:30",
     moveText: "Chuyển sau 20 ngày",
+    moveDays: 20,
     discussTopic: "Đồ dùng chung",
     lifestyleText: "4/6 câu trùng đáp án",
     verified: false,
@@ -228,6 +237,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 88,
     sleepHours: "22:30 – 23:30",
     moveText: "Chuyển ngay",
+    moveDays: 0,
     discussTopic: "Giờ yên tĩnh học tối",
     lifestyleText: "5/6 câu trùng đáp án",
     verified: true,
@@ -246,6 +256,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 83,
     sleepHours: "23:00 – 23:45",
     moveText: "Chuyển sau 12 ngày",
+    moveDays: 12,
     discussTopic: "Khoảng riêng buổi tối",
     lifestyleText: "4/6 câu trùng đáp án",
     verified: true,
@@ -264,6 +275,7 @@ export const SAMPLE_PROFILES: readonly LandingSampleProfile[] = [
     otherAccept: 80,
     sleepHours: "23:30 – 00:30",
     moveText: "Chuyển sau 21 ngày",
+    moveDays: 21,
     discussTopic: "Nuôi mèo nhỏ",
     lifestyleText: "4/6 câu trùng đáp án",
     verified: false,
@@ -293,9 +305,9 @@ const COMPARE_YOU_PROFILE: LandingSampleProfile = {
 const COMPARE_PAIR = [COMPARE_YOU_PROFILE, SAMPLE_PROFILES[1]] as const;
 
 const QS_PLACEHOLDERS: Record<"discover" | "listings" | "pass", string> = {
-  discover: "Hà Đông, dưới 2,5 triệu",
-  listings: "Mỗ Lao, có điều hòa",
-  pass: "Bàn học ở Hà Đông",
+  discover: "Nhập khu vực hoặc tên trường",
+  listings: "Khu vực, giá thuê, tiện nghi",
+  pass: "Tên món đồ hoặc khu vực",
 };
 
 const DEMO_DEFAULT_DRAFT =
@@ -304,7 +316,8 @@ const DEMO_DEFAULT_DRAFT =
 export const landingState: LandingState = {
   mobileMenuOpen: false,
   quickSearchScope: "discover",
-  heroArea: "Cầu Giấy",
+  sortSamples: "move", savedOnly: false,
+  heroArea: "Hà Đông",
   heroMaxBudget: 3200,
   compareTab: "match",
   journeyStep: 0,
@@ -428,10 +441,16 @@ function miniScoreRing(score: number): string {
   </div>`;
 }
 
+const savedSamples = new Set<string>();
+const heartIcon = '<path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/>';
 export function renderTryResults(): string {
-  const matches = SAMPLE_PROFILES.filter(
-    (p) => p.area === landingState.heroArea && p.budgetMin <= landingState.heroMaxBudget,
-  );
+  const matches = SAMPLE_PROFILES.filter(p =>
+    landingState.savedOnly ? savedSamples.has(p.id) :
+      p.area === landingState.heroArea && p.budgetMin <= landingState.heroMaxBudget
+  ).sort((a,b) => landingState.sortSamples === "budget" ?
+    a.budgetMin - b.budgetMin : (a.moveDays ?? 0) - (b.moveDays ?? 0));
+  if (!matches.length && landingState.savedOnly)
+    return '<p>Chưa lưu hồ sơ mẫu nào. Chọn trái tim trên hồ sơ để lưu trong lần xem này.</p>';
   if (!matches.length) {
     return `<div class="lp-try-empty" data-testid="hero-try-empty" role="status">
       <div>
@@ -454,20 +473,14 @@ export function renderTryResults(): string {
               <small>${esc(p.school)} · ${esc(p.area)} · ${p.age} tuổi</small>
             </div>
           </div>
-          <div class="lp-sample-score" aria-label="Thời gian chuyển vào">
-            <span>${esc(p.moveText)}</span>
-          </div>
+          <button class="save-example" type="button" data-action="save-example" data-id="${esc(p.id)}" aria-pressed="${savedSamples.has(p.id)}" aria-label="Lưu hồ sơ mẫu ${esc(p.name)}">${ico(heartIcon,22)}</button>
         </div>
+        <div class="rent">${(p.budgetMin/1000).toLocaleString('vi-VN')} – ${(p.budgetMax/1000).toLocaleString('vi-VN')} triệu <span>/ tháng</span></div>
+        <p class="move">${esc(p.moveText)}</p>
         <p class="sample-intro">${esc(p.bio)}</p>
-        <div class="lp-sample-facts">
-          <span>Ngân sách: <b>${fmtMoneyK(p.budgetMin)}–${fmtMoneyK(p.budgetMax)}</b></span>
-          <span>Giờ nghỉ: <b>${esc(p.sleepHours)}</b></span>
-          <span>Cần trao đổi: <b>${esc(p.discussTopic)}</b></span>
-        </div>
-        <div class="lp-sample-foot">
-          <span class="lp-sample-fit">Ví dụ minh họa</span>
-          <a href="/?register=1" class="lp-sample-link" data-action="go-auth" data-mode="register">Tạo hồ sơ của bạn →</a>
-        </div>
+        <details class="daily"><summary>Thói quen sinh hoạt</summary>
+          <p>Giờ nghỉ: ${esc(p.sleepHours)}</p><p>Cần trao đổi: ${esc(p.discussTopic)}</p>
+        </details>
       </article>`,
     )
     .join("")}</div>`;
@@ -713,12 +726,12 @@ export function renderLandingPage(): string {
         <nav class="lp-nav" aria-label="Điều hướng trang giới thiệu">
           <a href="#cach-hoat-dong" class="lp-nav-link">Cách hoạt động</a>
           <a href="/?tin=all" class="lp-nav-link" data-page="listings">Tìm trọ</a>
-          <a href="/?pass-do=all" class="lp-nav-link" data-page="pass-market">Chợ Pass</a>
+          <a href="/?pass-do=all" class="lp-nav-link" data-page="pass-market">Chợ đồ cũ</a>
           <a href="/?auth=login" class="lp-nav-link" data-action="go-auth" data-mode="login">Đăng nhập</a>
-          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Tạo hồ sơ</a>
+          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Đăng ký</a>
         </nav>
         <div class="lp-mobile-header-actions">
-          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Tạo hồ sơ</a>
+          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Đăng ký</a>
           <button type="button" class="lp-menu-toggle" data-action="lp-toggle-menu" aria-expanded="${landingState.mobileMenuOpen}" aria-controls="lp-mobile-drawer" aria-label="${landingState.mobileMenuOpen ? "Đóng menu" : "Mở menu"}">
             ${ico(landingState.mobileMenuOpen ? CLOSE_SVG : MENU_SVG, 20)}
           </button>
@@ -727,7 +740,7 @@ export function renderLandingPage(): string {
       <nav id="lp-mobile-drawer" class="lp-mobile-drawer" ${landingState.mobileMenuOpen ? "" : "hidden"} aria-label="Menu di động">
         <a href="#cach-hoat-dong" class="lp-mobile-link" data-action="lp-close-menu">Cách hoạt động</a>
         <a href="/?tin=all" class="lp-mobile-link" data-page="listings">Tìm trọ</a>
-        <a href="/?pass-do=all" class="lp-mobile-link" data-page="pass-market">Chợ Pass</a>
+        <a href="/?pass-do=all" class="lp-mobile-link" data-page="pass-market">Chợ đồ cũ</a>
         <a href="/?auth=login" class="lp-mobile-link" data-action="go-auth" data-mode="login">Đăng nhập</a>
       </nav>
     </header>
@@ -738,20 +751,21 @@ export function renderLandingPage(): string {
         <div class="lp-container lp-hero-grid">
           <div class="lp-hero-copy">
             <h1>Tìm bạn ở ghép<br><em>tại Hà Nội</em></h1>
-            <p class="lp-hero-lead">Tìm người cùng khu vực, vừa ngân sách và có giờ giấc sinh hoạt phù hợp với bạn.</p>
+            <p class="lp-hero-lead">Chọn người cùng nếp sống, gần trường và vừa túi tiền.</p>
             <form id="lp-quick-search" class="lp-quick-search" data-scope="${landingState.quickSearchScope}" aria-label="Tìm nhanh bạn ở ghép, phòng trọ hoặc đồ pass">
               <div class="lp-qs-tabs" role="tablist" aria-label="Chế độ tìm kiếm">
-                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "discover"}" class="lp-qs-tab ${landingState.quickSearchScope === "discover" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="discover">Bạn ở ghép</button>
-                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "listings"}" class="lp-qs-tab ${landingState.quickSearchScope === "listings" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="listings">Phòng trọ</button>
-                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "pass"}" class="lp-qs-tab ${landingState.quickSearchScope === "pass" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="pass">Đồ pass</button>
+                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "discover"}" class="lp-qs-tab ${landingState.quickSearchScope === "discover" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="discover">${ico('<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M16 3a4 4 0 0 1 0 8m2 3q4 1 4 7"/>',21)}<span>Bạn ở ghép</span></button>
+                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "listings"}" class="lp-qs-tab ${landingState.quickSearchScope === "listings" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="listings">${ico('<path d="m2 10 10-8 10 8M5 8v13h14V8M10 21v-7h4v7"/>',21)}<span>Phòng trọ</span></button>
+                <button type="button" role="tab" aria-selected="${landingState.quickSearchScope === "pass"}" class="lp-qs-tab ${landingState.quickSearchScope === "pass" ? "is-active" : ""}" data-action="lp-qs-scope" data-scope="pass">${ico('<path d="M4 8h16l1 13H3L4 8ZM8 10V6a4 4 0 0 1 8 0v4"/>',21)}<span>Chợ đồ cũ</span></button>
               </div>
               <div class="lp-qs-row">
-                <input type="search" aria-label="Khu vực, trường học hoặc nhu cầu" name="q" maxlength="120" placeholder="${esc(QS_PLACEHOLDERS[landingState.quickSearchScope])}">
-                <button type="submit" class="btn btn-primary">Tìm ngay</button>
+                <input list="locations-hn" type="search" aria-label="Khu vực, trường học hoặc nhu cầu" name="q" maxlength="120" placeholder="${esc(QS_PLACEHOLDERS[landingState.quickSearchScope])}">
+                <datalist id="locations-hn">${[...LANDING_AREAS,"PTIT","Mộ Lao","Văn Quán","Triều Khúc","ĐH Kiến Trúc","ĐH Hà Nội"].map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>
+                <button type="submit" class="btn btn-primary" aria-label="Tìm ngay">${ico('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',21)}<span>Tìm ngay</span></button>
               </div>
               <div class="lp-hero-chips" role="group" aria-label="Tìm nhanh theo trường đại học và khu vực">
-                <span class="lp-hero-chips-label">Tìm gần:</span>
-                ${HERO_LANDMARK_CHIPS.map(
+                <span class="lp-hero-chips-label">Gợi ý</span>
+                ${HERO_LANDMARK_CHIPS.slice(0,4).map(
                   (c) => `<button type="button" class="lp-hero-chip" data-action="lp-hero-chip" data-query="${esc(c.query ?? c.label)}">${esc(c.label)}</button>`,
                 ).join("")}
               </div>
@@ -760,7 +774,7 @@ export function renderLandingPage(): string {
           <div class="lp-hero-stage">
             <div class="lp-photo-frame" style="background-image:url('${HERO_LQIP}')">
               <picture>
-                <source srcset="/static/media/hero-morning-640.webp 640w, /static/media/hero-morning.webp 1280w" sizes="(max-width: 900px) 100vw, 56vw" type="image/webp">
+                <source srcset="/static/media/hero-morning-640.webp 640w, /static/media/hero-morning.webp 1280w" sizes="100vw" type="image/webp">
                 <img src="/static/media/hero-morning.jpg" width="1280" height="714" alt="Hai bạn trẻ Việt Nam trò chuyện cùng nhau trong phòng chung ngập nắng buổi sáng" fetchpriority="high" decoding="async">
               </picture>
             </div>
@@ -770,12 +784,17 @@ export function renderLandingPage(): string {
 
         <!-- Thanh thử lọc ngay dưới hero -->
         <div class="lp-container">
-          <section class="lp-try-panel" id="thu-loc" aria-label="Xem nhanh mức tương thích theo khu vực">
+          <section class="lp-try-panel" id="thu-loc" tabindex="-1" aria-label="Hồ sơ minh họa theo khu vực">
             <div class="lp-try-controls">
               <div class="lp-try-title-wrap">
-                <h2>Thử lọc hồ sơ mẫu</h2>
+                <h2>Khám phá bạn ở ghép</h2>
+                <p>Hồ sơ minh họa theo khu vực. <a href="/?register=1" data-action="go-auth" data-mode="register">Tạo hồ sơ để tìm bạn</a></p>
               </div>
-              <div class="lp-try-inputs">
+              <div class="sample-tools">
+                <button type="button" data-action="show-saved" aria-pressed="${landingState.savedOnly}">${ico(heartIcon,19)} Đã lưu (${savedSamples.size})</button>
+                <select id="sample-sort" aria-label="Sắp xếp hồ sơ mẫu"><option value="move">Chuyển sớm nhất</option><option value="budget" ${landingState.sortSamples==="budget"?"selected":""}>Giá thấp nhất</option></select>
+              </div>
+              <div class="lp-try-inputs" ${landingState.savedOnly?"hidden":""}>
                 <div class="lp-area-group" id="lp-area-group" role="radiogroup" aria-label="Chọn khu vực tìm phòng">
                   ${LANDING_AREAS.map((area) => {
                     const checked = landingState.heroArea === area;
@@ -967,10 +986,10 @@ export function renderPrivacyPage(): string {
           <a href="/?tin=all" class="lp-nav-link" data-page="listings">Tìm trọ và ở ghép</a>
           <a href="/?pass-do=all" class="lp-nav-link" data-page="pass-market">Chợ Pass đồ</a>
           <a href="/?auth=login" class="lp-nav-link" data-action="go-auth" data-mode="login">Đăng nhập</a>
-          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Tạo hồ sơ</a>
+          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Đăng ký</a>
         </nav>
         <div class="lp-mobile-header-actions">
-          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Tạo hồ sơ</a>
+          <a href="/?register=1" class="btn btn-primary btn-sm lp-header-cta" data-action="go-auth" data-mode="register">Đăng ký</a>
         </div>
       </div>
     </header>
@@ -1147,6 +1166,31 @@ export function bindLandingBehaviors(
     });
   }
 
+  function quickSearch(scope: LandingState["quickSearchScope"], query: string) {
+    const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g,"d");
+    if (scope === "discover") {
+      const area = /ha dong|ptit|van quan|kien truc|mo lao/.test(normalized) ? "Hà Đông"
+        : /cau giay|dich vong|mai dich/.test(normalized) ? "Cầu Giấy"
+        : /thanh xuan|dh ha noi|trieu khuc|hanu/.test(normalized) ? "Thanh Xuân" : null;
+      if (area || !query) {
+        if (area) landingState.heroArea = area;
+        landingState.savedOnly = false;
+        const saved = pageEl?.querySelector<HTMLElement>('[data-action="show-saved"]');
+        saved?.setAttribute("aria-pressed","false");
+        rootEl.querySelector<HTMLElement>(".lp-try-inputs")!.hidden = false;
+        updateAreaRadios(rootEl);
+        refreshTrySection(rootEl);
+        rootEl.querySelector<HTMLElement>("#thu-loc")?.focus();
+        rootEl.querySelector<HTMLElement>("#thu-loc")?.scrollIntoView({block:"start"});
+        return;
+      }
+    }
+    if (handlers.onQuickSearch) handlers.onQuickSearch(scope,query);
+    else if (scope === "pass") handlers.onPassMarket();
+    else if (scope === "listings") handlers.onListings();
+    else handlers.onAuth("register");
+  }
+
   // Click delegation scoped to the landing page container.
   pageEl.addEventListener("click", (event) => {
     const target = event.target;
@@ -1222,17 +1266,28 @@ export function bindLandingBehaviors(
       const form = pageEl.querySelector<HTMLFormElement>("#lp-quick-search");
       const scope = ((form?.dataset.scope as "listings" | "pass" | "discover") || landingState.quickSearchScope);
       const query = (trigger.dataset.query ?? "").trim();
-      if (handlers.onQuickSearch) {
-        handlers.onQuickSearch(scope, query);
-      } else {
-        handlers.onListings();
-      }
+      quickSearch(scope,query);
       return;
     }
     if (action === "lp-quick-finder") {
       event.preventDefault();
       event.stopPropagation();
       handlers.onOpenQuickFinder?.();
+      return;
+    }
+    if (action === "show-saved" || action === "save-example") {
+      event.stopPropagation();
+      const id = trigger.dataset.id;
+      if (id) {
+        if (savedSamples.has(id)) savedSamples.delete(id);
+        else savedSamples.add(id);
+        trigger.setAttribute("aria-pressed",String(savedSamples.has(id)));
+      } else landingState.savedOnly = !landingState.savedOnly;
+      const toggle = pageEl.querySelector<HTMLButtonElement>('[data-action="show-saved"]')!;
+      toggle.innerHTML = `${ico(heartIcon,19)} Đã lưu (${savedSamples.size})`;
+      toggle.setAttribute("aria-pressed",String(landingState.savedOnly));
+      pageEl.querySelector<HTMLElement>(".lp-try-inputs")!.hidden = landingState.savedOnly;
+      if (!id || landingState.savedOnly) refreshTrySection(rootEl);
       return;
     }
     if (action === "lp-select-area") {
@@ -1307,15 +1362,12 @@ export function bindLandingBehaviors(
     event.stopPropagation();
     const scope = (form.dataset.scope as "listings" | "pass" | "discover") || landingState.quickSearchScope;
     const query = (form.querySelector<HTMLInputElement>('input[name="q"]')?.value ?? "").trim();
-    if (handlers.onQuickSearch) {
-      handlers.onQuickSearch(scope, query);
-    } else if (scope === "pass") {
-      handlers.onPassMarket();
-    } else if (scope === "listings") {
-      handlers.onListings();
-    } else {
-      handlers.onAuth("register");
-    }
+    quickSearch(scope,query);
+  });
+
+  pageEl.querySelector<HTMLSelectElement>("#sample-sort")?.addEventListener("change",function(){
+    landingState.sortSamples = this.value === "budget" ? "budget" : "move";
+    refreshTrySection(rootEl);
   });
 
   // Input events for budget range slider and editable demo draft textarea.

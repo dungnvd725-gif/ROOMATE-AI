@@ -1157,7 +1157,7 @@ function publicMobileNavigation() {
   return `<nav class="mobile-navigation is-public-4" aria-label="Điều hướng nhanh">
     <button type="button" data-action="go-landing"><span class="mobile-nav-ico" aria-hidden="true">${icons.home}</span><span>Trang chủ</span></button>
     <button type="button" data-page="listings" ${activeListings ? 'aria-current="page"' : ""}><span class="mobile-nav-ico" aria-hidden="true">${svg(svgPaths.listings)}</span><span>Tìm trọ</span></button>
-    <button type="button" data-page="pass-market" ${activePass ? 'aria-current="page"' : ""}><span class="mobile-nav-ico" aria-hidden="true">${svg(svgPaths.passBag)}</span><span>Chợ Pass</span></button>
+    <button type="button" data-page="pass-market" ${activePass ? 'aria-current="page"' : ""}><span class="mobile-nav-ico" aria-hidden="true">${svg(svgPaths.passBag)}</span><span>Chợ đồ cũ</span></button>
     <button type="button" data-action="listing-auth"><span class="mobile-nav-ico" aria-hidden="true">${icons.profile}</span><span>Đăng nhập</span></button>
   </nav>`;
 }
@@ -1225,7 +1225,7 @@ function authRightContent() {
 
   const reg = S.loginMode === "register";
   return `<h2>${reg ? "Tạo tài khoản" : "Đăng nhập"}</h2>
-    <p class="muted" style="margin-bottom:20px">${reg ? "Tạo hồ sơ để tìm bạn ở ghép phù hợp với lịch sinh hoạt và ngân sách của bạn." : "Mừng bạn trở lại. Tiếp tục hành trình tìm đúng bạn cùng phòng."}</p>
+    <p class="muted" style="margin-bottom:20px">${reg ? "Tạo hồ sơ để tìm bạn ở ghép phù hợp với lịch sinh hoạt và ngân sách của bạn." : "Chào bạn trở lại! Đăng nhập để xem hồ sơ và tin nhắn."}</p>
     ${!reg && S.authNotice ? `<div class="auth-notice success" role="status">${esc(S.authNotice)}</div>` : ""}
     <form id="auth-form">
       ${reg ? `<div class="field"><label for="auth-name">Họ và tên hiển thị</label><input id="auth-name" name="name" required minlength="2" maxlength="60" placeholder="Nguyễn Minh Anh" autocomplete="name"></div>` : ""}
@@ -1236,6 +1236,7 @@ function authRightContent() {
           ${!reg ? `<button type="button" class="auth-inline-link" data-action="auth-mode" data-value="forgot">Quên mật khẩu?</button>` : ""}
         </div>
         <input id="auth-password" type="password" name="password" minlength="${reg ? "10" : "1"}" required autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${reg ? "Tối thiểu 10 ký tự, gồm chữ và số" : "Nhập mật khẩu của bạn"}">
+        <button type="button" data-action="reveal-password" class="auth-inline-link" aria-pressed="false" aria-controls="auth-password" style="margin-top:8px">Hiện mật khẩu</button>
       </div>
       ${reg ? `<div class="field">
         <label for="register-confirm-password">Xác nhận mật khẩu</label>
@@ -1250,7 +1251,7 @@ function authRightContent() {
       <button class="btn btn-primary full" style="margin-top:14px" type="submit">${reg ? "Tạo tài khoản và bắt đầu" : "Đăng nhập"}</button>
       ${S.googleEnabled ? `<div class="auth-divider"><span>hoặc</span></div>${button("auth-google", "Tiếp tục với Google", "btn btn-outline full google-action")}` : ""}
     </form>
-    <div class="form-switch" style="margin-top:18px"><a href="/?tin=all" data-page="listings" style="color:var(--brand);font-weight:650">Tìm trọ và ở ghép</a> · <a href="/?pass-do=all" data-page="pass-market" style="color:var(--brand);font-weight:650">Chợ Pass đồ</a></div>
+    <div class="form-switch" style="margin-top:18px"><a href="/?tin=all" data-page="listings" style="color:var(--brand);font-weight:650">Tìm trọ và ở ghép</a> · <a href="/?pass-do=all" data-page="pass-market" style="color:var(--brand);font-weight:650">Chợ đồ cũ</a></div>
     <div class="form-switch" style="margin-top:10px">${reg ? "Đã có tài khoản?" : "Chưa có tài khoản?"} <button type="button" data-action="auth-mode" data-value="${reg ? "login" : "register"}" style="color:var(--brand);font-weight:750">${reg ? "Đăng nhập" : "Đăng ký miễn phí"}</button></div>
     <p class="fineprint" style="margin-top:24px;text-align:center">Bạn có thể tạm ẩn hồ sơ ở Hồ sơ của tôi hoặc xóa tài khoản trong Cài đặt.</p>`;
 }
@@ -1523,7 +1524,7 @@ function publicListingsShell(content: string) {
     <a class="brand-line" href="/" data-action="go-landing"><span class="brand-symbol">${svg(BRAND_MARK_SVG, 19)}</span><span class="brandname">Roommate<span>Match</span></span></a>
     <nav style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <a href="/?tin=all" data-page="listings" style="font-size:13.5px;font-weight:600;color:${S.page === "listings" || S.page === "listing-detail" ? "var(--forest)" : "var(--text-muted)"}">Tìm trọ và ở ghép</a>
-      <a href="/?pass-do=all" data-page="pass-market" style="font-size:13.5px;font-weight:600;color:${S.page === "pass-market" || S.page === "pass-detail" ? "var(--forest)" : "var(--text-muted)"}">Chợ Pass đồ</a>
+      <a href="/?pass-do=all" data-page="pass-market" style="font-size:13.5px;font-weight:600;color:${S.page === "pass-market" || S.page === "pass-detail" ? "var(--forest)" : "var(--text-muted)"}">Chợ đồ cũ</a>
       <a href="/?register=1" data-action="go-register" class="btn btn-primary btn-sm" style="text-decoration:none">Tạo hồ sơ</a>
       ${button("listing-auth", "Đăng nhập", "btn btn-outline btn-sm")}
     </nav>
@@ -1581,9 +1582,9 @@ function listingsPage() {
   ];
   const activeFilterCount = [filters.q, filters.kind, filters.max_price, filters.listing_type].filter(Boolean).length;
   const sheetOpen = uxState.filterSheetOpen === "listings";
-  return `${hdr("TÌM TRỌ VÀ Ở GHÉP", "Phòng trọ, ở ghép và sang nhượng", "Rõ tiền phòng, cọc, điện nước và danh sách mục cần hỏi trước khi xem.",
+  return `${hdr("TÌM TRỌ VÀ Ở GHÉP", "Tìm phòng trọ tại Hà Nội", "So sánh giá thuê, tiền cọc và chi phí điện nước trước khi hẹn xem phòng.",
       `<div class="connection-actions"><a class="btn btn-outline btn-sm" href="#contract-scan" data-page="contract-scan">Soi hợp đồng thuê trọ</a>${button("manage-listing", "Đăng tin phòng")}</div>`, "listings", "Hà Đông · Thanh Xuân · Cầu Giấy")}
-    ${smartSearchBarHtml("listings", "VD: Mỗ Lao dưới 2tr5, điều hòa...")}
+    ${smartSearchBarHtml("listings", "Mộ Lao, dưới 2,5 triệu")}
     <div class="ux-chip-strip" role="group" aria-label="Lọc nhanh theo trường và nhu cầu">
       ${LISTING_QUICK_CHIPS.map((ch, idx) => {
         const active =
@@ -1956,9 +1957,9 @@ function passMarketPage() {
   const results = S.passResults;
   const activeFilterCount = [f.q, f.category, f.condition, f.max_price, f.free_only ? "1" : ""].filter(Boolean).length;
   const sheetOpen = uxState.filterSheetOpen === "pass";
-  return `${hdr("CHỢ PASS ĐỒ SINH VIÊN", "Pass lại và tìm đồ phòng trọ gần bạn", "Bàn học, quạt, tủ lạnh mini, bếp từ hay đồ tặng 0đ quanh khu bạn ở — xem trực tiếp, không cọc mù.",
+  return `${hdr("CHỢ PASS ĐỒ SINH VIÊN", "Chợ đồ cũ sinh viên", "Tìm đồ dùng gần nhà, xem trực tiếp rồi mới thanh toán.",
       `<div class="connection-actions">${button("manage-pass", S.me ? "Đăng đồ pass / Tin của tôi" : "Đăng đồ pass")}</div>`, "pass", "Đồ phòng trọ gần khu bạn ở")}
-    ${smartSearchBarHtml("pass", "VD: tủ lạnh mini, bàn học, 0đ...")}
+    ${smartSearchBarHtml("pass", "Tìm đồ gần bạn")}
     <div class="ux-chip-strip" role="group" aria-label="Lọc nhanh đồ pass">
       ${PASS_QUICK_CHIPS.map((ch, idx) => {
         const active =
@@ -6821,6 +6822,15 @@ async function perform(action: string, el: HTMLElement) {
       await refreshMe();
       notify("Đã gửi lời mời ở ghép.");
       return navigate("inbox");
+    }
+    if (action === "reveal-password") {
+      const password = document.querySelector<HTMLInputElement>("#auth-password");
+      if (!password) return;
+      const show = password.type === "password";
+      password.type = show ? "text" : "password";
+      el.setAttribute("aria-pressed",String(show));
+      el.textContent = show ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+      return;
     }
     if (action === "auth-mode") {
       const nextMode = el.dataset.value;
