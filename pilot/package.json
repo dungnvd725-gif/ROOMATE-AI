@@ -3,7 +3,8 @@
   "type": "module",
   "dependencies": {
     "@simplewebauthn/server": "13.3.3",
-    "@vercel/blob": "3.0.1"
+    "@vercel/blob": "3.0.1",
+    "google-auth-library": "10.9.1"
   },
   "scripts": {
     "build": "node verify.mjs"

@@ -224,6 +224,87 @@ function dashboard() {
  <div><p>${list.length} hồ sơ · Ưu tiên người đạt điều kiện</p><div class="grid">${list.map(card).join("")}</div>
  ${list.length ? "" : people.length ? "Hãy thử mở rộng bộ lọc." : "Chưa có thành viên khác để ghép. Bạn có thể chia sẻ đường dẫn trang chủ cho bạn bè cùng tham gia."}</div></div></div>`;
 }
+let googleReady = false,
+  googleLinked = false,
+  googleScript;
+function googleArea() {
+  return '<div class="googleArea" hidden><div class="googleButton"></div><small>hoặc</small></div>';
+}
+function loadGIS() {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  return (googleScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = () => {
+      googleScript = null;
+      reject(Error("Không tải được Google."));
+    };
+    document.head.append(script);
+  }));
+}
+async function mountGoogle() {
+  const box = modal.querySelector(".googleArea");
+  if (!box) return;
+  const f = box.closest("form");
+  try {
+    const config = await fetch("/api/pilot?google=1").then((r) => r.json());
+    if (!config.clientId) return;
+    await loadGIS();
+    if (!box.isConnected || !modal.open) return;
+    const gis = window.google.accounts.id;
+    gis.initialize({
+      client_id: config.clientId,
+      nonce: config.nonce,
+      auto_select: false,
+      callback: async ({ credential }) => {
+        if (!f.isConnected || !modal.open) return;
+        try {
+          if (f.id === "linkGoogle") {
+            f.googleToken = credential;
+            box.innerHTML = "<strong>Đã chọn tài khoản Google</strong>";
+            f.querySelector("[type=submit]").disabled = false;
+            return;
+          }
+          const result = await request("google", { credential });
+          if (result.signup) {
+            if (f.id !== "join") open(form("join"), false);
+            const formEl = $("#join");
+            formEl.googleToken = credential;
+            const el = formEl.elements;
+            el.login.value = result.signup.email;
+            el.login.readOnly = true;
+            if (!el.name.value) el.name.value = result.signup.name;
+            formEl.querySelector(".googleArea").remove();
+            formEl.querySelector(".loginHint").textContent =
+              "Đã chọn Google. Đặt mật khẩu dự phòng cho lần đầu và hoàn tất hồ sơ. Lần sau chỉ cần đăng nhập bằng Google.";
+            return;
+          }
+          modal.close();
+          page = "discover";
+          filter = {};
+          render();
+          scrollTo(0, 0);
+        } catch (e) {
+          note(e.message);
+        }
+      },
+    });
+    box.hidden = false;
+    gis.renderButton(box.querySelector(".googleButton"), {
+      type: "standard",
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      locale: "vi",
+      width: Math.min(380, box.clientWidth),
+    });
+  } catch {
+    if (f.id === "linkGoogle") note("Không tải được Google. Hãy thử lại sau.");
+  }
+}
+
 let hasKey = false;
 const supportKey = () => window.PublicKeyCredential && window.isSecureContext;
 const account =
@@ -232,13 +313,13 @@ function password(fresh = false) {
   return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
 }
 function loginForm() {
-  return `<form id="login"><h2>Chào bạn trở lại</h2><p>Đăng nhập để xem lời mời và tin nhắn.</p>${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
+  return `<form id="login"><h2>Chào bạn trở lại</h2><p>Đăng nhập để xem lời mời và tin nhắn.</p>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
 ${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") + "<small>Nhập email hoặc tên đăng nhập trước. Bạn có thể thêm khóa truy cập trong Hồ sơ sau khi đăng nhập.</small>" : ""}
 <div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div></form>`;
 }
 function settings() {
   return `<section class="settings"><h3>Đăng nhập & bảo mật</h3><p>Khóa truy cập cho phép dùng mã PIN, vân tay hoặc nhận diện khuôn mặt của thiết bị. Mỗi tài khoản có một khóa.</p>
-${hasKey ? btn("removeKey", "Gỡ khóa truy cập") : supportKey() ? btn("enroll", "Thêm khóa truy cập") : ""}${btn("rotate", "Tạo lại mã khôi phục")}${btn("delete", "Xóa tài khoản", "danger")}</section>`;
+${googleLinked ? btn("unlinkGoogle", "Gỡ liên kết Google") : googleReady ? btn("linkGoogle", "Liên kết Google") : ""}${hasKey ? btn("removeKey", "Gỡ khóa truy cập") : supportKey() ? btn("enroll", "Thêm khóa truy cập") : ""}${btn("rotate", "Tạo lại mã khôi phục")}${btn("delete", "Xóa tài khoản", "danger")}</section>`;
 }
 function backup(code) {
   open(
@@ -318,10 +399,10 @@ function form(type) {
   const steps = [
     [
       "Thông tin cá nhân",
-      `${join ? account + password(true) + "<small>Email dùng làm tên đăng nhập riêng, chưa xác minh qua thư. Bạn sẽ nhận mã khôi phục sau khi đăng ký.</small>" : ""}
+      `${join ? googleArea() + account + password(true) + "<small class=loginHint>Email dùng làm tên đăng nhập riêng, chưa xác minh qua thư. Bạn sẽ nhận mã khôi phục sau khi đăng ký.</small>" : ""}
  <div class="pairs"><label>Tên hiển thị<input name="name" required value="${esc(p.name)}" minlength="2" maxlength="35"></label><label>Tuổi<input name="age" type="number" required min="18" max="99" value="${p.age || ""}"></label></div>
  <div class="pairs">${select("gender", p)}${pick("Muốn ở cùng", "preferred", ["Không quan trọng", ...genders], x.preferred)}</div>
- <label>Ảnh đại diện (tùy chọn)<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label>${p.photo ? checkBox("remove", "Bỏ ảnh hiện tại") : ""}
+ ${avatarEditor(p.photo, p.photo)}
  <label>Giới thiệu ngắn<textarea name="bio" maxlength="250" placeholder="Bạn thích làm gì khi ở nhà?">${esc(p.bio)}</textarea></label>
  <details><summary>Trường học và quê quán (tùy chọn)</summary>${catalog(
    "Trường học",
@@ -359,6 +440,10 @@ function form(type) {
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục →</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
 function advance(f, next) {
+  if (f.processing) {
+    note("Đợi ảnh xử lý xong nhé.");
+    return false;
+  }
   const i = +f.dataset.step,
     stages = f.querySelectorAll(".stage"),
     b = Object.fromEntries(new FormData(f)),
@@ -407,7 +492,11 @@ function advance(f, next) {
       { ...x, bio: b.bio, budget_max: (+b.budget + 1) * 500 },
       x.answers,
     ).filter((v) => v.field !== "lifestyle.ac_temp");
+    const avatar = f.avatar ?? me?.photo;
     $("#review").innerHTML =
+      (avatar
+        ? '<img class="reviewPhoto" alt="Ảnh sẽ lưu" src="' + esc(avatar) + '">'
+        : "") +
       `<h3>${esc(b.name)}, ${b.age} · ${fields.area[1][+b.area]}</h3><p>${fields.budget[1][x.min].split(" ")[0]} – ${fields.budget[1][+b.budget]} · ${Object.keys(x.answers).length} tình huống đã trả lời</p>` +
       Object.entries(habits)
         .map(
@@ -470,11 +559,12 @@ modal.addEventListener("close", () => {
   }
   modal.replaceChildren();
 });
-function open(html) {
+function open(html, withGoogle = true) {
   if (modal.querySelector("[role=alert]"))
     document.body.append(modal.querySelector("[role=alert]"));
   modal.innerHTML = btn("close", "Đóng ×", "close") + html;
   if (!modal.open) modal.showModal();
+  if (withGoogle) mountGoogle();
   modal
     .querySelectorAll(".progress button:not(.current)")
     .forEach((b) => (b.disabled = true));
@@ -615,12 +705,51 @@ async function request(action, data = {}) {
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
-  if (d.optionsJSON) return d;
+  if (d.optionsJSON || d.signup) return d;
+  googleLinked = !!d.googleLinked;
   hasKey = d.hasKey;
   me = d.me;
   people = d.people || [];
   return d;
 }
+function avatarEditor(value, original) {
+  return `<div class="avatarBox">
+ <div class="avatarView">${value ? '<img alt="Ảnh đại diện xem trước" src="' + esc(value) + '">' : icon("M4 20V18a8 6 0 0 1 16 0V20 M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0")}</div>
+ <div class="avatarInfo"><strong>Ảnh đại diện</strong>
+ <small>Không bắt buộc · JPG, PNG, WebP tối đa 10 MB</small>
+ <input type="file" name="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Chọn ảnh đại diện">
+ <div class="avatarActions">${btn("pickPhoto", value ? "Đổi ảnh" : "Chọn ảnh", "alt")}${value ? btn("dropPhoto", "Gỡ ảnh", "danger") : ""}${original && value !== original ? btn("undoPhoto", "Khôi phục ảnh cũ") : ""}</div>
+ <small aria-live="polite">${original && !value ? "Ảnh cũ sẽ được gỡ khi bạn lưu hồ sơ." : ""}</small></div></div>`;
+}
+function changePhoto(f, value) {
+  f.avatar = value;
+  f.querySelector(".avatarBox").outerHTML = avatarEditor(value, me?.photo);
+}
+async function previewFile(input) {
+  const f = input.form,
+    file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  f.processing = true;
+  const box = f.querySelector(".avatarBox");
+  box.querySelector("[aria-live]").textContent = "Đang xử lý ảnh…";
+  box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      throw Error("Chọn ảnh JPG, PNG hoặc WebP.");
+    const encoded = await photo(file);
+    if (f.isConnected) changePhoto(f, encoded);
+  } catch (err) {
+    box.querySelector("[aria-live]").textContent =
+      err.name === "InvalidStateError"
+        ? "Không đọc được ảnh. Hãy chọn tệp khác."
+        : err.message;
+    box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  } finally {
+    f.processing = false;
+  }
+}
+
 async function photo(file) {
   if (file.size > 10000000) throw Error("Chọn ảnh nhỏ hơn 10 MB.");
   const img = await createImageBitmap(file),
@@ -678,6 +807,13 @@ document.addEventListener("submit", async (e) => {
         );
       return;
     }
+    if (["linkGoogle", "unlinkGoogle"].includes(f.id)) {
+      await request(f.id, { pass: b.pass, credential: f.googleToken });
+      modal.close();
+      $(".settings").outerHTML = settings();
+      note(googleLinked ? "Đã liên kết Google." : "Đã gỡ liên kết Google.");
+      return;
+    }
     if (f.id === "erase") {
       await request("delete", b);
       location.reload();
@@ -702,12 +838,9 @@ document.addEventListener("submit", async (e) => {
       for (const k of Object.keys(b))
         if (/^(h|w|lo|hi|q)_/.test(k)) delete b[k];
 
-      b.photo = b.file.size
-        ? await photo(b.file)
-        : b.remove
-          ? ""
-          : me?.photo || "";
+      b.photo = f.avatar ?? me?.photo ?? "";
       delete b.file;
+      if (f.googleToken) b.credential = f.googleToken;
       for (const k of [...Object.keys(fields), "age", "gender"]) b[k] = +b[k];
       b.consent = !!b.consent;
     }
@@ -725,11 +858,11 @@ document.addEventListener("submit", async (e) => {
         : err.message,
     );
   } finally {
-    if (f.matches(".wizard") && !advance(f, +f.dataset.step + 1)) return;
     if (s) s.disabled = false;
   }
 });
 document.onchange = (e) => {
+  if (e.target.name === "file") return previewFile(e.target);
   if (e.target.closest("#sides")) return sides();
   if (e.target.closest("#filters")) {
     filter = Object.fromEntries(new FormData($("#filters")));
@@ -744,6 +877,13 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if (a === "pickPhoto") return b.form.elements.file.click();
+  if (a === "dropPhoto" || a === "undoPhoto")
+    return changePhoto(b.form, a === "dropPhoto" ? "" : me.photo);
+  if (a === "linkGoogle" || a === "unlinkGoogle")
+    return open(
+      `<form id="${a}"><h2>${b.textContent}</h2>${a === "linkGoogle" ? googleArea() : ""}<p>Nhập mật khẩu RoommateMatch để xác nhận.</p>${password()}<button type="submit" class="primary" ${a === "linkGoogle" ? "disabled" : ""}>Xác nhận</button></form>`,
+    );
   if (a === "eye") {
     const input = b.parentElement.querySelector("input");
     input.type = input.type === "password" ? "text" : "password";
@@ -756,7 +896,7 @@ document.onclick = async (e) => {
   }
   if (a === "recover")
     return open(
-      `<form id="recover"><h2>Đặt lại mật khẩu</h2><p>Dùng mã khôi phục một lần. Khóa truy cập cũ sẽ bị gỡ sau khi đặt lại.</p>${account}<label>Mã khôi phục<input name="code" required maxlength="64" autocomplete="off"></label>${password(true)}<button class="primary">Đặt lại mật khẩu</button>${btn("login", "Quay lại đăng nhập")}</form>`,
+      `<form id="recover"><h2>Đặt lại mật khẩu</h2><p>Dùng mã khôi phục một lần. Khóa truy cập và liên kết Google cũ sẽ bị gỡ sau khi đặt lại.</p>${account}<label>Mã khôi phục<input name="code" required maxlength="64" autocomplete="off"></label>${password(true)}<button class="primary">Đặt lại mật khẩu</button>${btn("login", "Quay lại đăng nhập")}</form>`,
     );
   if (["rotate", "removeKey", "enroll"].includes(a))
     return open(
@@ -869,6 +1009,14 @@ document.onclick = async (e) => {
   }
 };
 async function start() {
+  fetch("/api/pilot")
+    .then((r) => r.json())
+    .then((d) => {
+      googleReady = !!d.google;
+      if (googleReady && me && $(".settings"))
+        $(".settings").outerHTML = settings();
+    })
+    .catch(() => {});
   try {
     await request("read");
   } catch (e) {

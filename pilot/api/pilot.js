@@ -1,3 +1,43 @@
+import { OAuth2Client } from "google-auth-library";
+const googleClient = new OAuth2Client();
+const audience = process.env.GOOGLE_CLIENT_ID?.trim();
+const configured =
+  !!audience &&
+  /^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(audience);
+const nonceCookie = (value) =>
+  "rmgoogle=" +
+  value +
+  "; HttpOnly; Path=/api/pilot; SameSite=Strict; Max-Age=" +
+  (value ? 1800 : 0) +
+  (process.env.VERCEL ? "; Secure" : "");
+async function googleIdentity(req) {
+  check(configured, "Đăng nhập Google chưa được cấu hình.");
+  const nonce = req.headers.cookie?.match(
+    /(?:^|; )rmgoogle=([a-f0-9]{48})(?:;|$)/,
+  )?.[1];
+  check(nonce, "Vui lòng đóng và mở lại cửa sổ đăng nhập.");
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: str(req.body.credential, 6000),
+      audience,
+    });
+    const claims = ticket.getPayload();
+    if (
+      !claims?.sub ||
+      !claims.email_verified ||
+      !claims.email ||
+      claims.nonce !== nonce
+    )
+      throw Error();
+    return {
+      sub: claims.sub,
+      email: claims.email.toLowerCase(),
+      name: claims.name?.slice(0, 35) || "",
+    };
+  } catch {
+    check(false, "Không xác nhận được tài khoản Google. Hãy đăng nhập lại.");
+  }
+}
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -125,7 +165,14 @@ export default async function handler(req, res) {
 export async function run(req, res, path) {
   res.setHeader("Cache-Control", "private, no-store");
   try {
-    if (req.method === "GET") return res.json({ online: true });
+    if (req.method === "GET") {
+      if (configured && req.url?.includes("google=1")) {
+        const nonce = id();
+        res.setHeader("Set-Cookie", nonceCookie(nonce));
+        return res.json({ clientId: audience, nonce });
+      }
+      return res.json({ online: true, google: configured });
+    }
     check(
       req.method === "POST" &&
         req.headers["content-type"] === "application/json" &&
@@ -138,7 +185,17 @@ export async function run(req, res, path) {
       action = b.action,
       now = Date.now();
     check(JSON.stringify(b).length < 30000);
-    if (["login", "join", "recover", "keyStart", "keyLogin"].includes(action)) {
+    if (
+      [
+        "login",
+        "google",
+        "linkGoogle",
+        "join",
+        "recover",
+        "keyStart",
+        "keyLogin",
+      ].includes(action)
+    ) {
       const ip = req.headers["x-real-ip"] || "local";
       if (limits.size > 5000) limits.clear();
       let rate = limits.get(ip);
@@ -148,6 +205,12 @@ export async function run(req, res, path) {
     }
     if (action === "read" && !req.headers.cookie?.includes("rm="))
       return res.json({});
+    const identity =
+      action === "google" ||
+      action === "linkGoogle" ||
+      (action === "join" && b.credential)
+        ? await googleIdentity(req)
+        : null;
     const token = hash(
       req.headers.cookie?.match(/(?:^|; )rm=([a-f0-9]{48})(?:;|$)/)?.[1] || "",
     );
@@ -176,7 +239,23 @@ export async function run(req, res, path) {
       const expectedOrigin = process.env.VERCEL
         ? "https://" + rpID
         : "http://localhost:8041";
-      if (["enrollStart", "enroll", "keyStart", "keyLogin"].includes(action)) {
+      if (action === "google") {
+        me = users.find((u) => u.googleSub === identity.sub);
+        if (!me) {
+          check(
+            !users.some((u) => u.login === identity.email),
+            "Email này đã có tài khoản. Hãy đăng nhập bằng mật khẩu rồi liên kết Google trong Hồ sơ.",
+          );
+          return res.json({
+            signup: { name: identity.name, email: identity.email },
+          });
+        }
+        cookie = id();
+        me.session = hash(cookie);
+        me.expire = now + 604800000;
+      } else if (
+        ["enrollStart", "enroll", "keyStart", "keyLogin"].includes(action)
+      ) {
         const enroll = action.startsWith("enroll");
         if (!enroll)
           me = users.find(
@@ -270,6 +349,12 @@ export async function run(req, res, path) {
           key = scryptSync(b.pass, salt, 64);
         if (action === "join") {
           check(!me, "Tên đăng nhập đã được dùng.");
+          if (identity)
+            check(
+              identity.email === login &&
+                !users.some((u) => u.googleSub === identity.sub),
+              "Tài khoản Google đã được dùng hoặc email không khớp.",
+            );
           check(users.length < 100, "Đợt thử nghiệm đã đủ 100 thành viên.");
           check(b.consent === true);
           me = {
@@ -282,6 +367,7 @@ export async function run(req, res, path) {
             messages: [],
             p: profile(b),
           };
+          if (identity) me.googleSub = identity.sub;
           users.push(me);
           recovery = rotate(me);
         } else if (action === "recover") {
@@ -292,6 +378,7 @@ export async function run(req, res, path) {
           me.salt = id();
           me.key = scryptSync(b.pass, me.salt, 64).toString("hex");
           delete me.device;
+          delete me.googleSub;
           delete me.challenge;
           recovery = rotate(me);
         } else
@@ -304,7 +391,21 @@ export async function run(req, res, path) {
         me.expire = now + 604800000;
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
-        if (action === "rotate" || action === "removeKey") {
+        if (action === "linkGoogle" || action === "unlinkGoogle") {
+          verifyPassword(me, b.pass);
+          if (identity) {
+            check(
+              !me.googleSub &&
+                !users.some(
+                  (u) =>
+                    u.googleSub === identity.sub ||
+                    (u !== me && u.login === identity.email),
+                ),
+              "Google đã liên kết với tài khoản khác.",
+            );
+            me.googleSub = identity.sub;
+          } else delete me.googleSub;
+        } else if (action === "rotate" || action === "removeKey") {
           verifyPassword(me, b.pass);
           if (action === "rotate") recovery = rotate(me);
           else {
@@ -443,15 +544,20 @@ export async function run(req, res, path) {
         }
       }
       if (optionsJSON) return res.json({ optionsJSON });
-      if (cookie !== undefined)
+      if (identity && cookie === undefined)
+        res.setHeader("Set-Cookie", nonceCookie(""));
+      if (cookie !== undefined) {
+        const sessionCookie =
+          "rm=" +
+          cookie +
+          "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
+          (cookie ? 604800 : 0) +
+          (process.env.VERCEL ? "; Secure" : "");
         res.setHeader(
           "Set-Cookie",
-          "rm=" +
-            cookie +
-            "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
-            (cookie ? 604800 : 0) +
-            (process.env.VERCEL ? "; Secure" : ""),
+          identity ? [sessionCookie, nonceCookie("")] : sessionCookie,
         );
+      }
       if (!me) return res.json({});
       const people = users
         .filter(
@@ -496,7 +602,13 @@ export async function run(req, res, path) {
             messages,
           };
         });
-      return res.json({ me: me.p, hasKey: !!me.device, recovery, people });
+      return res.json({
+        googleLinked: !!me.googleSub,
+        me: me.p,
+        hasKey: !!me.device,
+        recovery,
+        people,
+      });
     }
   } catch (e) {
     if (path.startsWith("checks/") && !e.status)
