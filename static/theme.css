@@ -48,11 +48,11 @@
   --info-surface: #eff6ff;
   --info-border: #bfdbfe;
 
-  --bg: #f4f2ec;
-  --surface: #fffefb;
-  --surface-soft: #eeeae0;
-  --surface-2: #e5e0d4;
-  --border: #ded8ca;
+  --bg: #f5f8f6;
+  --surface: #ffffff;
+  --surface-soft: #eff4f1;
+  --surface-2: #e2ebe6;
+  --border: #dce5df;
   --border-subtle: #ece7dc;
   --line: #c7bfb0;
 
@@ -6503,3 +6503,14 @@ button.score-pill:hover {
     padding: 13px;
   }
 }
+
+.auth-art {
+  background: linear-gradient(0deg,rgba(7,39,32,.95),rgba(7,39,32,.18) 80%,rgba(7,39,32,.56)), url("/static/media/closing-space.webp") center/cover;
+}
+.auth-art h1 em { font-family: Georgia,serif; color: #d5f6df; }
+.auth-right { background: white; }
+.person-card, .listing-card, .pass-card, .panel {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.auth-card .btn, .person-card .btn, .listing-card .btn, .pass-card .btn { border-radius: 8px; }

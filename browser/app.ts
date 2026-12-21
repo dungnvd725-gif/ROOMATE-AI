@@ -1263,22 +1263,13 @@ function auth() {
         <span>Roommate<span style="color:#7ef3ca">Match</span></span>
       </a>
       <div style="margin:36px 0">
-        <h1>Tìm đúng người.<br>Ở cùng an tâm.</h1>
-        <p style="margin-top:16px;color:#d2ebe2">Sàng lọc bạn ở ghép theo nhịp sinh hoạt, ngân sách và ranh giới hai chiều. Trò chuyện rõ ràng trước khi dọn vào sống chung.</p>
-        <div class="auth-pillars">
-          <div class="auth-pillar">${svg(svgPaths.checkCircle, 16)}<span>Tương thích thói quen 2 chiều</span></div>
-          <div class="auth-pillar">${svg(svgPaths.shield, 16)}<span>Xác minh giấy tờ tùy chọn</span></div>
-          <div class="auth-pillar">${svg(svgPaths.wallet, 16)}<span>Góc sống chung và chia chi phí 50/50</span></div>
-        </div>
-      </div>
-      <div class="auth-quote">
-        <b>“Một căn phòng tốt bắt đầu từ người bạn cùng phòng phù hợp.”</b>
-        <p style="margin:10px 0 0;font-size:12px;color:#cbe7de">Kết nối có cân nhắc thay vì nhắn tin ngẫu nhiên trong hội nhóm.</p>
+        <h1>Tìm bạn ở ghép<br><em>tại Hà Nội</em></h1>
+        <p style="margin-top:16px;color:#edf6f2">Chọn khu vực, ngân sách và ngày chuyển vào. Bạn có thể xem những điểm cần trao đổi trước khi gửi lời mời.</p>
       </div>
     </section>
     <section class="auth-right">
       <div class="auth-card">
-        <div style="margin-bottom:14px"><a href="/" data-action="go-landing" style="color:var(--brand);font-size:13px;font-weight:650;text-decoration:none">← Về trang giới thiệu</a></div>
+        <div style="margin-bottom:14px"><a href="/" data-action="go-landing" style="color:var(--brand);font-size:13px;font-weight:650;text-decoration:none">← Trang chủ</a></div>
         ${authRightContent()}
       </div>
     </section>
