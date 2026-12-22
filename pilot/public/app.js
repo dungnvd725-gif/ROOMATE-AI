@@ -173,6 +173,7 @@ function fallback(c){
  return fewer?btn('untag','Bỏ “'+esc(describe(fewer[0],c[fewer[0]]))+'” để xem '+fewer[1]+' hồ sơ','primary',fewer[0]):btn('clearFind','Xem tất cả hồ sơ','primary')
 }
 function quickResults(c){
+ signal("search",c)
  c=cleanCriteria(c)
  if(me){filter=c;filtersOpen=false;dashboard();if(!people.length&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
  else{sampleFilter=c;tested=false;trialMode=false;landing()}
@@ -249,20 +250,10 @@ function privacyPanel(){
  open('<h2>Quyền riêng tư</h2><p>'+ (paused?'Đã dừng ghép đôi. Hồ sơ không hiển thị với bất kỳ thành viên nào.':'Bạn đang cho phép dùng hồ sơ để ghép đôi. '+(me.extra?.hidden?'Chỉ người đã kết nối thấy hồ sơ.':'Thành viên đăng nhập có thể xem hồ sơ và lựa chọn sinh hoạt của bạn.'))+'</p><p>Dừng ghép đôi sẽ rút đồng ý chia sẻ, ẩn hồ sơ cả với người đã kết nối và ngừng nhắn tin. Dữ liệu hiện có vẫn được giữ cho đến khi bạn xóa tài khoản.</p>'+policyLink('quyen','Xem các quyền dữ liệu')+'<div class="accountLinks">'+btn('togglePrivacy',paused?'Đồng ý chia sẻ lại hồ sơ để ghép đôi':'Rút đồng ý và dừng ghép đôi')+btn('downloadSelf','Tải bản sao hồ sơ và bộ lọc')+btn('goto','Quản lý hoặc xóa tài khoản','','settings')+'</div>')
 }
 let canManage = false;
-async function showStats(button) {
-  open('<div id="reports" aria-live="polite">Đang tải báo cáo…</div>',false);
-  const root=$("#reports");
-  async function refresh(period=7,tab=0,key='sent'){
-    root.setAttribute("aria-busy","true");
-    root.inert=true;
-    try {
-      const [{draw},{stats}]=await Promise.all([import("./reports.js"),request("stats",{period})]);
-      if(root.isConnected) draw(root,stats,refresh,tab,key);
-    } catch(e) {
-      if(root.isConnected) root.textContent='Không tải được báo cáo. '+e.message;
-    } finally {root.inert=false;root.removeAttribute("aria-busy")}
-  }
-  await refresh();
+function showStats(){ location.assign('/admin') }
+function signal(kind,c={}){
+ if(!me||!Object.keys(c).length&&kind==='search')return
+ fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signal',kind,filters:Object.keys(c),area:c.area!=null&&c.area!==''?Number(c.area):null})}).catch(()=>{})
 }
 function accountPanel(){
  const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+' ›</span>','',id)
@@ -417,6 +408,7 @@ function landing(){
 }
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
 function runSearch(criteria){
+ signal("search",criteria)
  if(me){
    filter=criteria;filtersOpen=false;page='discover';render()
    scrollTo(0,0)
@@ -433,6 +425,7 @@ function assistant(){
  <form id="ask"><input aria-label="Hỏi Mướp" autocomplete="off" required maxlength="180" name="question" placeholder="Hỏi Mướp…"><button aria-label="Gửi câu hỏi">${icon('M4 4L22 12L4 20L7 12ZM7 12H21')}</button></form></section>`,false)
 }
 function respond(text){
+ signal("assistant")
  const q=normalize(text),thread=$('.thread')
  const action=(a,t,id='')=>btn('muAction',t,'',a+':'+id)
  let area=fields.area[1].findIndex(v=>q.includes(normalize(v)))
@@ -1066,7 +1059,7 @@ function detail(id) {
      : "Hãy trao đổi thêm về chi phí chung và ngày chuyển đến."
  }</p>
  ${me ? "" : `<details><summary>Cách tính điểm</summary>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</details>`}
- ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (m.eligible && !me.extra?.hidden ? btn("invite", p.received ? "Chấp nhận lời mời" : "Gửi lời mời", "primary") : "") + (p.received ? btn("decline", "Từ chối") : "")) + btn("block", "Chặn", "danger") : go}`);
+ ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (m.eligible && !me.extra?.hidden ? btn("invite", p.received ? "Chấp nhận lời mời" : "Gửi lời mời", "primary") : "") + (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}`);
   if (connected) messages(p);
 }
 function messages(p) {
@@ -1107,7 +1100,7 @@ async function request(action, data = {}) {
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
-  if (d.optionsJSON || d.signup || action==="stats") return d;
+  if (d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
   canManage = d.admin===true;
   googleLinked = !!d.googleLinked;
   hasKey = d.hasKey;
@@ -1284,6 +1277,7 @@ document.onchange = (e) => {
  const data=new FormData($("#filters"))
  for(const el of $("#filters").elements)if(el.name)delete filter[el.name]
  filter=cleanCriteria({...filter,...Object.fromEntries(data)})
+ signal("search",filter)
     dashboard();
   }
   if (e.target.closest("#try")) {
@@ -1296,6 +1290,13 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+ if(a==='flagMenu')return open('<h2>Báo cáo hồ sơ</h2><p>Quản trị viên sẽ thấy tên hiển thị của hai bên và lý do báo cáo. Nội dung tin nhắn không được gửi kèm.</p><label>Lý do<select id="whyFlag">'+['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'].map(v=>'<option>'+v+'</option>').join('')+'</select></label>'+btn('sendFlag','Gửi báo cáo','primary',focusId))
+ if(a==='sendFlag'){
+  b.disabled=true
+  try{await request("flag",{to:b.dataset.id,reason:$("#whyFlag").value});modal.close();note("Đã gửi báo cáo để quản trị viên xem xét.")}
+  catch(err){note(err.message)}finally{b.disabled=false}
+  return
+ }
  if(a==='stats')return showStats(b)
  if(['acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)

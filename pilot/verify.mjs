@@ -130,6 +130,11 @@ try {
   });
   const first = (await call(b, "join", { ...data, login: "test02" })).people[0];
   await call(b,"stats",{admin:true},403);
+  await call(b,"overview",{admin:true},403);
+  await call(b,"moderate",{op:"lock",to:first.id,reason:"Spam"},403);
+  await call(b,"flag",{to:first.id,reason:"Spam"});
+  await call(b,"flag",{to:first.id,reason:"Spam"},400);
+  await call(b,"signal",{kind:"search",filters:["area"],area:0});
   assert(!first.key && !first.login && !first.session);
   assert(!first.recovery && !first.device && !first.challenge);
   assert((await call(b, "save", { to: first.id })).people[0].saved);
@@ -243,4 +248,28 @@ if (process.env.SUPABASE_DB_PASSWORD) {
  assert.deepEqual(x.activity.b.days,{});
  assert.equal(report([x,y,z],30,next+86400000*61).all.invitations,2);
  console.log("REPORT_OK");
+}
+
+{
+ const {overview,moderate,record,flag}=await import('./lib/admin.js');
+ const now=Date.parse("2026-12-24T03:00:00Z");
+ const check=(ok,msg)=>assert(ok,msg);
+ const users=['aa','bb'].map(id=>({id,p:{name:id,area:0,budget:3,sleep:1},sent:[],messages:[],blocked:[],session:'private',login:'hidden@example.com'}));
+ const [owner,target]=users;
+ record(target,'signal',{kind:'search',filters:['area','age'],area:0},now);
+ flag(owner,target,{reason:'Spam'},now,check);
+ const first=overview(users,owner,{from:'2026-12-23',until:'2026-12-24'},now,check);
+ assert.equal(first.s.daily.length,2);
+ assert.equal(first.areas[0],1);
+ assert.equal(first.flags.length,1);
+ assert(!JSON.stringify(first).includes('private')&&!JSON.stringify(first).includes('hidden@example.com'));
+ assert.throws(()=>moderate(users,owner,{op:'lock',reason:'Spam',to:'aa'},now,check));
+ for(const op of ['lock','unlock','resolve']){
+   moderate(users,owner,{op,reason:'Spam',to:'bb',by:'aa',at:now},now,check);
+   assert.equal(target.session,null);
+   assert.equal(target.locked,op==='lock');
+ }
+ assert(target.flags[0].closed);
+ assert.equal(target.audit.length,3);
+ console.log("ADMIN_OK");
 }

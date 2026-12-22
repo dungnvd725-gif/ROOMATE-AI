@@ -1,3 +1,4 @@
+import {record,flag,overview,moderate} from "../lib/admin.js";
 import {invite,track,prune,report,stats,allowed,grant} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
@@ -211,6 +212,7 @@ export async function run(req, res, path) {
         "linkGoogle",
         "join",
         "recover",
+        "signal","flag","moderate",
         "keyStart",
         "keyLogin",
       ].includes(action)
@@ -414,11 +416,18 @@ export async function run(req, res, path) {
         me.expire = now + 604800000;
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
-        if (action === "stats") {
+        check(!me.locked,"Tài khoản đã bị khóa.",403);
+        if(action==="overview"||action==="moderate"){
+          check(allowed(me),"Đăng nhập bằng Google quản trị.",403);
+          if(action==="overview")return res.json(overview(users,me,b,now,check));
+          moderate(users,me,b,now,check);
+        } else if(action==="signal"){
+          check(["assistant","search"].includes(b.kind));
+        } else if (action === "stats") {
           check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
           return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
         }
-        if (action === "linkGoogle" || action === "unlinkGoogle") {
+        else if (action === "linkGoogle" || action === "unlinkGoogle") {
           verifyPassword(me, b.pass);
           if (identity) {
             check(
@@ -465,6 +474,8 @@ export async function run(req, res, path) {
             );
             users.splice(users.indexOf(me), 1);
             for (const u of users) {
+              if(u.flags)u.flags=u.flags.filter(f=>f.by!==me.id);
+              if(u.audit)u.audit=u.audit.filter(a=>a.actor!==me.id);
               if (u.activity) delete u.activity[me.id];
               if (u.notes) delete u.notes[me.id];
               u.saved = u.saved?.filter((i) => i !== me.id);
@@ -478,14 +489,15 @@ export async function run(req, res, path) {
           const u = users.find((x) => x.id === b.to);
           check(
             u &&
-              u !== me && !u.paused && !me.paused &&
+              u !== me && !u.locked && !u.paused && !me.paused &&
               !me.blocked.includes(u.id) &&
               !u.blocked.includes(me.id),
             "Không còn hồ sơ này.",
           );
           const owner = me.id < u.id ? me : u,
             peer = owner === me ? u : me;
-          if (action === "agreement" || action === "agree") {
+          if(action==="flag") flag(me,u,b,now,check);
+          else if (action === "agreement" || action === "agree") {
             check(
               me.sent.includes(u.id) && u.sent.includes(me.id),
               "Hai bạn chưa kết nối.",
@@ -548,8 +560,10 @@ export async function run(req, res, path) {
           } else check(false);
         }
       }
+      check(!me?.locked,"Tài khoản đã bị khóa.",403);
       if (cookie && me) grant(me,identity);
       if (action !== "read") {
+        if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
         prune(users,now);
         const payload = JSON.stringify(users);
         const options = {
@@ -588,6 +602,7 @@ export async function run(req, res, path) {
           throw e;
         }
       }
+      if(["moderate","signal","flag"].includes(action))return res.json({ok:true});
       if (optionsJSON) return res.json({ optionsJSON });
       if (identity && cookie === undefined)
         res.setHeader("Set-Cookie", nonceCookie(""));
@@ -607,7 +622,7 @@ export async function run(req, res, path) {
       const people = users
         .filter(
           (u) =>
-            u !== me && !u.paused && !me.paused &&
+            u !== me && !u.locked && !u.paused && !me.paused &&
             (!u.p.extra?.hidden ||
               (u.sent.includes(me.id) && me.sent.includes(u.id))) &&
             !u.blocked.includes(me.id) &&

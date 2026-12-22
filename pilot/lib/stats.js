@@ -19,13 +19,16 @@ export function invite(sender, target, now=Date.now()) {
   owner.activity ??= {};
   const entry = owner.activity[peer.id] ??= {sent:0, matched:0};
   if (!accepted) {
-    entry.sent++;
+    entry.sent++; delete entry.since; entry.started=now;
     track(owner,peer,"sent",now);
     entry.pending = true;
   } else {
     if (entry.pending) entry.matched++;
     entry.pending = false;
     entry.connected = true;
+    delete sender.activity?.[target.id]?.since;
+    entry.since=now;
+    entry.delay=entry.started ? now-entry.started : null;
     track(owner,peer,"connections",now);
   }
   sender.sent.push(target.id);
@@ -44,11 +47,11 @@ export function stats(users) {
       totals.accepted += e.matched;
       if (e.connected) pairs.add([u.id,id].sort().join(':'));
     }
-    if (u.paused) continue;
+    if (u.paused || u.locked) continue;
     if (!u.p.extra?.hidden) totals.visible++;
     for (const id of u.sent) {
       const v = index.get(id);
-      if (!v || v.paused || v.blocked.includes(u.id) || u.blocked.includes(id)) continue;
+      if (!v || v.locked || v.paused || v.blocked.includes(u.id) || u.blocked.includes(id)) continue;
       if (!v.sent.includes(u.id)) {
         if (!u.p.extra?.hidden && !v.p.extra?.hidden) totals.pending++;
       } else if (u.id < id) {
@@ -87,9 +90,11 @@ export function prune(users,now){
 function bucket(){
   return {joined:0,senders:0,sent:0,accepted:0,pairs:0,connections:0,declines:0,withdrawals:0,ended:0,messages:0};
 }
-export function report(users,period,now=Date.now()){
-  const today=day(now);
-  const size=[1,7,14,30].includes(period)?period:7;
+export function report(users,period,now=Date.now(),start,end){
+  const valid=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&shift(d,0)===d;
+  const custom=valid(start)&&valid(end)&&end>=start&&end<=day(now)&&start>=launch&&start>=shift(day(now),-59);
+  const today=custom?end:day(now);
+  const size=custom?1+(Date.parse(end)-Date.parse(start))/86400000:[1,7,14,30].includes(period)?period:7;
   const from=shift(today,1-size), prior=shift(from,-size);
   const days=new Map();
   for(let d=prior;d<=today;d=shift(d,1)) if(d>=launch) days.set(d,bucket());
@@ -98,7 +103,7 @@ export function report(users,period,now=Date.now()){
   let photos=0,bios=0,paused=0,saved=0;
   const entries=[];
   for(const u of users){
-    if(u.paused) paused++;
+    if(u.paused || u.locked) paused++;
     else if(!u.p.extra?.hidden){
       tally(areas,u.p.area);tally(budgets,u.p.budget);tally(sleep,u.p.sleep);
       if(u.p.photo) photos++;
@@ -128,7 +133,7 @@ export function report(users,period,now=Date.now()){
     return result;
   }
   return {now,today,from:from<launch?launch:from,launch,size,
-    current:summarize(from,today),previous:prior>launch?summarize(prior,shift(from,-1)):null,
+    current:summarize(from,today),previous:prior>launch&&prior>=shift(day(now),-59)?summarize(prior,shift(from,-1)):null,
     daily:[...days.keys()].filter(d=>d>=from).map(date=>({date,...summarize(date,date)})),
     areas,budgets,sleep,photos,bios,paused,saved,all:stats(users)};
 }

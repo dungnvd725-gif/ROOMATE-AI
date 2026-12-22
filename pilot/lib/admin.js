@@ -1,0 +1,81 @@
+import {report} from './stats.js';
+import {fields,fullScore} from '../public/model.js';
+const date=t=>new Date(t+25200000).toISOString().slice(0,10);
+const reasons=['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'];
+export function record(u,action,b,now){
+  const day=date(now);
+  u.lastSeen=now;
+  u.usage??={};
+  const d=u.usage[day]??={hours:{},areas:{},filters:{}};
+  const hour=(new Date(now).getUTCHours()+7)%24;
+  const increment=(obj,k)=>obj[k]=(obj[k]||0)+1;
+  increment(d.hours,hour);
+  if(action==='signal'){
+    if(b.kind==='assistant') increment(d,'assistant');
+    else if(b.kind==='search'){
+      increment(d,'search');
+      if(Number.isInteger(b.area)&&fields.area[1][b.area]) increment(d.areas,b.area);
+      for(const key of ['area','budget','gender','score','sleep','smoke','school','photo','pets','age','home'])
+        if(Array.isArray(b.filters)&&b.filters.includes(key)) increment(d.filters,key);
+    }
+  } else increment(d,'actions');
+  for(const k in u.usage) if(k<date(now-59*86400000)) delete u.usage[k];
+}
+export function flag(me,target,b,now,check){
+  check(reasons.includes(b.reason),'Chọn lý do báo cáo.');
+  target.flags??=[];
+  check(!target.flags.some(f=>f.by===me.id&&!f.closed),'Báo cáo của bạn đang được xử lý.');
+  target.flags=target.flags.filter(f=>!f.closed||f.closed>now-2592000000);
+  check(target.flags.length<150,'Đã đủ báo cáo.');
+  target.flags.push({by:me.id,reason:b.reason,at:now});
+}
+export function moderate(users,me,b,now,check){
+  const t=users.find(u=>u.id===b.to);
+  check(t&&t!==me,'Không thể thao tác với tài khoản này.');
+  if(b.op==='resolve'){
+    const f=t.flags?.find(f=>f.at===b.at&&f.by===b.by&&!f.closed);
+    check(f,'Báo cáo đã thay đổi.');
+    f.closed=now;
+  }else{
+    check(['lock','unlock'].includes(b.op)&&!!t.locked!==(b.op==='lock')&&reasons.includes(b.reason),'Kiểm tra trạng thái và lý do.');
+    t.locked=b.op==='lock';
+    if(t.locked){t.session=null;delete t.challenge;delete t.adminSession}
+  }
+  t.audit=[{at:now,op:b.op,reason:b.op==='resolve'?'Đã xem xét':b.reason,actor:me.id},...(t.audit||[])].slice(0,50);
+}
+export function overview(users,me,b,now,check){
+  const s=report(users,b.period,now,b.from,b.until);
+  if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
+  const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
+  let searches=0,assistant=0,active=0,returning=0;
+  const ids=new Map(users.map(u=>[u.id,u]));
+  const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
+  for(const u of users){
+    const history=Object.entries(u.usage||{}).sort(([a],[b])=>b.localeCompare(a));
+    let count=0;
+    for(const [key,d] of history) if(key>=s.from&&key<=s.today){
+      count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
+      searches+=d.search||0;assistant+=d.assistant||0;
+    }
+    if(count)active++;
+    if(count>1)returning++;
+    let sent=0,received=0,connected=0;
+    for(const v of users){
+      sent+=u.activity?.[v.id]?.sent||0;
+      received+=v.activity?.[u.id]?.sent||0;
+      if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
+      connected++;
+      if(u.id<v.id){
+        const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
+        links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p).score,chat:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),delay:e?.delay??null});
+      }
+    }
+    profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
+      state:u.locked?'Đã khóa':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',
+      history:history.map(([day,d])=>[day,d.actions||0,d.search||0,d.assistant||0]),
+      alert:Object.values(u.activity||{}).reduce((n,e)=>n+(e.days?.[date(now)]?.sent||0),0)>=10});
+    for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
+    for(const a of u.audit||[]) audit.push({...a,to:u.id});
+  }
+  return {s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+}
