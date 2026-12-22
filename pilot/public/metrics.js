@@ -8,3 +8,12 @@ window.va("beforeSend", (event) => {
   if (!["/", "/index.html", "/chinh-sach.html"].includes(url.pathname)) return null;
   return { ...event, url: url.origin + url.pathname };
 });
+
+window.si = window.si || function () {
+  (window.siq = window.siq || []).push(arguments);
+};
+window.si("beforeSend", (event) => {
+  const url = new URL(event.url, location.origin);
+  if (!["/", "/index.html", "/chinh-sach.html"].includes(url.pathname)) return null;
+  return { ...event, url: url.origin + url.pathname };
+});
