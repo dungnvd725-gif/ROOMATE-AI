@@ -920,7 +920,7 @@ function advance(f, next) {
   f.dataset.step = next;
   stages[i].hidden = true;
   stages[next].hidden = false;
-  if (f.id === "join" && (i === 4 || next === 4)) mountChallenge(next === 4 ? f : null);
+  if (f.id === "join" && (i === 4 || next === 4)) mountChallenge(next === 4 && !f.googleToken ? f : null);
   f.querySelectorAll(".progress button").forEach((el, j) => {
     el.classList.toggle("current", j <= next);
     el.disabled = j > next;
@@ -1338,7 +1338,13 @@ document.addEventListener("submit", async (e) => {
     if(f.id==="edit")note('Đã lưu hồ sơ')
     if (result.recovery) backup(result.recovery);
   } catch (err) {
-    if (b.turnstileToken && f.isConnected) mountChallenge(f);
+    if (b.turnstileToken && f.isConnected) {
+      mountChallenge(f);
+      if(f.id==="join" && f.querySelector(".googleArea") && /Xác minh đang|Máy chủ chưa xác minh/.test(err.message)){
+        const box=f.querySelector(".spamCheck");
+        box.insertAdjacentHTML("beforeend",btn("step","Quay về bước 1 để dùng Google, giữ các mục đã nhập","alt",0));
+      }
+    }
     note(
       err.name === "NotAllowedError"
         ? "Đã hủy yêu cầu khóa truy cập."

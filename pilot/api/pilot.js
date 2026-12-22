@@ -228,13 +228,17 @@ export async function run(req, res, path) {
     }
     if (action === "read" && !req.headers.cookie?.includes("rm="))
       return res.json({});
-    if (!path.startsWith("checks/")) await verifyChallenge(action, b.turnstileToken);
+
     const identity =
       action === "google" ||
       action === "linkGoogle" ||
       (action === "join" && b.credential)
         ? await googleIdentity(req)
         : null;
+    // Google registration already proves ownership via a verified ID token
+    // bound to this browser nonce. Password signup and recovery need Turnstile.
+    if (!path.startsWith("checks/") && !(action==="join" && identity?.sub))
+      await verifyChallenge(action, b.turnstileToken);
     const token = hash(
       req.headers.cookie?.match(/(?:^|; )rm=([a-f0-9]{48})(?:;|$)/)?.[1] || "",
     );

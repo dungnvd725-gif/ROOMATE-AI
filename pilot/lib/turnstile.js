@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 const siteKey = "0x4AAAAAAG7kGFDEiRrDzsDd";
 const hostname = "roommatematch-hanoi.vercel.app";
-const secret = () => process.env.TURNSTILE_SECRET_KEY?.trim();
+const secret = () => process.env.TURNSTILE_SECRET_KEY?.trim().replace(/^TURNSTILE_SECRET_KEY\s*=\s*/,"").replace(/^["']|["']$/g,"").trim();
 
 export function publicKey() {
   return secret() ? siteKey : null;
