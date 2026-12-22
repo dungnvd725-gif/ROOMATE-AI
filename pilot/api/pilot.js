@@ -1,3 +1,4 @@
+import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
 const googleClient = new OAuth2Client();
 const audience = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -188,7 +189,7 @@ export async function run(req, res, path) {
         res.setHeader("Set-Cookie", nonceCookie(nonce));
         return res.json({ clientId: audience, nonce });
       }
-      return res.json({ online: true, google: configured });
+      return res.json({ online: true, google: configured, turnstile: publicKey() });
     }
     check(
       req.method === "POST" &&
@@ -222,6 +223,7 @@ export async function run(req, res, path) {
     }
     if (action === "read" && !req.headers.cookie?.includes("rm="))
       return res.json({});
+    if (!path.startsWith("checks/")) await verifyChallenge(action, b.turnstileToken);
     const identity =
       action === "google" ||
       action === "linkGoogle" ||

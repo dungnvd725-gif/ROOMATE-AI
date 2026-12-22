@@ -1,3 +1,4 @@
+import { mountChallenge, clearChallenge, challengeToken } from "./turnstile.js";
 import {describe,parseSearch,suggestions,fits} from './search.js'
 import { SCHOOL_CAMPUSES, HOMETOWNS } from "./profile-catalog.js";
 import { scenarioGroups, checkProfileConsistency } from "./cohabitation.js";
@@ -892,6 +893,7 @@ function advance(f, next) {
   f.dataset.step = next;
   stages[i].hidden = true;
   stages[next].hidden = false;
+  if (f.id === "join" && (i === 4 || next === 4)) mountChallenge(next === 4 ? f : null);
   f.querySelectorAll(".progress button").forEach((el, j) => {
     el.classList.toggle("current", j <= next);
     el.disabled = j > next;
@@ -938,14 +940,17 @@ modal.addEventListener("close", () => {
     alert.hidden = true;
     document.body.append(alert);
   }
+  clearChallenge();
   modal.replaceChildren();
 });
 function open(html, withGoogle = true) {
   if (modal.querySelector("[role=alert]"))
     document.body.append(modal.querySelector("[role=alert]"));
+  clearChallenge();
   modal.innerHTML = btn("close", "Đóng ×", "close") + html;
   if (!modal.open) modal.showModal();
   if (withGoogle) mountGoogle();
+  if ($("#recover")) mountChallenge($("#recover"));
   modal
     .querySelectorAll(".progress button:not(.current)")
     .forEach((b) => (b.disabled = true));
@@ -1232,6 +1237,7 @@ document.addEventListener("submit", async (e) => {
       for (const k of [...Object.keys(fields), "age", "gender"]) b[k] = +b[k];
       b.consent = !!b.consent; b.terms=!!b.terms; b.matchConsent=!!b.matchConsent; b.revision=revision;
     }
+    b.turnstileToken = challengeToken(f);
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
     page = f.id==="edit"?"edit":"discover";
@@ -1241,6 +1247,7 @@ document.addEventListener("submit", async (e) => {
     if(f.id==="edit")note('Đã lưu hồ sơ')
     if (result.recovery) backup(result.recovery);
   } catch (err) {
+    if (b.turnstileToken && f.isConnected) mountChallenge(f);
     note(
       err.name === "NotAllowedError"
         ? "Đã hủy yêu cầu khóa truy cập."

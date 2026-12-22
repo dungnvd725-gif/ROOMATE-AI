@@ -1621,3 +1621,4 @@ button:active{transform:scale(.975)}
 .perk i{width:54px;bottom:-5px}
 .areaList{grid-template-columns:1fr}
 }
+.spamCheck{margin:16px 0;min-width:0}.spamCheck small{display:block;color:#355452}.spamCheck button:not([hidden]){color:#00685b;text-decoration:underline}.spamCheck button[hidden]{display:none}
