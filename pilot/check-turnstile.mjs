@@ -6,8 +6,8 @@ const good={success:true,hostname:'roommatematch-hanoi.vercel.app',action:'join'
 let result=good;
 global.fetch=async (url,opts)=>{
  assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
- assert.equal(opts.body.get('response'),'token');
- assert.equal(opts.body.get('secret'),'fake');
+ const data=JSON.parse(opts.body);assert.equal(data.response,'token');
+ assert.equal(data.secret,'fake');
  return Response.json(result);
 };
 await verifyChallenge('login');
@@ -20,6 +20,16 @@ for (const patch of [{success:false},{hostname:'example.org'},{action:'login'}])
 }
 result={...good,action:'recover'};
 await verifyChallenge('recover','token');
+let keys=[];
+global.fetch=async(_,o)=>{
+ const body=o.body.startsWith('{')?JSON.parse(o.body):Object.fromEntries(new URLSearchParams(o.body));
+ keys.push(body.idempotency_key);
+ if(keys.length===1)throw Error();
+ if(keys.length===2)return Response.json({'error-codes':['internal-error']},{status:502});
+ return Response.json(good);
+};
+await verifyChallenge('join','token');
+assert.equal(keys.length,3);assert(keys[0]&&new Set(keys).size===1);
 global.fetch=async()=>{throw Error()};
 await assert.rejects(verifyChallenge('join','token'),{status:503});
 console.log('Turnstile checks OK');

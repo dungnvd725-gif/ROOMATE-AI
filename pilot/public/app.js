@@ -1264,6 +1264,10 @@ document.addEventListener("submit", async (e) => {
   }
   if (f.matches(".wizard") && !advance(f, +f.dataset.step + 1)) return;
   if(["house","agreement"].includes(f.id))return roomAction(f.id,s||f.querySelector(".primary"),b);
+  if(f.dataset.sending)return;
+  const protectedForm=["join","recover"].includes(f.id);
+  const label=s?.textContent;
+  if(protectedForm)f.dataset.sending="yes";
   if (s) s.disabled = true;
   try {
     if (["rotate", "removeKey", "enroll"].includes(f.id)) {
@@ -1318,6 +1322,11 @@ document.addEventListener("submit", async (e) => {
       b.consent = !!b.consent; b.terms=!!b.terms; b.matchConsent=!!b.matchConsent; b.revision=revision;
     }
     b.turnstileToken = challengeToken(f);
+    if(b.turnstileToken){
+      const status=f.querySelector(".spamCheck [role=status]");
+      if(status)status.textContent="Máy chủ đang kiểm tra. Hãy giữ trang này mở.";
+      if(s)s.textContent="Đang xác minh…";
+    }
     if(f.id==="edit")b.profileVersion=Number(f.dataset.version);
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
@@ -1336,6 +1345,10 @@ document.addEventListener("submit", async (e) => {
         : err.message,
     );
   } finally {
+    if(protectedForm){
+      delete f.dataset.sending;
+      if(s)s.textContent=label;
+    }
     if (s) s.disabled = waiting(f);
   }
 });
