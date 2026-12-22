@@ -172,3 +172,23 @@ try {
 } finally {
   await del(file);
 }
+
+// Verify the Singapore transaction pooler without reading member data.
+if (process.env.SUPABASE_DB_PASSWORD) {
+  const { database } = await import("./lib/database.js");
+  const sql = await database();
+  try {
+    const [row] = await sql.begin("read only", tx =>
+      tx`select current_database() = 'postgres' and current_setting('transaction_read_only') = 'on' as ok`
+    );
+    assert.equal(row.ok, true);
+    console.log("SUPABASE_READ_ONLY_OK");
+  } catch (err) {
+    const code = String(err.code || "UNKNOWN");
+    throw Error("SUPABASE_CHECK_FAILED " + (/^[A-Z0-9_]+$/.test(code) ? code : "UNKNOWN"));
+  } finally {
+    await sql.end({ timeout: 2 });
+  }
+} else if (process.env.VERCEL_ENV === "production") {
+  throw Error("Missing database password");
+}
