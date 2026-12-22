@@ -1,3 +1,4 @@
+import {snapshot,interval,readArchive} from "../lib/archive.js";
 import {record,flag,overview,moderate} from "../lib/admin.js";
 import {invite,track,prune,report,stats,allowed,grant} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
@@ -183,6 +184,7 @@ export default async function handler(req, res) {
   return run(req, res, path);
 }
 export async function run(req, res, path) {
+  const archivePath=path+".reports.json";
   res.setHeader("Cache-Control", "private, no-store");
   try {
     if (req.method === "GET") {
@@ -417,9 +419,15 @@ export async function run(req, res, path) {
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
         check(!me.locked,"Tài khoản đã bị khóa.",403);
-        if(action==="overview"||action==="moderate"){
+        if(action==="overview"||action==="moderate"||action==="archives"){
           check(allowed(me),"Đăng nhập bằng Google quản trị.",403);
-          if(action==="overview")return res.json(overview(users,me,b,now,check));
+          if(action==="archives")return res.json({items:(await readArchive(archivePath)).items});
+          if(action==="overview"){
+            const result=overview(users,me,b,now,check);
+            try{result.archivedAt=await snapshot(users,now,archivePath)}
+            catch{result.archiveFailed=true}
+            return res.json(result);
+          }
           moderate(users,me,b,now,check);
         } else if(action==="signal"){
           check(["assistant","search"].includes(b.kind));
@@ -460,7 +468,11 @@ export async function run(req, res, path) {
           me.searches.push({id:id(),criteria:item})
         } else if(action==="removeSearch"){
           me.searches=(me.searches||[]).filter(x=>x.id!==b.searchId)
-        } else if (action === "update") me.p = profile(b);
+        } else if (action === "update") {
+          check(b.profileVersion===(me.profileVersion||0),"Hồ sơ đã thay đổi. Hãy sao chép phần cần giữ rồi tải lại để tránh ghi đè.",409);
+          me.p=profile(b);
+          me.profileVersion=(me.profileVersion||0)+1;
+        }
         else if (action === "logout" || action === "delete") {
           cookie = "";
           me.session = null;
@@ -565,6 +577,8 @@ export async function run(req, res, path) {
       if (action !== "read") {
         if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
         prune(users,now);
+        const due=!path.startsWith("checks/") && users.length && now-(users[0].archiveAttempt||0)>=interval;
+        if(due)users[0].archiveAttempt=now;
         const payload = JSON.stringify(users);
         const options = {
           access,
@@ -600,6 +614,10 @@ export async function run(req, res, path) {
             continue;
           }
           throw e;
+        }
+        if(due){
+          try{await snapshot(users,now,archivePath)}
+          catch{console.warn("REPORT_ARCHIVE_DELAYED")}
         }
       }
       if(["moderate","signal","flag"].includes(action))return res.json({ok:true});
@@ -663,6 +681,8 @@ export async function run(req, res, path) {
           };
         });
       return res.json({
+        profileVersion: me.profileVersion||0,
+        draftKey:hash("draft:"+me.id),
         admin: allowed(me),
         googleLinked: !!me.googleSub,
         paused: !!me.paused,

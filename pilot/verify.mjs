@@ -131,6 +131,9 @@ try {
   const first = (await call(b, "join", { ...data, login: "test02" })).people[0];
   await call(b,"stats",{admin:true},403);
   await call(b,"overview",{admin:true},403);
+  await call(b,"archives",{},403);
+  assert.equal((await call(a,"update",{...upgraded,profileVersion:0})).profileVersion,1);
+  await call(a,"update",{...upgraded,profileVersion:0},409);
   await call(b,"moderate",{op:"lock",to:first.id,reason:"Spam"},403);
   await call(b,"flag",{to:first.id,reason:"Spam"});
   await call(b,"flag",{to:first.id,reason:"Spam"},400);
@@ -272,4 +275,21 @@ if (process.env.SUPABASE_DB_PASSWORD) {
  assert(target.flags[0].closed);
  assert.equal(target.audit.length,3);
  console.log("ADMIN_OK");
+}
+
+{
+ const {snapshot,readArchive,interval}=await import('./lib/archive.js');
+ const key='checks/'+randomUUID()+'.json';
+ const users=[{id:'test',login:'private',p:{area:0,budget:2,sleep:1,name:'test person'},sent:[],blocked:[],messages:[{text:'private'}]}];
+ const now=Date.now();
+ try{
+  await snapshot(users,now,key);
+  assert.equal(await snapshot(users,now+100,key),now);
+  await snapshot(users,now+interval+1,key);
+  const {items}=await readArchive(key);
+  assert.equal(items.length,2);
+  assert.equal(items[0].all.members,1);
+  assert(!JSON.stringify(items).includes('private'));
+  console.log('ARCHIVE_OK');
+ }finally{await del(key)}
 }

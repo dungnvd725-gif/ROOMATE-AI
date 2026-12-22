@@ -1,3 +1,5 @@
+import {bindDraft,forget} from "./draft.js";
+let draftKey,profileVersion;
 import { mountChallenge, clearChallenge, challengeToken } from "./turnstile.js";
 import {describe,parseSearch,suggestions,fits} from './search.js'
 import { SCHOOL_CAMPUSES, HOMETOWNS } from "./profile-catalog.js";
@@ -468,6 +470,8 @@ function dashboard() {
   if (page === "edit") {
     main.innerHTML =
       '<div class="wrap profilePage"><aside><h1>Hồ sơ của bạn</h1>' + passport(me,true) + btn("preview","Xem hồ sơ","outline")+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div>";
+    $("#edit").dataset.version=String(profileVersion);
+    bindDraft($("#edit"),draftKey,changePhoto);
     return;
   }
   if(paused){
@@ -958,6 +962,7 @@ function open(html, withGoogle = true) {
   clearChallenge();
   modal.innerHTML = btn("close", "Đóng ×", "close") + html;
   if (!modal.open) modal.showModal();
+  if ($("#join")) bindDraft($("#join"),"join",changePhoto);
   if (withGoogle) mountGoogle();
   if ($("#recover")) mountChallenge($("#recover"));
   modal
@@ -1094,6 +1099,7 @@ async function request(action, data = {}) {
   });
   const d = await r.json();
   if (r.status === 401) {
+    forget(draftKey);
     modal.close();
     me = null;
     people = [];
@@ -1101,6 +1107,9 @@ async function request(action, data = {}) {
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
   if (d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
+  if(!d.me || (draftKey && d.draftKey!==draftKey))forget(draftKey);
+  if(d.me)forget("join");
+  draftKey=d.draftKey;profileVersion=d.profileVersion;
   canManage = d.admin===true;
   googleLinked = !!d.googleLinked;
   hasKey = d.hasKey;
@@ -1118,9 +1127,10 @@ function avatarEditor(value, original) {
  <div class="avatarActions">${btn("pickPhoto", value ? "Đổi ảnh" : "Chọn ảnh", "alt")}${value ? btn("dropPhoto", "Gỡ ảnh", "danger") : ""}${original && value !== original ? btn("undoPhoto", "Khôi phục ảnh cũ") : ""}</div>
  <small aria-live="polite">${original && !value ? "Ảnh cũ sẽ được gỡ khi bạn lưu hồ sơ." : ""}</small></div></div>`;
 }
-function changePhoto(f, value) {
+function changePhoto(f, value, save=true) {
   f.avatar = value;
-  f.querySelector(".avatarBox").outerHTML = avatarEditor(value, me?.photo);
+  f.querySelector(".avatarBox").outerHTML = avatarEditor(value ?? me?.photo, me?.photo);
+  if(save) f.saveDraft?.();
 }
 async function previewFile(input) {
   const f = input.form,
@@ -1248,8 +1258,10 @@ document.addEventListener("submit", async (e) => {
       b.consent = !!b.consent; b.terms=!!b.terms; b.matchConsent=!!b.matchConsent; b.revision=revision;
     }
     b.turnstileToken = challengeToken(f);
+    if(f.id==="edit")b.profileVersion=Number(f.dataset.version);
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
+    if(f.dataset.draft){f.dataset.done="true";forget(f.dataset.draft)}
     page = f.id==="edit"?"edit":"discover";
     filter = {};
     render();

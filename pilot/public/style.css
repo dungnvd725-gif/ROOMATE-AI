@@ -1680,3 +1680,7 @@ dialog:has(#reports)>.close{position:absolute;top:8px;right:14px;z-index:1;backg
  dialog:has(#reports){width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
 }
 dialog:has(#reports)>.close{margin:0}
+.draftBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:12px 0;color:#35635e}
+.draftBar small{font-size:14px}
+.draftBar button{padding:4px;color:#8e3822;font-size:14px}
+.draftBar button[hidden]{display:none}

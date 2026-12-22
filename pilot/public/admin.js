@@ -33,8 +33,9 @@ async function load(q=query){
  const s=D.s;
  start.min=end.min=[s.launch,adminDate(s.now-59*86400000)].sort().pop();
  end.max=start.max=adminDate(s.now);start.value=s.from;end.value=s.today;
+ $('#backup').textContent=s && D.archivedAt?'Bản sao báo cáo lúc '+time(D.archivedAt)+'  ↗':'Kiểm tra bản sao báo cáo';
  $('#stamp').textContent='HÀ NỘI   /   Cập nhật '+time(s.now);
- $('#gate').hidden=true;$('#workspace').hidden=false;$('#notice').textContent='';render();
+ $('#gate').hidden=true;$('#workspace').hidden=false;$('#notice').textContent=D.archiveFailed?'Chưa xác nhận được bản sao. Bấm Làm mới để thử lại.':'';render();
  }catch(e){if(D)$('#notice').textContent=e.message;else if(!$('#gate h2').textContent.includes('Google'))$('#gate h2').textContent='Không tải được báo cáo. Hãy tải lại trang.'}
  finally{busy=false}
 }
@@ -91,7 +92,7 @@ function people(){
  search=$('#search').value;state=$('#state').value;
  const norm=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
  const head=['Thành viên','Khu vực','Trạng thái','Đăng ký','Hoạt động cuối','Gửi','Nhận','Cặp'];
- const rows=D.profiles.filter(p=>(!state||p.state===state||state==='Cần xem xét'&&p.alert)&&norm(p.name+' '+fields.area[1][p.area]+' '+p.id.slice(0,8)).includes(norm(search.trim()))).map(p=>[`<button data-user="${p.id}">${esc(p.name)} #${p.id.slice(0,8)}</button>`,fields.area[1][p.area],p.state+(p.alert?' ⚑':''),time(p.joined),time(p.seen),p.sent,p.received,p.connected]);
+ const rows=D.profiles.filter(p=>(!state||p.state===state||state==='Cần xem xét'&&p.alert)&&norm(p.name+' '+fields.area[1][p.area]+' '+p.id.slice(0,8)).includes(norm(search.trim()))).map(p=>[`<button data-user="${p.id}">${esc(p.name)} <small>#${p.id.slice(0,8)}</small></button>`,fields.area[1][p.area],p.state+(p.alert?' ⚑':''),time(p.joined),time(p.seen),p.sent,p.received,p.connected]);
  $('#people').innerHTML='<p>'+rows.length+' thành viên</p>'+table(head,rows);
  exportRows=[head,...rows.map(r=>[r[0].replace(/<[^>]+>/g,''),...r.slice(1)])];
 }
@@ -128,15 +129,27 @@ range.onsubmit=e=>{
  if(start.value>end.value){$('#notice').textContent='Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.';return}
  period.value='0';load({from:start.value,until:end.value});
 };
+$('#backup').onclick=async()=>{
+  try{
+    const {items}=await api('archives',{});
+    dlg.innerHTML='<button id="close">Đóng ×</button><h2>Bản sao báo cáo</h2><p>Tự lưu khi có thay đổi hoặc mở báo cáo, cách nhau ít nhất 6 giờ. Giữ tối đa 28 bản. Mỗi bản gồm số tổng hợp tại thời điểm lưu và hoạt động tối đa 30 ngày.</p>'+table(['Thời điểm','Tài khoản','Cặp hiện tại','Tải về'],items.map((x,i)=>[time(x.at),x.all.members,x.all.active,'<button data-copy="'+i+'">CSV</button>']));
+    dlg.showModal();$('#close').onclick=()=>dlg.close();
+    dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.onclick=()=>{
+      const x=items[btn.dataset.copy];
+      download([['Thời điểm',time(x.at)],['Thành viên',x.all.members],['Hiển thị',x.all.visible],['Lời mời tích lũy',x.all.invitations],['Người mời',x.all.senders],['Chấp nhận',x.all.accepted],['Cặp tích lũy',x.all.pairs],['Đang kết nối',x.all.active],['Chat hai chiều',x.all.chatting],['Chờ',x.all.pending],[],['Ngày',...Object.values(dayLabels)],...x.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])],'Ban-sao-'+x.at);
+    });
+  }catch(e){$('#notice').textContent=e.message}
+};
 $('#sync').onclick=()=>load();
 $('#print').onclick=()=>window.print();
-$('#csv').onclick=()=>{
+$('#csv').onclick=()=>download(exportRows,titles[tab]+'-'+D.s.today);
+function download(rows,title){
  const quote=x=>{
   const t=document.createElement('textarea');t.innerHTML=String(x);
   const v=t.value;return '"'+(/^[\s]*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
  };
- const content=exportRows.map(row=>row.map(quote).join(',')).join('\r\n');
- const a=document.createElement('a');a.download='RoommateMatch-'+titles[tab]+'-'+D.s.today+'.csv';
+ const content=rows.map(row=>row.map(quote).join(',')).join('\r\n');
+ const a=document.createElement('a');a.download='RoommateMatch-'+title+'.csv';
  a.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 window.addEventListener('pagehide',deny);
