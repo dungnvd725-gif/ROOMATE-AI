@@ -10,8 +10,8 @@ export function record(u,action,b,now){
   const hour=(new Date(now).getUTCHours()+7)%24;
   const increment=(obj,k)=>obj[k]=(obj[k]||0)+1;
   increment(d.hours,hour);
-  const feature=action==='signal'?b.kind:action;
-  if(['profile','inbox','district','map','bill','living','route','compare','house','agreement','agree','message','save'].includes(feature))
+  const feature=action==='signal'?b.kind:action==='house'&&b.op==='moveIn'?'moveIn':action==='house'&&['expense','cancelCost','confirmCost'].includes(b.op)?'ledger':action;
+  if(['moveIn','fitVote','fitSort','ledger','profile','inbox','district','map','bill','living','route','compare','house','agreement','agree','message','save'].includes(feature))
     increment(d.features??={},feature);
   if(action==='signal'){
     if(b.kind==='assistant') increment(d,'assistant');
@@ -50,7 +50,8 @@ export function overview(users,me,b,now,check){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
   const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
-  const usage={windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
+  const outcomes={pairs:0,chat:0,agreement:0,chores:0,ledger:0,moved:0};
+  const usage={outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
   const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
   const ids=new Map(users.map(u=>[u.id,u]));
@@ -88,6 +89,15 @@ export function overview(users,me,b,now,check){
       connected++;
       if(u.id<v.id){
         const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
+        if(e?.since&&daily.has(date(e.since))){
+          outcomes.pairs++;
+          const n=u.notes?.[v.id];
+          if(u.messages.some(m=>m.to===v.id&&m.at>=e.since)&&v.messages.some(m=>m.to===u.id&&m.at>=e.since))outcomes.chat++;
+          if(n?.residents?.length===2)outcomes.moved++;
+          if(n?.approved?.length===2)outcomes.agreement++;
+          if(n?.tasks?.some(t=>t.done))outcomes.chores++;
+          if(n?.ledger?.some(t=>t.confirmed&&t.kind==="split"))outcomes.ledger++;
+        }
         links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p).score,chat:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),delay:e?.delay??null});
       }
     }

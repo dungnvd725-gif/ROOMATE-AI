@@ -2032,3 +2032,26 @@ dialog:has(.profileSheet) .close{position:sticky;top:0;z-index:3;background:whit
  .mast .heroActions svg{display:none}
 }
 .entry .seeProfile:active{transform:none}
+
+/* Profile context and shared household */
+.postDate{color:#486360;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+.postDate time{font-weight:750;color:#005e54}
+.fitBox,.bookTotal{background:#eff7f4;border-radius:16px;padding:clamp(16px,3vw,24px);margin:20px 0;overflow-wrap:anywhere}
+.fitBox p,.fitBox small,.nest #expense small{display:block;color:#385651;font-size:15px;line-height:1.6;margin:10px 0}
+.fitBox button,.costLine button{margin:3px 6px 3px 0;min-height:44px}
+.nest .bookTotal{background:#073e38;color:white;display:grid;gap:6px;margin-top:0}
+.nest .bookTotal small{color:#c8eae3}
+.bookTotal strong{font:700 clamp(26px,4vw,36px)/1.4 'Be Vietnam Pro',sans-serif;color:white}
+.ledgerPair,.costLine{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;align-items:center}
+.ledgerPair input,.nest input[type=date],.nest select{min-width:0;width:100%;box-sizing:border-box}
+.costLine{border-top:1px solid #dce7e3;padding:16px 0;overflow-wrap:anywhere}
+.costLine :is(strong,div){text-align:right;color:#006156;font-variant-numeric:tabular-nums}
+.pastDue{color:#a33417}
+.nestTabs button{min-height:48px;flex:1;padding:10px 4px}
+@media(max-width:560px){
+ .ledgerPair,.costLine{grid-template-columns:minmax(0,1fr)}
+ .costLine :is(strong,div){text-align:left}
+ .nestTabs button{font-size:14px}
+ .entry .postDate{font-size:13px}
+ .entry .postDate time{display:block}
+}

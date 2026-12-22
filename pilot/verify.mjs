@@ -162,7 +162,7 @@ try {
   assert((await call(b, "save", { to: first.id })).people[0].saved);
   await call(b, "invite", { to: first.id });
   const second = (await call(a, "read")).people[0];
-  assert(second.received);
+  assert(second.received && second.postedAt>0);
   await call(a, "message", { to: second.id, text: "Hello" }, 400);
   await call(a,"house",{to:second.id,op:"add",title:"Test",who:"self",rev:0},400);
   await call(a, "invite", { to: second.id });
@@ -171,7 +171,7 @@ try {
   assert(
     (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
   );
-  const pulse=JSON.stringify([[second.id,true,true,(await call(a,"read")).people[0].messages.at(-1).at]]);
+  const pulse=JSON.stringify([[second.id,true,true,(await call(a,"read")).people[0].messages.at(-1).at,0,1,true]]);
   assert.equal((await call(a,"read",{pulse})).unchanged,true);
   assert.equal((await call(a,"read",{pulse:"[]"})).people[0].messages.at(-1).text,"Hello");
   const task={to:first.id,op:"add",title:"Dọn bếp",who:"self",rev:0};
@@ -182,6 +182,20 @@ try {
   assert(!(await call(b,"agreement",{to:first.id,version:1,text:"Bản mới"})).people[0].note.both);
   await call(a,"agree",{to:second.id,version:1},409);
   assert.equal((await call(a,"house",{to:second.id,op:"remove",index:0,rev:2})).people[0].note.tasks.length,0);
+  const cost={to:second.id,rev:3,op:"expense",title:"Điện",day:"2025-01-01",amount:350000,kind:"split"};
+  await call(a,"house",{...cost,day:"2025-02-29"},400);
+  await call(a,"house",{...cost,amount:0},400);
+  assert.equal((await call(a,"house",cost)).people[0].note.ledger[0].confirmed,false);
+  const approval={op:"confirmCost",index:0,rev:4};
+  await call(a,"house",{...approval,to:second.id},400);
+  assert.equal((await call(b,"house",{...approval,to:first.id})).people[0].note.ledger[0].confirmed,true);
+  await call(a,"house",{...approval,op:"cancelCost",rev:5,to:second.id},400);
+  assert.equal((await call(a,"read")).people[0].note.ledger[0].amount,350000);
+  const moved={op:"moveIn",value:true};
+  assert.equal((await call(a,"house",{...moved,to:second.id,rev:5})).people[0].note.livingTogether,false);
+  assert.equal((await call(b,"house",{...moved,to:first.id,rev:6})).people[0].note.livingTogether,true);
+  assert.equal((await call(b,"house",{...moved,to:first.id,value:false,rev:7})).people[0].note.livingTogether,false);
+  console.log("SHARED_LEDGER_OK")
   const saved=await call(b,"saveSearch",{criteria:{area:"0",smoke:"1",photo:"on",school:"0",home:"1",score:"2",age:"21",pets:"1"}})
   assert.equal(saved.searches.length,1)
   assert.equal(saved.searches[0].criteria.age,"21")
@@ -332,4 +346,18 @@ if (process.env.SUPABASE_DB_PASSWORD) {
   assert(!JSON.stringify(items).includes('private'));
   console.log('ARCHIVE_OK');
  }finally{await del(key)}
+}
+
+import {train,compareFit} from './public/fit.js'
+{
+ const samples=[1,1,0,0].map(y=>({y,x:[0,y?1:-1,0,0]}))
+ assert.equal(train(samples.slice(1)),null)
+ assert.equal(train(samples.map(s=>({...s,y:1}))),null)
+ const model=train(samples)
+ const good={score:80,eligible:true,canInvite:true,parts:{habits:100}}
+ const poor={...good,parts:{habits:0}}
+ assert(compareFit(good,poor,model)<0)
+ assert(compareFit({...good,eligible:false},poor,model)>0)
+ assert(model.adjust(good)<=6)
+ console.log('FIT_RANKING_OK')
 }

@@ -434,7 +434,7 @@ export async function run(req, res, path) {
           }
           moderate(users,me,b,now,check);
         } else if(action==="signal"){
-          check(["assistant","search","profile","inbox","district","map","bill","living","route","compare"].includes(b.kind));
+          check(["assistant","search","profile","inbox","district","map","bill","living","route","compare","fitVote","fitSort"].includes(b.kind));
         } else if (action === "stats") {
           check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
           return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
@@ -474,7 +474,7 @@ export async function run(req, res, path) {
           me.searches=(me.searches||[]).filter(x=>x.id!==b.searchId)
         } else if (action === "update") {
           check(b.profileVersion===(me.profileVersion||0),"Hồ sơ đã thay đổi. Hãy sao chép phần cần giữ rồi tải lại để tránh ghi đè.",409);
-          me.p=profile(b);
+          me.p=profile(b);me.profileEditedAt=now;
           me.profileVersion=(me.profileVersion||0)+1;
         }
         else if (action === "logout" || action === "delete") {
@@ -523,12 +523,33 @@ export async function run(req, res, path) {
             check(current || Object.keys(owner.notes).length < 10,"Đã đủ 10 không gian chung.");
             if(action==="house"){
               const space=current || {version:0,text:"",approved:[]};
-              check(b.rev===(space.rev||0),"Bảng việc đã đổi. Hãy tải lại.",409);
+              check(b.rev===(space.rev||0),"Không gian chung đã thay đổi. Hãy tải lại.",409);
               const tasks=space.tasks||[];
-              if(b.op==="add"){
+              const today=new Date(now+25200000).toISOString().slice(0,10);
+              const validDay=d=>typeof d==="string"&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
+              const ledger=space.ledger??=[];
+              if(b.op==="moveIn"){
+                check(typeof b.value==="boolean");
+                space.residents=(space.residents||[]).filter(id=>id!==me.id);
+                if(b.value)space.residents.push(me.id);
+              }else if(b.op==="expense"){
+                check(ledger.length<80,"Sổ thử nghiệm đã đủ 80 khoản.");
+                check(validDay(b.day)&&b.day<=today,"Ngày chi không hợp lệ.");
+                check(Number.isSafeInteger(b.amount)&&b.amount>0&&b.amount<=100000000,"Nhập từ 1 đến 100 triệu đồng.");
+                check(["split","repay"].includes(b.kind));
+                ledger.push({by:me.id,day:b.day,title:str(b.title,64),amount:b.amount,kind:b.kind,confirmed:false});
+              }else if(["confirmCost","cancelCost"].includes(b.op)){
+                const entry=ledger[b.index];
+                check(Number.isInteger(b.index)&&entry&&!entry.confirmed,"Khoản này không còn chờ xác nhận.");
+                if(b.op==="confirmCost"){
+                  check(entry.by!==me.id);
+                  entry.confirmed=true;
+                }else ledger.splice(b.index,1);
+              }else if(b.op==="add"){
+                check(!b.due||validDay(b.due));
                 check(tasks.length<24,"Hãy xóa bớt việc cũ (tối đa 24 việc).");
                 check(["self","other","both"].includes(b.who));
-                tasks.push({title:str(b.title,80),who:b.who==="both"?null:b.who==="self"?me.id:u.id,done:false});
+                tasks.push({due:b.due||null,title:str(b.title,80),who:b.who==="both"?null:b.who==="self"?me.id:u.id,done:false});
               }else{
                 check(Number.isInteger(b.index)&&!!tasks[b.index]);
                 if(b.op==="remove") tasks.splice(b.index,1);
@@ -674,14 +695,14 @@ export async function run(req, res, path) {
               : null;
           const note = n
             ? {
-                version: n.version, rev:n.rev||0, tasks:n.tasks||[], at:n.at,
-                text: n.text,
+                version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
+                text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,
                 mine: n.approved.includes(me.id),
                 both: n.approved.length === 2,
               }
             : null;
           return {
-            ...u.p,
+            ...u.p, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
             note,
             saved: !!me.saved?.includes(u.id),
             id: u.id,
@@ -691,7 +712,7 @@ export async function run(req, res, path) {
           };
         });
       if(action==="read"&&typeof b.pulse==="string"){
-        const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0]));
+        const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both]));
         if(signature===b.pulse)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
       }
       return res.json({
@@ -702,7 +723,7 @@ export async function run(req, res, path) {
         paused: !!me.paused,
         permissions: me.permissions,
         searches: me.searches||[],
-        me: me.p,
+        me: {...me.p,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
         hasKey: !!me.device,
         recovery,
         people,
