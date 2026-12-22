@@ -18,8 +18,10 @@ function schoolPoints(a, b) {
     const right = schoolCampus(b);
     if (!left || !right)
         return null;
+    if (["Đi làm","Trường ngoài danh mục"].some(v=>left.value===v||right.value===v))return null;
     if (left.value === right.value)
         return 4;
+    if ([left,right].some(x=>x.zone.startsWith("campus-")))return null;
     if (left.zone === right.zone)
         return 3;
     return neighboringSchoolZones.has([left.zone, right.zone].sort().join(":")) ? 1 : -4;

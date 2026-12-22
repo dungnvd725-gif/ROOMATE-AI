@@ -558,7 +558,7 @@ export async function run(req, res, path) {
               "Hồ sơ đang tạm ẩn.",
             );
             check(
-              fullScore(me.p, u.p).eligible,
+              fullScore(me.p, u.p).canInvite,
               "Hai hồ sơ chưa đáp ứng điều kiện ghép đôi.",
             );
             invite(me,u,now);

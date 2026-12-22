@@ -78,6 +78,15 @@ const upgraded = {
     answers: { quiet: 1, expenses: 2 },
   },
 };
+import {photos,guidesByArea} from './public/places.js';
+import {areas} from './public/model.js';
+assert.equal(photos.length,10);
+assert.equal(guidesByArea.length,areas.length);
+assert(fullScore(upgraded,{...upgraded,area:1}).canInvite);
+assert(!fullScore({...upgraded,smoke:1},{...upgraded,extra:{...upgraded.extra,noSmoking:true}}).canInvite);
+assert(!fullScore(upgraded,{...upgraded,extra:{...upgraded.extra,preferred:1}}).canInvite);
+assert(!fullScore({...upgraded,extra:{...upgraded.extra,noPets:true}},{...upgraded,extra:{...upgraded.extra,habits:{...upgraded.extra.habits,pets:5}}}).canInvite);
+console.log("DISCOVERY_OK");
 assert.equal(prompts.length, 36);
 assert(fullScore(upgraded, upgraded).eligible);
 assert.equal(fullScore(upgraded, upgraded).lifestyle.aligned, 2);

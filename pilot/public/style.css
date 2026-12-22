@@ -1741,3 +1741,49 @@ dialog:has(#login){width:min(500px,96vw);padding:clamp(20px,4vw,36px);border-rad
 .spamCheck small:not(:empty){background:#edf6f4;padding:12px;border-radius:10px}
 .stories .turn button{border-radius:22px;width:auto;padding:0 16px;font-size:15px}
 @media(max-width:520px){#login .spread{flex-wrap:wrap;gap:2px}dialog:has(#login){padding:18px}#login .primary{margin:12px 0}}
+
+/* Discovery, shared living and local guides */
+.tabs button{font-weight:750;white-space:nowrap;transition:color .2s,background .2s,box-shadow .2s}
+.tabs button.active{background:#edf7f4;color:#005a51;border-radius:9px 9px 0 0}
+.lookupField{position:relative;margin:14px 0}
+.lookupField [role=listbox]{max-height:210px;overflow:auto;border:1px solid #bdd4ce;border-radius:12px;padding:6px;background:white}
+.lookupField button{display:block;text-align:left;width:100%;font-size:16px;padding:12px 15px}
+.lookupField button:hover,.lookupField button[aria-selected=true]{background:#e8f5f1;color:#00584d}
+.entry:has(.direct){display:flex;flex-direction:column;justify-content:space-between}
+.entry:has(.direct) .card{height:auto;flex:1}
+.entry .direct{margin:0 14px 14px;width:calc(100% - 28px);font-size:16px}
+.entry .card h3{font-weight:800;letter-spacing:-.025em}
+.entry .card p,.entry .card strong{font-size:16px;line-height:1.55}
+.entry .score,.scoreTitle{color:#006257;font-weight:800}
+.difference{display:block;color:#814019;background:#fff2dc;padding:9px 12px;font-weight:650;border-radius:9px;margin:8px 0}
+.discussion{border-bottom:1px solid #dce6e4;padding:14px 0}
+.discussion summary{font-weight:750;font-size:18px}
+.discussion div{padding:14px 18px;background:#eaf5f1;margin:8px 0;border-radius:12px}
+.discussion div+div{background:#fcf3e6}
+.discussion b{display:block;font-size:16px;margin-bottom:4px}
+dialog:has(.browse){width:min(940px,96vw)}
+.browse.grid{grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr))}
+.ledger #estimate{border-radius:18px;padding:22px;background:#073f39;color:white;margin:20px 0}
+.ledger #estimate :is(h3,small,p){color:#fff;margin:6px 0}
+.ledger #estimate h3{font-size:clamp(28px,5vw,42px)}
+.ledger #estimate .spread{padding:10px 0;border-top:1px solid #ffffff35;font-size:16px;gap:12px;flex-wrap:wrap}
+.ledger .primary,.areaGuide .primary{width:100%;margin-top:18px}
+.localPhoto{width:100%;height:100%;object-fit:cover;display:block;transition:transform .38s}
+.district{background:#edf4f2!important}
+.district:hover .localPhoto{transform:scale(1.05)}
+.areaGuide figure{margin:16px 0}
+.areaGuide img{max-height:265px;border-radius:16px}
+.areaGuide figcaption{font-size:13px;text-align:right;margin:6px}
+.areaGuide h3{margin:20px 0 8px}
+.areaGuide select,.areaGuide label{min-width:0;width:100%}
+.areaGuide a{color:#00675c;text-underline-offset:4px}
+.localLinks{display:flex;flex-wrap:wrap;gap:10px}
+.localLinks a{padding:9px 12px;background:#eef6f4;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px}
+#routeLink{display:block;margin-top:18px;font-weight:750}
+@media(max-width:1060px){
+ header nav:has(.tabs){flex-wrap:wrap;height:auto;padding-block:9px;gap:5px}
+ nav .tabs{order:5;width:100%;overflow:auto;justify-content:space-between;gap:0}
+ nav .tabs button{flex:none;font-size:clamp(12px,3.25vw,16px);padding:10px 5px}
+ nav .tabs .pic{display:none}
+}
+@media(prefers-reduced-motion:no-preference){main>.panel,main>.profilePage,.discussion[open] div{animation:appear .22s ease-out}}

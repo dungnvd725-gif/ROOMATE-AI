@@ -26,25 +26,27 @@ function scoreDirection(source, target) {
     return { score: total ? roundEven(points / total) : 0, details };
 }
 export function evaluate(a, b, lifestyle) {
-    const reasons = [];
+    const reasons = [], limits=[];
     if (a.area !== b.area)
         reasons.push("Khác khu vực tìm phòng");
     if (Math.abs(a.move_days - b.move_days) > 45)
         reasons.push("Thời gian dự kiến chuyển vào quá chênh lệch");
     if (a.preferred_gender !== "Không quan trọng" &&
         b.gender !== a.preferred_gender) {
-        reasons.push("Không phù hợp lựa chọn bạn cùng phòng của bạn");
+        limits.push("Không phù hợp lựa chọn bạn cùng phòng của bạn");
     }
     if (b.preferred_gender !== "Không quan trọng" &&
         a.gender !== b.preferred_gender) {
-        reasons.push("Bạn không thuộc nhóm đối phương muốn ở chung");
+        limits.push("Bạn không thuộc nhóm đối phương muốn ở chung");
     }
     if (Math.max(a.budget_min, b.budget_min) > Math.min(a.budget_max, b.budget_max))
         reasons.push("Ngân sách không giao nhau");
     if ((a.no_smoking && b.smoking) || (b.no_smoking && a.smoking))
-        reasons.push("Không phù hợp điều kiện hút thuốc");
+        limits.push("Không phù hợp điều kiện hút thuốc");
     if ((a.no_pets && b.pets) || (b.no_pets && a.pets))
-        reasons.push("Không phù hợp điều kiện thú cưng");
+        limits.push("Không phù hợp điều kiện thú cưng");
+    const canInvite=limits.length===0;
+    reasons.unshift(...limits);
     const yours = scoreDirection(b, a);
     const theirs = scoreDirection(a, b);
     // Mức chấp nhận hai chiều: thói quen của mỗi người có nằm trong khoảng người kia chấp nhận không.
@@ -61,7 +63,7 @@ export function evaluate(a, b, lifestyle) {
         other_accept: theirs.score,
         parts: parts.items,
         detail_you: yours.details,
-        eligible: !reasons.length,
+        eligible: !reasons.length, canInvite,
         reasons,
     };
 }
