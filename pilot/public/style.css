@@ -1723,3 +1723,21 @@ dialog:has(.nest)>.close{position:absolute;top:12px;right:14px;background:white;
 .nestTabs{gap:2px;padding:0 3%}.nestTabs button{font-size:14px;padding:14px 2px}
 .nest article{padding:18px}
 }
+
+/* Sign-in */
+dialog:has(#login){width:min(500px,96vw);padding:clamp(20px,4vw,36px);border-radius:22px;max-height:94dvh}
+#login h2{font-size:32px;letter-spacing:-.04em;margin:6px 0}
+#login p,#login small,.googleHelp{color:#48615f;font-size:15px;line-height:1.55}
+#login label{font-size:16px}
+#login input,#recover input,#join input{font-size:max(16px,1em)}
+#login input{min-height:48px}
+.googleButton:empty,.googleHelp:empty,#linkGoogle .divider{display:none}
+.googleHelp details{text-align:left;padding:10px 14px;background:#f2f7f6;border-radius:12px}
+.googleHelp summary{font-weight:700;color:#075e52}
+.googleHelp button{color:#00685b;text-decoration:underline;text-underline-offset:3px}
+.googleArea .divider{display:flex;align-items:center;gap:14px;margin:14px 0;color:#526462;font-size:14px}
+.googleArea .divider:before,.googleArea .divider:after{content:"";height:1px;background:#dce5e2;flex:1}
+.spamCheck{padding:12px 0;scroll-margin-bottom:95px}
+.spamCheck small:not(:empty){background:#edf6f4;padding:12px;border-radius:10px}
+.stories .turn button{border-radius:22px;width:auto;padding:0 16px;font-size:15px}
+@media(max-width:520px){#login .spread{flex-wrap:wrap;gap:2px}dialog:has(#login){padding:18px}#login .primary{margin:12px 0}}

@@ -1,6 +1,6 @@
 import {bindDraft,forget} from "./draft.js";
 let draftKey,profileVersion;
-import { mountChallenge, clearChallenge, challengeToken } from "./turnstile.js";
+import { mountChallenge, clearChallenge, challengeToken, waiting } from "./turnstile.js";
 import {describe,parseSearch,suggestions,fits} from './search.js'
 import { SCHOOL_CAMPUSES, HOMETOWNS } from "./profile-catalog.js";
 import { scenarioGroups, checkProfileConsistency } from "./cohabitation.js";
@@ -258,8 +258,8 @@ function signal(kind,c={}){
  fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signal',kind,filters:Object.keys(c),area:c.area!=null&&c.area!==''?Number(c.area):null})}).catch(()=>{})
 }
 function accountPanel(){
- const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+' ›</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span>›</span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+'</span>','',id)
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -279,7 +279,7 @@ async function memberAction(a,b){
  if(['messages','received','saved'].includes(id)){
  const [label,test]={messages:['Tin nhắn',p=>p.sent&&p.received],received:['Lời mời đến',p=>!p.sent&&p.received],saved:['Hồ sơ đã lưu',p=>p.saved]}[id]
  const matches=people.filter(test)
- open('<h2>'+label+'</h2>'+ (matches.length?matches.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+fields.area[1][p.area]+'</small></span>›','contactRow',p.id)).join(''):'<p>Chưa có hồ sơ trong mục này.</p>')+btn('account','Quay lại tài khoản'));return
+ open('<h2>'+label+'</h2>'+ (matches.length?matches.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+fields.area[1][p.area]+'</small></span>','contactRow',p.id)).join(''):'<p>Chưa có hồ sơ trong mục này.</p>')+btn('account','Quay lại tài khoản'));return
  }
  modal.close()
  if(id==='filters'){filtersOpen=true;page='discover';render();$('.filterBox')?.scrollIntoView();return}
@@ -307,7 +307,7 @@ function card(p) {
  <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div>
  <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span></div>
  ${p.bio?'<p>'+esc(p.bio)+'</p>':''}
- <strong>${p.sent&&p.received?'Nhắn tin':p.received?'Xem lời mời':p.sent?'Đã gửi lời mời':'Xem độ tương thích'} →</strong></section></button></article>`
+ <strong>${p.sent&&p.received?'Nhắn tin':p.received?'Xem lời mời':p.sent?'Đã gửi lời mời':'Xem độ tương thích'}</strong></section></button></article>`
 }
 function showExamples() {
  if(Object.keys(sampleFilter).length){
@@ -349,7 +349,7 @@ function districts(){
 function allAreas(){
  open('<h2>Chọn khu vực ở Hà Nội</h2><p>'+ (me?'Giữ các tiêu chí khác khi đổi khu vực.':'Ghép thử bằng hồ sơ minh họa.')+'</p><div class="areaList">'+fields.area[1].map((area,i)=>{
  const count=areaCount(i)
- return btn('district',area+(me&&count?'<small>'+count+' hồ sơ</small>':'<span>→</span>'),'',i)
+ return btn('district',area+(me&&count?'<small>'+count+' hồ sơ</small>':''),'',i)
  }).join('')+'</div>')
 }
 function chooseDistrict(id){
@@ -387,7 +387,7 @@ function mast(){
  <div class="location">${pin} Hà Nội</div>
  <h1>Tìm bạn ở ghép<br>hợp với bạn</h1>
  <p>${me?'Chưa có thành viên khác. Lưu tiêu chí để tìm lại sau hoặc mời bạn bè cùng ghép thử.':'Tìm trong hồ sơ mẫu hoặc ghép thử theo khu vực, ngân sách và giờ ngủ.'}</p>
- ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp →','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('how','Cách ghép đôi →','ghost')}</div></section>`
+ ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('how','Cách ghép đôi','ghost')}</div></section>`
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
@@ -544,7 +544,7 @@ function passport(p,own=false){
  </div></article>`
 }
 function mySummary(){
- return `<section class="summary">${portrait(me)}<div><small>Hồ sơ của bạn</small><h3>${esc(me.name)}, ${me.age}</h3><div class="facts"><span>${pin}${fields.area[1][me.area]}</span><span>${wallet}${moneyRange(me)}</span></div></div>${btn('preview','Xem hồ sơ →','outline')}</section>`
+ return `<section class="summary">${portrait(me)}<div><small>Hồ sơ của bạn</small><h3>${esc(me.name)}, ${me.age}</h3><div class="facts"><span>${pin}${fields.area[1][me.area]}</span><span>${wallet}${moneyRange(me)}</span></div></div>${btn('preview','Xem hồ sơ','outline')}</section>`
 }
 const guides=[
  ['Tìm nhanh hiểu những từ nào?', 'Bạn có thể nhập không dấu, kết hợp khu vực, giới tính, tuổi, ngân sách, giờ ngủ và thói quen. Ví dụ “nữ Cầu Giấy dưới 3 triệu không hút thuốc”. Dùng “tên Nam” để tìm theo từ khóa. Với thành viên, thử thêm tên trường, quê quán, thú cưng hoặc 70%, 80%, 90% để lọc theo điểm tối thiểu. Bộ lọc trường và quê chỉ khớp với thông tin thành viên đã chọn.'],
@@ -564,10 +564,10 @@ const storyData=[
 let storyIndex=0
 function storyContent(){
  const [topic,title,description,task,link,img]=storyData[storyIndex]
- return `<div class="storyText"><small>${topic}</small><h2>${title}</h2><p>${description}</p>${btn(task,link+' →')}</div><div class="storyPhoto s${storyIndex}"><img src="${img}" alt="" loading="lazy"></div>`
+ return `<div class="storyText"><small>${topic}</small><h2>${title}</h2><p>${description}</p>${btn(task,link)}</div><div class="storyPhoto s${storyIndex}"><img src="${img}" alt="" loading="lazy"></div>`
 }
 function stories(){
- return `<section class="stories" aria-label="Kinh nghiệm sống chung"><div aria-live="polite" class="editorial">${storyContent()}</div><div class="turn"><button type="button" aria-label="Bài trước" data-a="story" data-id="-1">←</button><span>${storyIndex+1} / 3</span><button type="button" aria-label="Bài sau" data-a="story" data-id="1">→</button></div></section>`
+ return `<section class="stories" aria-label="Kinh nghiệm sống chung"><div aria-live="polite" class="editorial">${storyContent()}</div><div class="turn"><button type="button" aria-label="Bài trước" data-a="story" data-id="-1">Trước</button><span>${storyIndex+1} / 3</span><button type="button" aria-label="Bài sau" data-a="story" data-id="1">Sau</button></div></section>`
 }
 function turnStory(step){
  storyIndex=(storyIndex+step+storyData.length)%storyData.length
@@ -575,7 +575,7 @@ function turnStory(step){
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
 }
 function toolbox(){
- return livingBanner()+`<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true">›</b>')).join('')}</div></section>`
+ return livingBanner()+`<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true"></b>')).join('')}</div></section>`
 }
 function split(){
  const money=n=>Math.round(n).toLocaleString('vi-VN')+' ₫'
@@ -632,8 +632,10 @@ function discover(list){
 let googleReady = false,
   googleLinked = false,
   googleScript;
+const iosDevice=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const embedded=/Zalo|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
 function googleArea() {
-  return '<div class="googleArea" hidden><div class="googleButton"></div><small>hoặc</small></div>';
+  return '<div class="googleArea"><div class="googleButton"></div><div class="googleHelp" role="status">Đang tải Google…</div><div class="divider">hoặc</div></div>';
 }
 function loadGIS() {
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -641,9 +643,10 @@ function loadGIS() {
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
-    script.onload = resolve;
+    const timer=setTimeout(()=>script.onerror(),12000);
+    script.onload = () => {clearTimeout(timer);if(window.google?.accounts?.id)resolve();else script.onerror()};
     script.onerror = () => {
-      googleScript = null;
+      clearTimeout(timer);script.remove();googleScript = null;
       reject(Error("Không tải được Google."));
     };
     document.head.append(script);
@@ -652,10 +655,18 @@ function loadGIS() {
 async function mountGoogle() {
   const box = modal.querySelector(".googleArea");
   if (!box) return;
-  const f = box.closest("form");
+  const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
+  if(embedded){
+    target.hidden=true;
+    help.innerHTML="Để dùng Google, hãy mở trang này trong Safari hoặc Chrome. "+btn("copySite","Sao chép liên kết");
+    return
+  }
+  const retry=()=>{help.innerHTML="Google chưa sẵn sàng. "+btn("retryGIS","Tải lại Google")};
+  help.textContent="Đang tải Google…";
+  target.replaceChildren();
   try {
-    const config = await fetch("/api/pilot?google=1").then((r) => r.json());
-    if (!config.clientId) return;
+    const config = await fetch("/api/pilot?google=1",{cache:"no-store",signal:AbortSignal.timeout(10000)}).then((r) => r.json());
+    if (!config.clientId) return retry();
     await loadGIS();
     if (!box.isConnected || !modal.open) return;
     const gis = window.google.accounts.id;
@@ -663,6 +674,8 @@ async function mountGoogle() {
       client_id: config.clientId,
       nonce: config.nonce,
       auto_select: false,
+      itp_support:true,
+      prompt_parent_id:"googlePrompt",
       callback: async ({ credential }) => {
         if (!f.isConnected || !modal.open) return;
         try {
@@ -696,17 +709,18 @@ async function mountGoogle() {
         }
       },
     });
-    box.hidden = false;
+    help.innerHTML=iosDevice?'<div id="googlePrompt"></div>'+btn("iosPrompt","Thử Google One Tap")+'<details><summary>Google hiện trang trắng?</summary>Đóng tab trắng rồi quay lại đây. Thử One Tap hoặc dùng mật khẩu đã đặt. Nếu mở từ Zalo, hãy sao chép liên kết và dán vào Safari.'+btn("copySite","Sao chép liên kết")+'</details>':"";
+    setTimeout(()=>{if(box.isConnected&&!target.querySelector("iframe"))retry()},8500);
     gis.renderButton(box.querySelector(".googleButton"), {
       type: "standard",
       theme: "outline",
       size: "large",
       text: "continue_with",
       locale: "vi",
-      width: Math.min(380, box.clientWidth),
+      width: Math.max(200,Math.min(380, box.clientWidth)),
     });
   } catch {
-    if (f.id === "linkGoogle") note("Không tải được Google. Hãy thử lại sau.");
+    retry();
   }
 }
 
@@ -718,8 +732,8 @@ function password(fresh = false) {
   return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
 }
 function loginForm() {
-  return `<form id="login"><h2>Chào bạn trở lại</h2><p>Đăng nhập để xem lời mời và tin nhắn.</p>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
-${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") + "<small>Nhập email hoặc tên đăng nhập trước. Bạn có thể thêm khóa truy cập trong Hồ sơ sau khi đăng nhập.</small>" : ""}
+  return `<form id="login"><h2>Đăng nhập</h2><p>Xem lời mời, tin nhắn và việc nhà của bạn.</p>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
+${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") + "<small>Đã có khóa truy cập? Nhập email hoặc tên đăng nhập trước.</small>" : ""}
 <div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div></form>`;
 }
 function settings() {
@@ -842,7 +856,7 @@ function form(type) {
   ];
   return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
  ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2>${html}</section>`).join("")}
- <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục →</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
+ <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
 function advance(f, next) {
   if (f.processing) {
@@ -912,7 +926,7 @@ function advance(f, next) {
     el.disabled = j > next;
   });
   f.querySelector("[type=submit]").textContent =
-    next === 4 ? (me ? "Lưu thay đổi" : "Tạo hồ sơ và tìm bạn") : "Tiếp tục →";
+    next === 4 ? (me ? "Lưu thay đổi" : "Tạo hồ sơ và tìm bạn") : "Tiếp tục";
   if (modal.open) modal.scrollTop = 0;
   else scrollTo(0, 0);
   return false;
@@ -948,6 +962,7 @@ function breakdown(m, p) {
 }
 modal.addEventListener("close", () => {
   if (modal.open) return;
+  if($("#googlePrompt"))window.google?.accounts?.id?.cancel();
   const alert = modal.querySelector("[role=alert]");
   if (alert) {
     alert.hidden = true;
@@ -959,6 +974,7 @@ modal.addEventListener("close", () => {
 function open(html, withGoogle = true) {
   if (modal.querySelector("[role=alert]"))
     document.body.append(modal.querySelector("[role=alert]"));
+  if($("#googlePrompt"))window.google?.accounts?.id?.cancel();
   clearChallenge();
   modal.innerHTML = btn("close", "Đóng ×", "close") + html;
   if (!modal.open) modal.showModal();
@@ -1034,10 +1050,10 @@ const themes=[
  ["Chuyển đi","Báo nhau trước 30 ngày, cùng kiểm tra đồ đạc và đối chiếu tiền cọc với chủ nhà."]
 ];
 function livingBanner(){
- return '<section class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2><p>Chia việc nhà, tính chi phí và thống nhất những điều nhỏ để cả hai cùng thoải mái.</p>'+btn('nest','Mở không gian →','primary')+'</section>'
+ return '<section class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2><p>Chia việc nhà, tính chi phí và thống nhất những điều nhỏ để cả hai cùng thoải mái.</p>'+btn('nest','Mở không gian','primary')+'</section>'
 }
 function agreement(p){
- return '<div id="shared">'+btn("nest","Nhà mình  →","primary",p.id)+btn("nestRules","Thỏa thuận sống chung","",p.id)+'</div>'
+ return '<div id="shared">'+btn("nest","Nhà mình","primary",p.id)+btn("nestRules","Thỏa thuận sống chung","",p.id)+'</div>'
 }
 const paired=p=>p.sent&&p.received;
 const statusOf=n=>!n?.version?'Chưa có đề xuất':n.both?'Cả hai đã đồng ý':n.mine?'Đang chờ phản hồi':'Chờ bạn xác nhận';
@@ -1046,8 +1062,8 @@ function room(id,rules=false){
  const pairs=people.filter(paired), p=pairs.find(x=>x.id===id)
  if(!p){
   open('<section class="nest"><div class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2></div><article><h3>'+(pairs.length?'Bạn muốn mở cùng ai?':'Bắt đầu từ một kết nối')+'</h3>'+
-  (pairs.length?pairs.map(x=>btn('nest',esc(x.name)+'<small>'+statusOf(x.note)+' →</small>','nestPeer',x.id)).join(''):'<p>Khi cả hai nhận lời kết nối, bạn có thể phân việc, đánh dấu việc đã làm và cùng duyệt thỏa thuận.</p>'+btn(me?'discover':'login',me?'Khám phá hồ sơ':'Đăng nhập','primary'))+
-  '<h3>Hai bạn có thể bàn gì trước?</h3>'+themes.map(([label,v])=>'<details><summary>'+label+'</summary><p>'+v+'</p></details>').join('')+btn('bill','Thử chia chi phí →')+'</article></section>',false)
+  (pairs.length?pairs.map(x=>btn('nest',esc(x.name)+'<small>'+statusOf(x.note)+'</small>','nestPeer',x.id)).join(''):'<p>Khi cả hai nhận lời kết nối, bạn có thể phân việc, đánh dấu việc đã làm và cùng duyệt thỏa thuận.</p>'+btn(me?'discover':'login',me?'Khám phá hồ sơ':'Đăng nhập','primary'))+
+  '<h3>Hai bạn có thể bàn gì trước?</h3>'+themes.map(([label,v])=>'<details><summary>'+label+'</summary><p>'+v+'</p></details>').join('')+btn('bill','Thử chia chi phí')+'</article></section>',false)
   return
  }
  const n=p.note||{}, tasks=n.tasks||[], completed=tasks.filter(t=>t.done).length
@@ -1058,7 +1074,7 @@ function room(id,rules=false){
  const board='<small>ĐÃ XONG '+completed+' / '+tasks.length+'</small><progress max="'+(tasks.length||1)+'" value="'+completed+'"></progress><h3>Việc nhà</h3>'+
  (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
  '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><div class="nestPick"><select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select><button class="primary">Thêm việc</button></div></form>'+
- action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+' →</small>','nestPeer')
+ action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+'</small>','nestPeer')
  const terms='<h3>Thỏa thuận sống chung</h3><b>'+statusOf(n)+'</b>'+
  (n.version?'<small>Phiên bản '+n.version+(n.at?' ngày '+new Date(n.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'')+'</small><p class="paper">'+esc(n.text)+'</p>'+(!n.mine?action('nestAgree','Đồng ý với bản '+n.version,'primary'):''):'')+
  '<form id="agreement"><h3>'+(n.version?'Đề xuất thay đổi':'Cùng viết bản đầu tiên')+'</h3><p>Chọn chủ đề để thêm câu gợi ý rồi sửa theo cách của hai bạn.</p><div class="nestTopics">'+themes.map(([t],i)=>btn("nestInsert","+ "+t,"",i)).join('')+'</div><label>Nội dung<textarea name="text" rows="7" required maxlength="1800" placeholder="Hai đứa mình thống nhất…">'+esc(drafts.get(key)??n.text??'')+'</textarea></label><small>Nháp giữ khi chuyển mục trong trang này. Gửi sẽ thay bản hiện tại và tính là bạn đồng ý. Người kia cần xác nhận lại.</small><button class="primary">Gửi đề xuất</button></form>'
@@ -1320,7 +1336,7 @@ document.addEventListener("submit", async (e) => {
         : err.message,
     );
   } finally {
-    if (s) s.disabled = false;
+    if (s) s.disabled = waiting(f);
   }
 });
 document.oninput=e=>{if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs'))split();if(e.target.id==='lookup')showGuide(e.target.value)}
@@ -1346,6 +1362,17 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==="retryGIS")return mountGoogle()
+  if(a==="copySite"){
+    try{await navigator.clipboard.writeText(location.origin+"/");note("Đã sao chép liên kết.")}
+    catch{prompt("Sao chép liên kết này",location.origin+"/")}
+    return
+  }
+  if(a==="iosPrompt"){
+    const fallback=()=>{if(b.isConnected&&modal.open)note("One Tap chưa khả dụng. Hãy dùng nút Google hoặc mật khẩu.")};
+    try{window.google.accounts.id.prompt(m=>{if(m.isNotDisplayed()||m.isSkippedMoment())fallback()})}catch{fallback()}
+    return
+  }
   if(a.startsWith("nest"))return roomAction(a,b);
  if(a==='flagMenu')return open('<h2>Báo cáo hồ sơ</h2><p>Quản trị viên sẽ thấy tên hiển thị của hai bên và lý do báo cáo. Nội dung tin nhắn không được gửi kèm.</p><label>Lý do<select id="whyFlag">'+['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'].map(v=>'<option>'+v+'</option>').join('')+'</select></label>'+btn('sendFlag','Gửi báo cáo','primary',focusId))
  if(a==='sendFlag'){
