@@ -1,4 +1,4 @@
-import {invite,stats,allowed,grant} from "../lib/stats.js";
+import {invite,track,prune,report,stats,allowed,grant} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
 const googleClient = new OAuth2Client();
@@ -379,6 +379,7 @@ export async function run(req, res, path) {
           check(b.consent === true && b.terms===true && b.matchConsent===true && b.revision===revision,"Hãy tải lại trang và xem lại các lựa chọn đồng ý.");
 
           me = {
+            joinedAt:now,
             permissions:{revision,acceptedAt:now,account:true,matching:true},
             login,
             salt,
@@ -415,7 +416,7 @@ export async function run(req, res, path) {
         check(me, "Vui lòng đăng nhập lại.", 401);
         if (action === "stats") {
           check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
-          return res.json({stats:stats(users)});
+          return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
         }
         if (action === "linkGoogle" || action === "unlinkGoogle") {
           verifyPassword(me, b.pass);
@@ -526,19 +527,22 @@ export async function run(req, res, path) {
               fullScore(me.p, u.p).eligible,
               "Hai hồ sơ chưa đáp ứng điều kiện ghép đôi.",
             );
-            invite(me,u);
+            invite(me,u,now);
           } else if (action === "withdraw") {
+            if(me.sent.includes(u.id)) track(me,u,u.sent.includes(me.id)?"ended":"withdrawals",now);
             me.sent = me.sent.filter((x) => x !== u.id);
             u.sent = u.sent.filter((x) => x !== me.id);
             if (owner.notes) delete owner.notes[peer.id];
           } else if (action === "decline") {
             check(!me.sent.includes(u.id));
+            if(u.sent.includes(me.id)) track(u,me,"declines",now);
             u.sent = u.sent.filter((x) => x !== me.id);
           } else if (action === "message") {
             check(
               me.sent.includes(u.id) && u.sent.includes(me.id),
               "Hai bạn chưa kết nối.",
             );
+            track(me,u,"messages",now);
             me.messages.push({ to: u.id, text: str(b.text, 350), at: now });
             me.messages = me.messages.slice(-40);
           } else check(false);
@@ -546,6 +550,7 @@ export async function run(req, res, path) {
       }
       if (cookie && me) grant(me,identity);
       if (action !== "read") {
+        prune(users,now);
         const payload = JSON.stringify(users);
         const options = {
           access,

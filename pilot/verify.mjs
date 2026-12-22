@@ -220,3 +220,27 @@ if (process.env.SUPABASE_DB_PASSWORD) {
   assert(!allowed(x));
   console.log("STATS_OK");
 }
+
+{
+ const {report,invite,track,prune}=await import('./lib/stats.js');
+ const [x,y,z]=['a','b','c'].map(id=>({id,p:{area:0,budget:3,sleep:1},sent:[],messages:[],blocked:[]}));
+ const t=Date.parse('2026-12-23T16:59:00Z'),next=t+120000;
+ x.joinedAt=t;
+ invite(x,y,t);invite(x,z,t);invite(y,x,next);
+ track(x,y,"messages",next);
+ const r=report([x,y,z],7,next);
+ assert.equal(r.daily.length,3);
+ assert.equal(r.current.senders,1);
+ assert.equal(r.current.sent,2);
+ assert.equal(r.current.accepted,1);
+ assert.equal(r.daily[1].accepted,1);
+ assert.equal(r.daily[2].pairs,1);
+ assert.equal(r.current.messages,1);
+ assert.equal(r.current.joined,1);
+ assert.equal(r.areas[0],3);
+ assert.equal(report([x,y,z],1,next).current.sent,0);
+ prune([x,y,z],next+86400000*61);
+ assert.deepEqual(x.activity.b.days,{});
+ assert.equal(report([x,y,z],30,next+86400000*61).all.invitations,2);
+ console.log("REPORT_OK");
+}
