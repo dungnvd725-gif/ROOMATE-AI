@@ -145,12 +145,21 @@ try {
   const second = (await call(a, "read")).people[0];
   assert(second.received);
   await call(a, "message", { to: second.id, text: "Hello" }, 400);
+  await call(a,"house",{to:second.id,op:"add",title:"Test",who:"self",rev:0},400);
   await call(a, "invite", { to: second.id });
   await call(b, "message", { to: first.id, text: "Hello" });
   await call(a, "agreement", { version: 0, text: "Chia đôi", to: second.id });
   assert(
     (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
   );
+  const task={to:first.id,op:"add",title:"Dọn bếp",who:"self",rev:0};
+  assert((await call(b,"house",task)).people[0].note.both);
+  await call(b,"house",task,409);
+  const updated=(await call(a,"house",{to:second.id,op:"toggle",index:0,rev:1})).people[0].note;
+  assert(updated.tasks[0].done && updated.both);
+  assert(!(await call(b,"agreement",{to:first.id,version:1,text:"Bản mới"})).people[0].note.both);
+  await call(a,"agree",{to:second.id,version:1},409);
+  assert.equal((await call(a,"house",{to:second.id,op:"remove",index:0,rev:2})).people[0].note.tasks.length,0);
   const saved=await call(b,"saveSearch",{criteria:{area:"0",smoke:"1",photo:"on",school:"0",home:"1",score:"2",age:"21",pets:"1"}})
   assert.equal(saved.searches.length,1)
   assert.equal(saved.searches[0].criteria.age,"21")

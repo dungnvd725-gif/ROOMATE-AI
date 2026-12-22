@@ -259,7 +259,7 @@ function signal(kind,c={}){
 }
 function accountPanel(){
  const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+' ›</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span>›</span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span>›</span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -392,7 +392,7 @@ function mast(){
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
  <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
- <div><b>Sống chung</b>${btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
+ <div><b>Sống chung</b>${btn("nest","Nhà mình")+btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
  <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Hỏi Mướp')+btn('safety','An toàn và riêng tư')}</div></div><div class="wrap legalBar">${policyLink('dieu-khoan','Điều khoản sử dụng')+policyLink('rieng-tu','Chính sách quyền riêng tư')+policyLink('cookie','Cookie')+policyLink('an-toan','Khiếu nại')}<small>Dự thảo</small></div>
  ${btn('assistant','<img src="/muop.svg" alt=""><span>Hỏi Mướp</span>','launcher')}`
  $('.launcher').setAttribute('aria-label','Hỏi trợ lý Mướp')
@@ -404,7 +404,7 @@ function landing(){
  ${stories()}<section id="how"><h2>Từ người lạ đến bạn cùng nhà</h2>
  <div class="steps"><div><h3>Tạo hồ sơ</h3>Chọn khu vực, ngân sách và thói quen của bạn. Bạn có thể dùng biệt danh.</div>
  <div><h3>Tìm điểm chung</h3>So sánh nếp sống của cả hai và xem điều gì cần trao đổi thêm.</div>
- <div><h3>Ngỏ lời kết nối</h3>Trò chuyện khi cả hai đồng ý. Hẹn gặp ở nơi công cộng trước khi quyết định.</div></div>${go}</section></div>`
+ <div><h3>Ngỏ lời kết nối</h3>Trò chuyện khi cả hai đồng ý. Hẹn gặp ở nơi công cộng trước khi quyết định.</div></div>${go}</section>${livingBanner()}</div>`
  $('.finder').append($('#try'))
  showExamples()
 }
@@ -491,7 +491,7 @@ function dashboard() {
  }
   if (page === "connections") {
     main.innerHTML =
-      '<div class="wrap panel"><h1>Kết nối</h1>' +
+      '<div class="wrap panel"><h1>Kết nối</h1>' + livingBanner()+
       (people.filter((p) => p.saved).length >= 2
         ? btn("versus", "So sánh hồ sơ đã lưu", "primary")
         : "<p>Lưu ít nhất hai hồ sơ để so sánh cạnh nhau.</p>") +
@@ -575,7 +575,7 @@ function turnStory(step){
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
 }
 function toolbox(){
- return `<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true">›</b>')).join('')}</div></section>`
+ return livingBanner()+`<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true">›</b>')).join('')}</div></section>`
 }
 function split(){
  const money=n=>Math.round(n).toLocaleString('vi-VN')+' ₫'
@@ -1025,18 +1025,64 @@ function sides() {
     [a, b].map((p) => btn("detail", "Xem " + esc(p.name), "", p.id)).join("") +
     "</div>";
 }
-function agreement(p) {
-  const n = p.note;
-  return `<details id="shared"><summary>Thống nhất trước khi ở chung</summary><p>Ghi chú chung để hai bạn cùng xem. Khi sửa, người kia cần xác nhận lại. Ngắt kết nối sẽ xóa ghi chú.</p>
- ${n ? `<p class="insight">Bản ${n.version} – ${n.both ? "Cả hai đã đồng ý" : n.mine ? "Đợi người kia xác nhận" : "Chờ bạn xác nhận"}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</p>${!n.mine ? btn("agree", "Đồng ý với bản này", "primary") : ""}` : ""}
- <form id="agreement"><label>Đề xuất của bạn<textarea required name="text" maxlength="500" rows="5" placeholder="Chia tiền nhà, ngày đóng tiền, lịch dọn dẹp, giờ yên tĩnh, khách ở lại…">${esc(n?.text)}</textarea></label><button class="primary">Gửi đề xuất</button></form></details>`;
+const themes=[
+ ["Giờ nghỉ","Từ 23h đến 7h, dùng tai nghe và ra ngoài phòng khi gọi điện."],
+ ["Việc nhà","Rửa bát sau khi ăn. Hai đứa đổi lượt dọn bếp và nhà tắm mỗi Chủ nhật."],
+ ["Chi phí","Chia đôi tiền nhà và điện nước. Gửi ảnh hóa đơn trước khi thanh toán vào ngày 5."],
+ ["Khách đến chơi","Nhắn trước khi dẫn khách về. Khách ngủ lại khi cả hai cùng đồng ý."],
+ ["Đồ cá nhân","Hỏi trước khi mượn đồ. Mỗi người dùng một ngăn tủ lạnh riêng."],
+ ["Chuyển đi","Báo nhau trước 30 ngày, cùng kiểm tra đồ đạc và đối chiếu tiền cọc với chủ nhà."]
+];
+function livingBanner(){
+ return '<section class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2><p>Chia việc nhà, tính chi phí và thống nhất những điều nhỏ để cả hai cùng thoải mái.</p>'+btn('nest','Mở không gian →','primary')+'</section>'
 }
-async function record(action, data = {}) {
-  const p = people.find((v) => v.id === focusId);
-  await request(action, { ...data, to: p.id, version: p.note?.version || 0 });
-  detail(p.id);
-  $("#shared").open = true;
-  $("#shared").scrollIntoView();
+function agreement(p){
+ return '<div id="shared">'+btn("nest","Nhà mình  →","primary",p.id)+btn("nestRules","Thỏa thuận sống chung","",p.id)+'</div>'
+}
+const paired=p=>p.sent&&p.received;
+const statusOf=n=>!n?.version?'Chưa có đề xuất':n.both?'Cả hai đã đồng ý':n.mine?'Đang chờ phản hồi':'Chờ bạn xác nhận';
+const drafts=new Map();
+function room(id,rules=false){
+ const pairs=people.filter(paired), p=pairs.find(x=>x.id===id)
+ if(!p){
+  open('<section class="nest"><div class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2></div><article><h3>'+(pairs.length?'Bạn muốn mở cùng ai?':'Bắt đầu từ một kết nối')+'</h3>'+
+  (pairs.length?pairs.map(x=>btn('nest',esc(x.name)+'<small>'+statusOf(x.note)+' →</small>','nestPeer',x.id)).join(''):'<p>Khi cả hai nhận lời kết nối, bạn có thể phân việc, đánh dấu việc đã làm và cùng duyệt thỏa thuận.</p>'+btn(me?'discover':'login',me?'Khám phá hồ sơ':'Đăng nhập','primary'))+
+  '<h3>Hai bạn có thể bàn gì trước?</h3>'+themes.map(([label,v])=>'<details><summary>'+label+'</summary><p>'+v+'</p></details>').join('')+btn('bill','Thử chia chi phí →')+'</article></section>',false)
+  return
+ }
+ const n=p.note||{}, tasks=n.tasks||[], completed=tasks.filter(t=>t.done).length
+ const key=p.id+':'+(n.version||0)
+ const action=(a,label,c='')=>btn(a,label,c,p.id)
+ const head='<section class="nest" data-peer="'+p.id+'" data-version="'+(n.version||0)+'" data-rev="'+(n.rev||0)+'"><div class="nestCover"><strong>Không gian sống chung</strong><h2>Nhà mình</h2><b>Bạn và '+esc(p.name)+'</b></div><div class="nestTabs">'+action('nest','Việc nhà',rules?'':'chosen')+action('nestRules','Thỏa thuận',rules?'chosen':'')+btn('bill','Chia chi phí')+'</div><article>'
+ const tail='<div class="nestEnd">'+action("nestSync","Tải lại ↻")+btn("nest","Đổi người")+'</div><small>Chỉ hai người cùng xem. Ngắt kết nối sẽ xóa bảng việc và thỏa thuận. Tránh ghi mật khẩu, giấy tờ hoặc thông tin ngân hàng.</small></article></section>'
+ const board='<small>ĐÃ XONG '+completed+' / '+tasks.length+'</small><progress max="'+(tasks.length||1)+'" value="'+completed+'"></progress><h3>Việc nhà</h3>'+
+ (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
+ '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><div class="nestPick"><select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select><button class="primary">Thêm việc</button></div></form>'+
+ action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+' →</small>','nestPeer')
+ const terms='<h3>Thỏa thuận sống chung</h3><b>'+statusOf(n)+'</b>'+
+ (n.version?'<small>Phiên bản '+n.version+(n.at?' ngày '+new Date(n.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'')+'</small><p class="paper">'+esc(n.text)+'</p>'+(!n.mine?action('nestAgree','Đồng ý với bản '+n.version,'primary'):''):'')+
+ '<form id="agreement"><h3>'+(n.version?'Đề xuất thay đổi':'Cùng viết bản đầu tiên')+'</h3><p>Chọn chủ đề để thêm câu gợi ý rồi sửa theo cách của hai bạn.</p><div class="nestTopics">'+themes.map(([t],i)=>btn("nestInsert","+ "+t,"",i)).join('')+'</div><label>Nội dung<textarea name="text" rows="7" required maxlength="1800" placeholder="Hai đứa mình thống nhất…">'+esc(drafts.get(key)??n.text??'')+'</textarea></label><small>Nháp giữ khi chuyển mục trong trang này. Gửi sẽ thay bản hiện tại và tính là bạn đồng ý. Người kia cần xác nhận lại.</small><button class="primary">Gửi đề xuất</button></form>'
+ open(head+(rules?terms:board)+tail,false)
+ if(rules)$('#agreement textarea').oninput=e=>drafts.set(key,e.target.value)
+}
+async function roomAction(a,b,data={}){
+ const el=$('.nest'), id=el?.dataset.peer, rules=!!$('#agreement')
+ if(a==='nestInsert'){
+  const ta=$('#agreement textarea'), [title,body]=themes[+b.dataset.id], value=(ta.value.trim()+'\n\n'+title+': '+body).trim()
+  if(value.length>1800)return note("Tối đa 1.800 ký tự.")
+  ta.value=value;ta.dispatchEvent(new Event('input'));ta.focus();return
+ }
+ if(a==='nest'||a==='nestRules')return room(b.dataset.id,a==='nestRules')
+ const version=+el.dataset.version, rev=+el.dataset.rev
+ if(a==='nestRemove'&&!confirm('Xóa việc này khỏi bảng của cả hai?'))return
+ if(a==='agreement'&&version&&!confirm('Thay bản hiện tại và yêu cầu xác nhận lại?'))return
+ const op={house:'add',nestRemove:'remove',nestTick:'toggle'}[a]
+ b.disabled=true
+ try{
+  await request(op?'house':a==='nestSync'?'read':a==='nestAgree'?'agree':'agreement',{...data,to:id,version,rev,op,index:+b.dataset.id})
+  if(a==='agreement')drafts.delete(id+':'+version)
+  if(el.isConnected&&modal.open)room(id,rules)
+ }catch(err){note(err.message)}finally{b.disabled=false}
 }
 function detail(id) {
   const p = (me ? people : examples).find((x) => x.id === id);
@@ -1099,7 +1145,7 @@ async function request(action, data = {}) {
   });
   const d = await r.json();
   if (r.status === 401) {
-    forget(draftKey);
+    drafts.clear();forget(draftKey);
     modal.close();
     me = null;
     people = [];
@@ -1107,7 +1153,7 @@ async function request(action, data = {}) {
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
   if (d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
-  if(!d.me || (draftKey && d.draftKey!==draftKey))forget(draftKey);
+  if(!d.me || (draftKey && d.draftKey!==draftKey)){drafts.clear();forget(draftKey);}
   if(d.me)forget("join");
   draftKey=d.draftKey;profileVersion=d.profileVersion;
   canManage = d.admin===true;
@@ -1201,6 +1247,7 @@ document.addEventListener("submit", async (e) => {
     return;
   }
   if (f.matches(".wizard") && !advance(f, +f.dataset.step + 1)) return;
+  if(["house","agreement"].includes(f.id))return roomAction(f.id,s||f.querySelector(".primary"),b);
   if (s) s.disabled = true;
   try {
     if (["rotate", "removeKey", "enroll"].includes(f.id)) {
@@ -1232,10 +1279,7 @@ document.addEventListener("submit", async (e) => {
       location.reload();
       return;
     }
-    if (f.id === "agreement") {
-      await record("agreement", b);
-      return;
-    }
+
     if (f.id === "chat") {
       await request("message", { to: focusId, text: b.text });
       f.reset();
@@ -1302,6 +1346,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a.startsWith("nest"))return roomAction(a,b);
  if(a==='flagMenu')return open('<h2>Báo cáo hồ sơ</h2><p>Quản trị viên sẽ thấy tên hiển thị của hai bên và lý do báo cáo. Nội dung tin nhắn không được gửi kèm.</p><label>Lý do<select id="whyFlag">'+['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'].map(v=>'<option>'+v+'</option>').join('')+'</select></label>'+btn('sendFlag','Gửi báo cáo','primary',focusId))
  if(a==='sendFlag'){
   b.disabled=true
@@ -1410,14 +1455,11 @@ document.onclick = async (e) => {
       scrollTo(0, 0);
       return;
     }
-    if (a === "agree") {
-      await record("agree");
-      return;
-    }
+
     if (
       a === "withdraw" &&
       people.find((v) => v.id === focusId)?.received &&
-      !confirm("Ngắt kết nối và xóa ghi chú chung của hai bạn?")
+      !confirm("Ngắt kết nối và xóa bảng việc cùng thỏa thuận của hai bạn?")
     )
       return;
     if (a === "save") {

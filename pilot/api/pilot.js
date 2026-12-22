@@ -509,30 +509,36 @@ export async function run(req, res, path) {
           const owner = me.id < u.id ? me : u,
             peer = owner === me ? u : me;
           if(action==="flag") flag(me,u,b,now,check);
-          else if (action === "agreement" || action === "agree") {
+          else if (action === "agreement" || action === "agree" || action === "house") {
             check(
               me.sent.includes(u.id) && u.sent.includes(me.id),
               "Hai bạn chưa kết nối.",
             );
             owner.notes ??= {};
             const current = owner.notes[peer.id];
-            check(
-              b.version === (current?.version || 0),
-              "Bản ghi đã thay đổi. Hãy mở lại cuộc trò chuyện.",
-            );
-            if (action === "agreement") {
-              check(
-                current || Object.keys(owner.notes).length < 10,
-                "Đã đủ 10 bản ghi chung.",
-              );
-              owner.notes[peer.id] = {
-                text: str(b.text, 500),
-                version: b.version + 1,
-                approved: [me.id],
-              };
-            } else {
-              check(current && !current.approved.includes(me.id));
-              current.approved.push(me.id);
+            check(current || Object.keys(owner.notes).length < 10,"Đã đủ 10 không gian chung.");
+            if(action==="house"){
+              const space=current || {version:0,text:"",approved:[]};
+              check(b.rev===(space.rev||0),"Bảng việc đã đổi. Hãy tải lại.",409);
+              const tasks=space.tasks||[];
+              if(b.op==="add"){
+                check(tasks.length<24,"Hãy xóa bớt việc cũ (tối đa 24 việc).");
+                check(["self","other","both"].includes(b.who));
+                tasks.push({title:str(b.title,80),who:b.who==="both"?null:b.who==="self"?me.id:u.id,done:false});
+              }else{
+                check(Number.isInteger(b.index)&&!!tasks[b.index]);
+                if(b.op==="remove") tasks.splice(b.index,1);
+                else {check(b.op==="toggle");tasks[b.index].done=!tasks[b.index].done;}
+              }
+              owner.notes[peer.id]={...space,tasks,rev:b.rev+1};
+            }else{
+              check(b.version===(current?.version||0),"Thỏa thuận đã đổi. Hãy tải lại để xem bản mới.",409);
+              if(action==="agreement"){
+                owner.notes[peer.id]={...current,text:str(b.text,1800),version:b.version+1,approved:[me.id],at:now};
+              }else{
+                check(current?.version && !current.approved.includes(me.id));
+                current.approved.push(me.id);
+              }
             }
           } else if (action === "save") {
             me.saved ??= [];
@@ -664,7 +670,7 @@ export async function run(req, res, path) {
               : null;
           const note = n
             ? {
-                version: n.version,
+                version: n.version, rev:n.rev||0, tasks:n.tasks||[], at:n.at,
                 text: n.text,
                 mine: n.approved.includes(me.id),
                 both: n.approved.length === 2,
