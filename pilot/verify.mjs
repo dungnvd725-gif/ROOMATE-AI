@@ -78,9 +78,10 @@ const upgraded = {
     answers: { quiet: 1, expenses: 2 },
   },
 };
-import {photos,guidesByArea} from './public/places.js';
+import {distance} from './public/campus.js';
+import {guidesByArea} from './public/places.js';
 import {areas} from './public/model.js';
-assert.equal(photos.length,10);
+assert.equal(distance(0,0),0);assert(distance(0,1)>0.3&&distance(0,1)<1.2);
 assert.equal(guidesByArea.length,areas.length);
 assert(fullScore(upgraded,{...upgraded,area:1}).canInvite);
 assert(!fullScore({...upgraded,smoke:1},{...upgraded,extra:{...upgraded.extra,noSmoking:true}}).canInvite);
@@ -161,6 +162,9 @@ try {
   assert(
     (await call(b, "agree", { version: 1, to: first.id })).people[0].note.both,
   );
+  const pulse=JSON.stringify([[second.id,true,true,(await call(a,"read")).people[0].messages.at(-1).at]]);
+  assert.equal((await call(a,"read",{pulse})).unchanged,true);
+  assert.equal((await call(a,"read",{pulse:"[]"})).people[0].messages.at(-1).text,"Hello");
   const task={to:first.id,op:"add",title:"Dọn bếp",who:"self",rev:0};
   assert((await call(b,"house",task)).people[0].note.both);
   await call(b,"house",task,409);

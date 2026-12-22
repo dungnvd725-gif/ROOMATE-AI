@@ -690,6 +690,10 @@ export async function run(req, res, path) {
             messages,
           };
         });
+      if(action==="read"&&typeof b.pulse==="string"){
+        const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0]));
+        if(signature===b.pulse)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
+      }
       return res.json({
         profileVersion: me.profileVersion||0,
         draftKey:hash("draft:"+me.id),

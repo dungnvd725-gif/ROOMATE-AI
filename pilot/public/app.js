@@ -273,6 +273,7 @@ async function memberAction(a,b){
  }
  if(a==='useSearch'){const item=searches.find(x=>x.id===id);modal.close();if(item)runSearch({...item.criteria});return}
  if(a==='goto'){
+ if(id==='messages'){modal.close();page='inbox';activePeer='';render();scrollTo(0,0);return}
  if(id==='nest')return room()
  if(id==='searches')return savedSearches()
  if(id==='privacy')return privacyPanel()
@@ -304,7 +305,7 @@ async function memberAction(a,b){
 function card(p) {
  const score=me||tested?match(p):null
  const favorite=me?`<button class="fav" data-a="favorite" data-id="${p.id}" aria-pressed="${!!p.saved}" aria-label="${p.saved?'Bỏ lưu':'Lưu'} hồ sơ ${esc(p.name)}">${heart}</button>`:''
- return `<article class="entry">${favorite}<button class="card" data-a="detail" data-id="${p.id}"><div class="image">${portrait(p)}${score?'<b class="score">'+score.score+('% tương thích')+'</b>':''}</div>
+ return `<article class="entry">${favorite}<button class="card" data-a="${me&&p.sent&&p.received?'talk':'detail'}" data-id="${p.id}"><div class="image">${portrait(p)}${score?'<b class="score">'+score.score+('% tương thích')+'</b>':''}</div>
  <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div>
  <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span></div>
  ${p.bio?'<p>'+esc(p.bio)+'</p>':''}
@@ -327,34 +328,26 @@ function showExamples() {
    .join("")}</div>`;
 }
 const placeIds=[0,1,7,11,2,3,4,5,8,10]
-const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Hồ Hoàn Kiếm','Royal City','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Lăng Chủ tịch Hồ Chí Minh']
+const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Phố cổ Hà Nội','Nguyễn Trãi','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng']
 function areaCount(id){
  return people.filter(p=>p.area===id).length
 }
-import {photos,guidesByArea} from './places.js'
+import {campus} from './campus.js'
+import {guidesByArea} from './places.js'
 const mapsBase="https://www.google.com/maps/"
 const mapLink=(q,t)=>'<a target="_blank" rel="noopener noreferrer" href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+', Hà Nội')+'">'+esc(t)+'</a>'
-function credit(i){
- const [,source,name,license]=photos[i]
- return '<a target="_blank" rel="noopener noreferrer" href="'+source+'">'+name+'</a> / <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/'+(license.startsWith('zero')?'publicdomain/':'licenses/')+license+'/">CC '+license.toUpperCase()+'</a>'
-}
 function localPhoto(i){
- return '<img class="localPhoto" loading="lazy" referrerpolicy="no-referrer" alt="'+esc(landmarks[i])+'" src="'+photos[i][0]+'">'
+ return '<span class="scene d'+i+'" role="img" aria-label="'+esc(landmarks[i])+'"></span>'
 }
-document.addEventListener('error',e=>{if(e.target.classList?.contains('localPhoto'))e.target.replaceWith(document.createTextNode('Xem ảnh tại nguồn'))},true)
 function areaGuide(id){
  const [place,info,a,b]=guidesByArea[id],i=placeIds.indexOf(id),area=fields.area[1][id]
- const schools=[...new Set([a,b,...SCHOOL_CAMPUSES.slice(0,-2).map(s=>s.label)])]
- const picker=(label,j)=>'<label>'+label+'<select>'+schools.map((s,k)=>'<option '+(k===j?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'
- open(`<section class="areaGuide"><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>${i<0?'':'<figure>'+localPhoto(i)+'<figcaption>'+credit(i)+'</figcaption></figure>'}
+ open(`<section class="areaGuide"><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>${i<0?'':'<figure>'+localPhoto(i)+'</figure>'}
  <h3>${mapLink(place,place)}</h3><p>${info}</p>
  <div class="localLinks">${['Trạm xe buýt','Chợ','Bệnh viện','Siêu thị'].map(t=>mapLink(t+' gần '+place,t)).join('')}</div>
- <h3>Trường học và đường đi</h3><p>Hai cơ sở gợi ý để so sánh đường đi, có thể nằm ở khu vực khác. Chọn đúng cơ sở rồi xem số km và thời gian trên Google Maps.</p>
- <div class="pairs">${picker('Đi từ',0)}${picker('Đi đến',1)}</div><a id="routeLink" target="_blank" rel="noopener noreferrer">Xem khoảng cách trên Google Maps</a>
+ <div id="campus"></div>
+ <details><summary>Tìm thêm trường trên Google Maps</summary>${mapLink(a,a)}<br>${mapLink(b,b)}</details>
  ${btn('findHere',me?'Tìm bạn tại '+area:'Ghép thử tại '+area,'primary',id)}</section>`,false)
- const [from,to]=modal.querySelectorAll('.areaGuide select')
- const route=()=>{$('#routeLink').href=mapsBase+'dir/?'+new URLSearchParams({api:1,origin:from.value+', Hà Nội',destination:to.value+', Hà Nội'})}
- from.onchange=to.onchange=route;route()
+ campus($('#campus'),id)
 }
 
 function districtButton(id,i){
@@ -369,10 +362,10 @@ function districts(){
  return `<section class="districts" id="areas" aria-labelledby="areaTitle">
  <h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
  <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p>
+ ${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}
  <div class="areaGrid">${placeIds.map(districtButton).join('')}</div>
  ${btn('allAreas','Xem tất cả khu vực '+icon('M6 9L12 15L18 9'),'moreAreas')}
- <small class="areaNote">Ảnh từ Wikimedia Commons, chọn khu vực để xem tác giả và giấy phép.${me&&people.length?' — Số hồ sơ theo khu vực được tính trước khi lọc.':''}</small>
- <details class="credits"><summary>Nguồn ảnh và giấy phép</summary>${placeIds.map((id,i)=>'<p>'+landmarks[i]+' / '+credit(i)+'</p>').join('')}</details></section>`
+</section>`
 }
 function allAreas(){
  open('<h2>Chọn khu vực ở Hà Nội</h2><p>'+ (me?'Giữ các tiêu chí khác khi đổi khu vực.':'Ghép thử bằng hồ sơ minh họa.')+'</p><div class="areaList">'+fields.area[1].map((area,i)=>{
@@ -414,8 +407,8 @@ function mast(){
  return `<section class="mast"><div class="wrap">
  <div class="location">${pin} Hà Nội</div>
  <h1>Tìm bạn ở ghép<br>hợp với bạn</h1>
- <p>${me?'Chưa có thành viên khác. Lưu tiêu chí để tìm lại sau hoặc mời bạn bè cùng ghép thử.':'Tìm trong hồ sơ mẫu hoặc ghép thử theo khu vực, ngân sách và giờ ngủ.'}</p>
- ${me?btn('share',glyph.share+' Mời bạn bè','primary')+btn('assistant','Hỏi Mướp','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('how','Cách ghép đôi','ghost')}</div></section>`
+ <p>${me?'Khám phá những người có cùng nhịp sống, ngân sách và khu vực bạn muốn ở.':'Tìm trong hồ sơ mẫu hoặc ghép thử theo khu vực, ngân sách và giờ ngủ.'}</p>
+ ${me?btn('exploreNow','Khám phá ngay','primary')+btn('share',glyph.share+' Mời bạn bè','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('exploreNow','Khám phá ngay','ghost')}</div></section>`
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
@@ -488,10 +481,11 @@ function render() {
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
  ${
    me
-     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("places","Khu vực",page==="places"?"active":"")}${btn("living","Sống chung",page==="living"?"active":"")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("account",icon("M3 6H21M3 12H21M3 18H21")+" Tài khoản","acct")}`
+     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("inbox","Tin nhắn",page==="inbox"?"active":"")}${btn("places","Khu vực",page==="places"?"active":"")}${btn("living","Sống chung",page==="living"?"active":"")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div>${btn("account",icon("M3 6H21M3 12H21M3 18H21")+" Tài khoản","acct")}`
      : btn("how", "Cách ghép đôi", "wide") + btn("help","Trợ giúp","wide") + btn("login", "Đăng nhập") + go
  }</nav>`;
   header.querySelector('.tabs .active')?.setAttribute('aria-current','page')
+  counters()
   if (me) {
     dashboard()
     const tab=header.querySelector('.tabs .active')
@@ -501,8 +495,9 @@ function render() {
  landing()
 }
 function dashboard() {
+ if(page==="inbox"&&!paused)return inbox()
  if(page==='places'){main.innerHTML='<div class="wrap panel">'+districts()+'</div>';return}
- if(page==='living'){main.innerHTML='<div class="wrap panel">'+toolbox()+stories()+'</div>';return}
+ if(page==='living'){main.innerHTML='<div class="wrap panel">'+livingTools()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
     main.innerHTML =
       '<div class="wrap profilePage"><aside><h1>Hồ sơ của bạn</h1>' + passport(me,true) + btn("preview","Xem hồ sơ","outline")+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div>";
@@ -610,14 +605,27 @@ function turnStory(step){
  $('.editorial').innerHTML=storyContent()
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
 }
+function livingTools(){
+ return livingBanner()+'<div class="livingTools">'+[['nest','Việc nhà','Phân công và theo dõi tiến độ'],['nestRules','Thỏa thuận','Đọc và xác nhận cùng nhau'],['bill','Chi phí','Tính tiền thuê, điện nước và cọc']].map(([a,t,d],i)=>btn(a,[glyph.clean,glyph.book,wallet][i]+'<b>'+t+'</b><small>'+d+'</small>')).join('')+'</div>'
+}
 function toolbox(){
- return livingBanner()+`<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['bill',wallet,'Chia chi phí','Tính tiền mỗi người mỗi tháng'],['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true"></b>')).join('')}</div></section>`
+ return `<section class="toolbox"><h2>Cẩm nang ở ghép</h2><div>${[['topics',glyph.chat,'Gợi ý trò chuyện','Chọn câu hỏi để hiểu nhau hơn'],['help',glyph.book,'Trung tâm trợ giúp','Tìm hiểu cách ghép và kết nối']].map(([key,image,title,desc])=>btn(key,'<i>'+image+'</i><span><strong>'+title+'</strong><small>'+desc+'</small></span><b aria-hidden="true"></b>')).join('')}</div></section>`
+}
+function prettyMoney(el){
+ const digits=v=>v.replace(/[^0-9]/g,"")
+ const before=digits(el.value.slice(0,el.selectionStart)).length
+ const raw=digits(el.value)
+ el.value=raw?Number(raw).toLocaleString("vi-VN"):""
+ let pos=0
+ while(pos<el.value.length&&digits(el.value.slice(0,pos)).length<before)pos++
+ el.setSelectionRange(pos,pos)
+ el.setCustomValidity(Number(raw)>100000000?"Tối đa 100.000.000 ₫":"")
 }
 function split(){
  const money=n=>Math.round(n).toLocaleString('vi-VN')+' ₫'
  const inputs=[...document.querySelectorAll('#costs input')],out=$('#estimate')
  if(!inputs.every(i=>i.value!==''&&i.checkValidity())){out.textContent='Kiểm tra số tiền và số người ở (2 đến 10).';return}
- const [rent,power,water,wifi,parking,other,deposit,n]=inputs.map(i=>i.valueAsNumber)
+ const [rent,power,water,wifi,parking,other,deposit,n]=inputs.map(i=>Number(i.value.replaceAll('.','')))
  const total=rent+power+water+wifi+parking+other,each=total/n,delta=((me||choice).budget+1)*500000-each
  out.innerHTML=`<small>Mỗi người mỗi tháng</small><h3>${money(each)}</h3><p>${delta>=0?'Còn lại ':'Vượt '}${money(Math.abs(delta))} so với ngân sách</p>`+
  [['Tiền thuê',rent],['Điện, nước và mạng',power+water+wifi],['Gửi xe và khoản khác',parking+other],['Tổng cả phòng mỗi tháng',total],['Tiền cọc mỗi người',deposit/n],['Mỗi người cần khi dọn vào',(deposit+total)/n]].map(([l,v])=>'<div class="spread"><span>'+l+'</span><b>'+money(v)+'</b></div>').join('')
@@ -643,7 +651,9 @@ function openUtility(a){
  }
  if(a==='nextTopic'){topicIndex=(topicIndex+1)%prompts.length;topic()}
  if(a==='bill'){
- open(`<section class="ledger"><h2>Chia chi phí</h2><p>Nhập số tiền của cả phòng bằng đồng. Tiền cọc chỉ tính một lần khi dọn vào.</p><div id="costs" class="pairs">${['Tiền thuê','Tiền điện','Tiền nước','Internet','Gửi xe','Chi phí khác','Tiền cọc','Số người ở'].map((t,i)=>`<label>${t}<input required type="number" inputmode="numeric" min="${i===7?2:0}" max="${i===7?10:100000000}" value="${[4000000,350000,150000,100000,0,0,4000000,2][i]}"></label>`).join('')}</div><div id="estimate" aria-live="polite"></div><small>Số liệu mẫu, chia đều và làm tròn đến đồng.</small>${btn('copyBill','Sao chép bảng tính','primary')}</section>`)
+ const peer=$('.nest')?.dataset.peer
+ const back=peer?btn($('#agreement')?'nestRules':'nest','Trở về không gian chung','outline',peer):''
+ open(`<section class="ledger">${back}<h2>Chia chi phí</h2><p>Nhập số tiền của cả phòng bằng đồng. Tiền cọc chỉ tính một lần khi dọn vào.</p><div id="costs" class="pairs">${['Tiền thuê','Tiền điện','Tiền nước','Internet','Gửi xe','Chi phí khác','Tiền cọc','Số người ở'].map((t,i)=>`<label>${t} ${i===7?"(người)":"(₫)"}<input required type="${i===7?'number':'text'}" inputmode="numeric" maxlength="15" min="${i===7?2:0}" max="${i===7?10:100000000}" value="${[4000000,350000,150000,100000,0,0,4000000,2][i].toLocaleString("vi-VN")}"></label>`).join('')}</div><div id="estimate" aria-live="polite"></div><small>Số liệu mẫu, chia đều và làm tròn đến đồng.</small>${btn('copyBill','Sao chép bảng tính','primary')}</section>`)
  split()
  }
  if(a==='share'){
@@ -663,7 +673,7 @@ function discover(list){
  const results=`<section class="matches"><div class="toolsRow">${filters}<label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  ${list.length?'<h2>'+list.length+' người đang tìm bạn ở ghép</h2><div class="grid">'+list.map(card).join('')+'</div>':people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':''}</section>`
- main.innerHTML=(people.length?'':mast())+'<div class="wrap panel discovery '+(!people.length?'emptyPool':'')+'">'+warning+(people.length?title:'')+quickPanel()+results+(!people.length?mySummary():'')+'</div>'
+ main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool">'+quickPanel()+warning+results+(!people.length?mySummary():'')+districts()+benefits()+'</div>'
 }
 
 let googleReady = false,
@@ -672,7 +682,8 @@ let googleReady = false,
 const iosDevice=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const embedded=/Zalo|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
 function googleArea() {
-  return '<div class="googleArea"><div class="googleButton"></div><div class="googleHelp" role="status">Đang tải Google…</div><div class="divider">hoặc</div></div>';
+  const ios=iosDevice&&!embedded?'<div class="iosLogin">Chưa đăng nhập Google trên Safari? <a id="safariLogin" href="https://accounts.google.com/ServiceLogin" target="_blank" rel="noopener noreferrer">Đăng nhập Google ở tab mới</a>, rồi quay lại đây và chọn tài khoản bên dưới.</div>':''
+  return '<div class="googleArea">'+ios+'<div class="googleButton"></div><div class="googleHelp" role="status">Đang tải Google…</div><div class="divider">hoặc</div></div>';
 }
 function loadGIS() {
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -693,6 +704,17 @@ async function mountGoogle() {
   const box = modal.querySelector(".googleArea");
   if (!box) return;
   const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
+  const login=box.querySelector('#safariLogin')
+  if(login)login.onclick=()=>{
+    const resume=()=>{
+      if(document.hidden)return
+      window.removeEventListener('focus',resume)
+      document.removeEventListener('visibilitychange',resume)
+      if(box.isConnected&&modal.open&&target.isConnected&&target.classList.contains("googleButton"))mountGoogle()
+    }
+    window.addEventListener('focus',resume)
+    document.addEventListener('visibilitychange',resume)
+  }
   if(embedded){
     target.hidden=true;
     help.innerHTML="Để dùng Google, hãy mở trang này trong Safari hoặc Chrome. "+btn("copySite","Sao chép liên kết");
@@ -1149,18 +1171,18 @@ function room(id,rules=false){
  const pairs=people.filter(paired), p=pairs.find(x=>x.id===id)
  if(!p){
   open('<section class="nest"><div class="nestCover"><strong>ROOMMATEMATCH</strong><h2>Sống chung</h2></div><article><h3>'+(pairs.length?'Bạn muốn mở cùng ai?':'Bắt đầu từ một kết nối')+'</h3>'+
-  (pairs.length?pairs.map(x=>btn('nest',esc(x.name)+'<small>'+statusOf(x.note)+'</small>','nestPeer',x.id)).join(''):'<p>Khi cả hai nhận lời kết nối, bạn có thể phân việc, đánh dấu việc đã làm và cùng duyệt thỏa thuận.</p>'+btn(me?'browse':'login',me?'Khám phá hồ sơ':'Đăng nhập','primary'))+
+  (pairs.length?pairs.map(x=>btn(rules?'nestRules':'nest',esc(x.name)+'<small>'+statusOf(x.note)+'</small>','nestPeer',x.id)).join(''):'<p>Khi cả hai nhận lời kết nối, bạn có thể phân việc, đánh dấu việc đã làm và cùng duyệt thỏa thuận.</p>'+btn(me?'browse':'login',me?'Khám phá hồ sơ':'Đăng nhập','primary'))+
   '<h3>Hai bạn có thể bàn gì trước?</h3>'+themes.map(([label,v])=>'<details><summary>'+label+'</summary><p>'+v+'</p></details>').join('')+btn('bill','Thử chia chi phí')+'</article></section>',false)
   return
  }
  const n=p.note||{}, tasks=n.tasks||[], completed=tasks.filter(t=>t.done).length
  const key=p.id+':'+(n.version||0)
  const action=(a,label,c='')=>btn(a,label,c,p.id)
- const head='<section class="nest" data-peer="'+p.id+'" data-version="'+(n.version||0)+'" data-rev="'+(n.rev||0)+'"><div class="nestCover"><strong>ROOMMATEMATCH</strong><h2>Sống chung</h2><b>Bạn và '+esc(p.name)+'</b></div><div class="nestTabs">'+action('nest','Việc nhà',rules?'':'chosen')+action('nestRules','Thỏa thuận',rules?'chosen':'')+btn('bill','Chia chi phí')+'</div><article>'
+ const head='<section class="nest" data-peer="'+p.id+'" data-version="'+(n.version||0)+'" data-rev="'+(n.rev||0)+'"><div class="nestCover"><strong>KHÔNG GIAN CHUNG</strong><h2>Sống chung</h2><b>Bạn và '+esc(p.name)+'</b></div><div class="nestTabs">'+action('nest','Việc nhà',rules?'':'chosen')+action('nestRules','Thỏa thuận',rules?'chosen':'')+btn('bill','Chia chi phí')+'</div><article>'
  const tail='<div class="nestEnd">'+action("nestSync","Tải lại ↻")+btn("nest","Đổi người")+'</div><small>Chỉ hai người cùng xem. Ngắt kết nối sẽ xóa bảng việc và thỏa thuận. Tránh ghi mật khẩu, giấy tờ hoặc thông tin ngân hàng.</small></article></section>'
  const board='<small>ĐÃ XONG '+completed+' / '+tasks.length+'</small><progress max="'+(tasks.length||1)+'" value="'+completed+'"></progress><h3>Việc nhà</h3>'+
  (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
- '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><div class="nestPick"><select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select><button class="primary">Thêm việc</button></div></form>'+
+ '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><div class="nestPick"><label>Phụ trách<select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select></label><button class="primary">Thêm việc</button></div></form>'+
  action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+'</small>','nestPeer')
  const terms='<h3>Thỏa thuận sống chung</h3><b>'+statusOf(n)+'</b>'+
  (n.version?'<small>Phiên bản '+n.version+(n.at?' ngày '+new Date(n.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'')+'</small><p class="paper">'+esc(n.text)+'</p>'+(!n.mine?action('nestAgree','Đồng ý với bản '+n.version,'primary'):''):'')+
@@ -1175,7 +1197,7 @@ async function roomAction(a,b,data={}){
   if(value.length>1800)return note("Tối đa 1.800 ký tự.")
   ta.value=value;ta.dispatchEvent(new Event('input'));ta.focus();return
  }
- if(a==='nest'||a==='nestRules')return room(b.dataset.id,a==='nestRules')
+ if(a==='nest'||a==='nestRules')return room(b.dataset.id||(!el&&threads().length===1?threads()[0].id:''),a==='nestRules')
  const version=+el.dataset.version, rev=+el.dataset.rev
  if(a==='nestRemove'&&!confirm('Xóa việc này khỏi bảng của cả hai?'))return
  if(a==='agreement'&&version&&!confirm('Thay bản hiện tại và yêu cầu xác nhận lại?'))return
@@ -1196,7 +1218,7 @@ function detail(id) {
   const connected = p.sent && p.received;
   open(`${me&&!connected?passport(p):`<div class="person">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} – ${fields.area[1][p.area]}</div></div>
  <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(" – ")}</p><p>${esc(p.bio)}</p>`}${me ? btn("save", p.saved ? "♥ Đã lưu" : "♡ Lưu hồ sơ", "bookmark") : ""}
- ${connected ? `<div id="msgs"></div><form id="chat"><input name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required><button class="primary">Gửi</button></form>${btn("refresh", "Tải tin mới")}${btn("suggest", "Gợi ý mở lời")}${agreement(p)}` : ""}
+ ${connected?btn("talk","Nhắn tin","primary",p.id)+agreement(p):""}
  ${me&&!p.sent&&m.canInvite&&!me.extra?.hidden?btn("invite",p.received?"Chấp nhận lời mời":"Gửi lời mời","primary"):""}
  <h2 class="scoreTitle">${score}% tương thích</h2>
  <p>${me ? "Điểm tham khảo từ hồ sơ của hai bạn." : "Hồ sơ minh họa. So sánh theo 3 lựa chọn trên trang chủ."}</p>
@@ -1215,24 +1237,92 @@ function detail(id) {
  }</p>
  ${me ? "" : `<details><summary>Cách tính điểm</summary>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</details>`}
  ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}`);
-  if (connected) messages(p);
+
 }
-function messages(p) {
-  const el = $("#msgs");
-  if (!el) return;
-  el.innerHTML =
-    p.messages
-      .map(
-        (m) =>
-          '<p class="' +
-          (m.to === p.id ? "mine" : "") +
-          '">' +
-          esc(m.text) +
-          "</p>",
-      )
-      .join("") || "Hai bạn đã kết nối. Hãy chào nhau nhé!";
-  el.scrollTop = el.scrollHeight;
+let activePeer="",latestRequest=0,pollBusy=false,checking=false;
+const unsent=new Map()
+const threads=()=>people.filter(p=>p.sent&&p.received).sort((a,b)=>(b.messages.at(-1)?.at||0)-(a.messages.at(-1)?.at||0))
+function unread(p,mark=false){
+ const key='rm:seen:'+draftKey+':'+p.id
+ const received=p.messages.filter(m=>m.to!==p.id)
+ try{
+   if(mark)localStorage.setItem(key,String(received.at(-1)?.at||0))
+   return received.filter(m=>m.at>Number(localStorage.getItem(key)||0)).length
+ }catch{return 0}
 }
+const countBadge=n=>n?'<b class="counter">'+n+'</b>':''
+function counters(){
+ const n=threads().reduce((n,p)=>n+unread(p),0), invites=people.filter(p=>p.received&&!p.sent).length
+ for(const [a,t,count] of [['inbox','Tin nhắn',n],['connections','Kết nối',invites]]){
+ const button=header.querySelector('[data-a="'+a+'"]')
+ if(button)button.innerHTML=t+countBadge(count)
+ }
+ document.title=(n+invites?'('+ (n+invites)+') ':'')+'RoommateMatch – Tìm bạn ở ghép tại Hà Nội'
+}
+const stamp=at=>new Date(at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+function threadList(){
+ return threads().map(p=>{
+  const last=p.messages.at(-1)
+  return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+(last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small></span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
+ }).join('')
+}
+function inbox(){
+ clearTimeout(mailTimer);mailTimer=setTimeout(watchMail,4500)
+ const p=threads().find(x=>x.id===activePeer)
+ if(!p)activePeer=''
+ main.innerHTML='<section class="wrap mailbox"><div class="heading"><h1>Tin nhắn</h1>'+btn("checkMail","Làm mới","outline")+'</div><div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3><div id="mailList">'+threadList()+'</div></aside>'+
+ (p?'<article><div class="mailTop">'+btn('talk','Danh sách','backList')+portrait(p)+btn('detail',esc(p.name),'peerName',p.id)+btn("nest","Sống chung","",p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Gợi ý mở lời")+'<small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
+ '<article class="mailEmpty">'+glyph.chat+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
+ if(p)messages(p)
+ counters()
+}
+function messages(p){
+ const el=$("#msgs")
+ if(!el||!p||p.id!==activePeer)return
+ const end=el.scrollHeight-el.scrollTop-el.clientHeight<72||!el.children.length
+ el.innerHTML=p.messages.map(m=>'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+stamp(m.at)+'</time></p>').join("")||'<div class="firstChat">Hai bạn đã kết nối. Hãy chào nhau nhé!</div>'
+ if(end||p.messages.at(-1)?.to===p.id)el.scrollTop=el.scrollHeight
+ const mark=()=>{if(!document.hidden&&!modal.open&&el.scrollHeight-el.clientHeight-el.scrollTop<72){unread(p,true);counters();$('#mailList').innerHTML=threadList()}}
+ el.onscroll=mark;mark()
+}
+function signature(list){
+ return JSON.stringify(list.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0]))
+}
+async function pollMail(force=false){
+ if(!me||document.hidden||pollBusy||checking||paused)return
+ pollBusy=true
+ const seq=latestRequest, key=draftKey
+ try{
+ const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pulse:signature(people)}),signal:AbortSignal.timeout(12000)})
+ const data=await res.json()
+ if(seq!==latestRequest||!me)return
+ if(!res.ok||data.draftKey!==key){if(res.status===401||res.ok&&data.draftKey!==key)location.reload();return}
+ if(!data.unchanged){
+ const old=new Map(people.map(p=>[p.id,p]))
+ people=data.people
+ const invite=people.find(p=>p.received&&!old.get(p.id)?.received)
+ const incoming=threads().find(p=>p.messages.some(m=>m.to!==p.id&&m.at>(old.get(p.id)?.messages.at(-1)?.at||0)))
+ if(page==='inbox'){
+ const p=threads().find(x=>x.id===activePeer)
+ if(!p)inbox()
+ else{$('#mailList').innerHTML=threadList();messages(p)}
+ }else if(page==='connections'&&!modal.open)dashboard()
+ if(invite)note(invite.name+(invite.sent?' đã kết nối với bạn.':' vừa gửi lời mời kết nối.'))
+ else if(incoming&&(page!=='inbox'||activePeer!==incoming.id||modal.open))note('Tin nhắn mới từ '+incoming.name)
+ if(modal.open&&$('#shared')&&!threads().some(x=>x.id===focusId))modal.close()
+ }
+ counters()
+ if($('#mailStatus'))$('#mailStatus').textContent='Đã cập nhật '+stamp(Date.now())
+ if(force)note('Đã cập nhật hộp thư.')
+ }catch{if($('#mailStatus'))$('#mailStatus').textContent='Đang kết nối lại…'}
+ finally{pollBusy=false}
+}
+let mailTimer;
+async function watchMail(){
+ await pollMail()
+ clearTimeout(mailTimer);mailTimer=setTimeout(watchMail,page==='inbox'?4500:20000)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollMail()})
 function note(s) {
   const a = $("[role=alert]");
   (modal.open ? modal : document.body).append(a);
@@ -1242,6 +1332,7 @@ function note(s) {
   timer = setTimeout(() => (a.hidden = true), 5000);
 }
 async function request(action, data = {}) {
+  latestRequest++;
   const r = await fetch("/api/pilot", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1249,7 +1340,7 @@ async function request(action, data = {}) {
   });
   const d = await r.json();
   if (r.status === 401) {
-    drafts.clear();forget(draftKey);
+    drafts.clear();unsent.clear();activePeer="";forget(draftKey);
     modal.close();
     me = null;
     people = [];
@@ -1257,7 +1348,7 @@ async function request(action, data = {}) {
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
   if (d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
-  if(!d.me || (draftKey && d.draftKey!==draftKey)){drafts.clear();forget(draftKey);}
+  if(!d.me || (draftKey && d.draftKey!==draftKey)){drafts.clear();unsent.clear();activePeer="";forget(draftKey);}
   if(d.me)forget("join");
   draftKey=d.draftKey;profileVersion=d.profileVersion;
   canManage = d.admin===true;
@@ -1265,7 +1356,8 @@ async function request(action, data = {}) {
   hasKey = d.hasKey;
   me = d.me;
   searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
-  people = d.people || [];
+  people = d.people || [];latestRequest++;
+  if(!me){unsent.clear();activePeer=""}
   return d;
 }
 function avatarEditor(value, original) {
@@ -1389,9 +1481,14 @@ document.addEventListener("submit", async (e) => {
     }
 
     if (f.id === "chat") {
-      await request("message", { to: focusId, text: b.text });
-      f.reset();
-      messages(people.find((p) => p.id === focusId));
+      const id=f.dataset.peer
+      if(checking||!b.text.trim())return
+      checking=true
+      try{
+       await request("message",{to:id,text:b.text})
+       if(unsent.get(id)===b.text){unsent.delete(id);if($("#chat")?.dataset.peer===id&&$("#chat input").value===b.text)$("#chat input").value=""}
+       if(page==="inbox"){$("#mailList").innerHTML=threadList();messages(threads().find(p=>p.id===id))}
+      }finally{checking=false}
       return;
     }
     if (f.matches(".wizard")) {
@@ -1446,7 +1543,7 @@ document.addEventListener("submit", async (e) => {
     if (s) s.disabled = waiting(f);
   }
 });
-document.oninput=e=>{if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs'))split();if(e.target.id==='lookup')showGuide(e.target.value)}
+document.oninput=e=>{if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
  if(e.target.id==='sortBy'){sortBy=e.target.value;filtersOpen=!!$('.filterBox')?.open;return dashboard()}
   if (e.target.name === "file") return previewFile(e.target);
@@ -1469,6 +1566,10 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==="checkMail")return pollMail(true)
+  if(a==="talk"){
+    modal.close();page="inbox";activePeer=b.dataset.id;render();scrollTo(0,0);return
+  }
   if(a==="retryGIS")return mountGoogle()
   if(a==="copySite"){
     try{await navigator.clipboard.writeText(location.origin+"/");note("Đã sao chép liên kết.")}
@@ -1492,6 +1593,8 @@ document.onclick = async (e) => {
  if(['acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
+ if(a==='exploreNow'){ $('.finder').scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});$('#phrase')?.focus({preventScroll:true});return }
+ if(a==='campusMap'){open('<section class="areaGuide" id="campus"></section>',false);return campus($('#campus'),me?.area??0)}
  if(a==='district')return areaGuide(+b.dataset.id)
  if(a==='findHere'){
  if(me&&paused)return note("Bật ghép đôi trong Quyền riêng tư để tìm bạn.")
@@ -1574,14 +1677,14 @@ document.onclick = async (e) => {
     );
   if (a === "versus") return versus();
   if (a === "suggest") {
-    const p = people.find((v) => v.id === focusId),
+    const p = people.find((v) => v.id === activePeer),
       input = $("#chat input");
     const q = prompts.find((v) => match(p).lifestyle.discuss.includes(v.id));
     if (!input.value)
       input.value =
         q?.discussion ||
         "Chào bạn! Mình muốn hỏi bạn dự định chuyển đến khi nào và muốn chia chi phí chung thế nào?";
-    input.focus();
+    unsent.set(activePeer,input.value);input.focus();
     return;
   }
   if (a === "close") return modal.close();
@@ -1629,7 +1732,7 @@ document.onclick = async (e) => {
       detail(focusId);
       return;
     }
-    if (["home", "discover", "connections", "edit","places","living"].includes(a)) {
+    if (["home", "discover", "connections", "edit","places","living","inbox"].includes(a)) {
       await request("read");
       page = a === "home" ? "discover" : a;
     } else if (a === "refresh") {
@@ -1664,8 +1767,7 @@ document.onclick = async (e) => {
     }
     render();
     if(a==="invite")note(people.find(p=>p.id===focusId)?.received?"Đã kết nối. Bạn có thể nhắn tin.":"Đã gửi lời mời.")
-    if (a === "invite" && people.find((p) => p.id === focusId)?.received)
-      detail(focusId);
+    if (a === "invite" && people.find((p) => p.id === focusId)?.received){activePeer=focusId;page="inbox";render()}
     if (!modal.open) scrollTo(0, 0);
   } catch (err) {
     note(
@@ -1693,4 +1795,4 @@ async function start() {
   }
   render();
 }
-start();
+start().then(watchMail);

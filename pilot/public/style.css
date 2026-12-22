@@ -1787,3 +1787,86 @@ dialog:has(.browse){width:min(940px,96vw)}
  nav .tabs .pic{display:none}
 }
 @media(prefers-reduced-motion:no-preference){main>.panel,main>.profilePage,.discussion[open] div{animation:appear .22s ease-out}}
+
+/* Conversations */
+.counter{display:inline-grid;place-items:center;margin-left:5px;padding:0 5px;min-width:20px;height:20px;border-radius:15px;font:700 12px system-ui;color:white;background:#b43b19}
+.mailbox{padding-block:26px 52px}
+.mailbox .heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 20px}
+.mailbox h1{margin:0;font-size:clamp(28px,4vw,40px)}
+.mailGrid{display:grid;grid-template-columns:minmax(245px,28%) minmax(0,1fr);border:1px solid #dae5e3;border-radius:18px;overflow:hidden;box-shadow:0 10px 34px #07342f0a;height:clamp(430px,calc(100dvh - 215px),790px)}
+.mailGrid aside{overflow:auto;border-right:1px solid #dae5e3;padding:12px;background:#f8faf9}
+.mailGrid h3{margin:14px 10px;font-size:18px}
+.mailGrid article{min-height:0;display:flex;flex-direction:column;min-width:0;background:white}
+.mailGrid .pic{width:44px;height:44px;flex:none;border-radius:50%;object-fit:cover}
+#mailList button,.mailTop,.mailTools,.mailbox #chat{display:flex;align-items:center;gap:12px;margin:0}
+#mailList button{padding:14px 10px;text-align:left;width:100%;color:#103634;border-radius:12px}
+#mailList span,.mailTop .peerName{flex:1;min-width:0}
+#mailList strong,#mailList small,.peerName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#mailList small{color:#506560;font-size:14px;font-weight:500;margin-top:4px}
+#mailList button:is(:hover,.chosen){background:#e0f2eb}
+.mailTop{padding:14px 22px;border-bottom:1px solid #e3eae8}
+.mailTop .peerName{color:#0b3634;font-size:18px;padding:5px 0}
+.mailTop .backList{display:none}
+.mailGrid #msgs{flex:1;max-height:none;min-height:0;padding:16px 26px;overscroll-behavior:contain}
+#msgs p{overflow-wrap:anywhere;color:#123531;line-height:1.45;max-width:min(82%,540px);white-space:pre-wrap}
+#msgs time{display:block;font-size:11px;text-align:right;opacity:.85;margin-top:4px}
+.mailTools{justify-content:space-between;padding:0 20px;font-size:14px}
+.mailTools small{font-size:13px}
+.mailbox #chat{padding:10px 22px 20px}
+.mailbox #chat input{flex:1;min-width:0;margin:0;font-size:16px}
+.mailbox #chat button{width:auto;margin:0}
+.mailEmpty,.firstChat{text-align:center;padding:30px;align-items:center;justify-content:center}
+.mailEmpty svg{width:48px;height:48px;color:var(--green)}
+.mailEmpty h2{font-size:24px;margin:16px 0 0}
+.grid>.entry:only-child{grid-column:1/-1;width:100%;max-width:760px;min-width:0}
+.entry .card section{min-width:0;overflow-wrap:anywhere}
+.finder{scroll-margin-top:130px}
+.livingTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.livingTools button{display:grid;grid-template-columns:36px 1fr;gap:5px 12px;align-items:center;text-align:left;color:#113936;padding:22px;border:1px solid #dce6e4;border-radius:16px}
+.livingTools svg{grid-row:span 2;color:var(--green);width:30px;height:30px}
+.livingTools b{font-size:20px}
+.livingTools small{font-weight:500}
+.livingTools button:hover{background:#edf7f3;border-color:#92c6b9}
+.livingTools+.toolbox>div{grid-template-columns:repeat(2,1fr)}
+.nest .nestCover{padding:40px 6% 24px}
+.nest .nestCover h2{font-size:clamp(32px,4vw,46px)}
+.nest .nestPick{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.nestPick label,.nestPick select{min-width:0;width:100%;margin-bottom:0}
+.nest .nestPick .primary{width:auto;margin:0}
+.nestTabs .chosen{color:#00685d;background:#eff8f5}
+.ledger input,.ledger #estimate{font-variant-numeric:tabular-nums}
+.ledger input{font-weight:650;color:#10383a;font-size:17px}
+.ledger .spread{gap:10px;flex-wrap:wrap}
+.ledger .spread b{white-space:nowrap}
+.areaGuide figure{aspect-ratio:16/9;overflow:hidden;border-radius:14px}
+.mapCanvas{height:clamp(245px,36vh,370px);position:relative;z-index:0;border-radius:12px;margin-bottom:10px}
+.leaflet-tooltip.pinName{border:none;background:none;box-shadow:none;font:bold 14px system-ui;color:white}
+#campus output{display:block;font-size:21px;font-weight:800;color:#006158;margin:14px 0}
+#campus>a,.mapOpen{display:block;margin:14px auto}
+#campus select{min-width:0;width:100%}
+#campus label{min-width:0}
+.iosLogin{background:#f0f7f4;padding:12px 16px;margin:0 auto 14px;border-radius:12px;font-size:15px;text-align:left}
+.iosLogin a{font-weight:800;color:#006257}
+@media(max-width:760px){
+ .mailbox{padding-block:12px}
+ .mailGrid{grid-template-columns:100%;height:calc(100dvh - 215px);min-height:350px}
+ .mailGrid.reading aside,.mailGrid:not(.reading):has(#mailList button) article,.mailGrid aside:has(#mailList:empty){display:none}
+ .mailTop .backList{display:block}
+ .mailTop{gap:5px;padding:10px 6px}
+ .mailTop .pic{display:none}
+ .mailTop button,.mailTools button{padding:6px;font-size:13px}
+ .mailTop .peerName{font-size:15px}
+ .mailGrid #msgs,.mailTools,.mailbox #chat{padding:8px 10px}
+ .mailTools small{font-size:11px}
+ .livingTools,.livingTools+.toolbox>div{grid-template-columns:1fr;gap:10px}
+ .livingTools button{padding:15px}
+ .nest .nestCover{padding:50px 20px 20px}
+ .nest .nestPick,#campus .pairs{grid-template-columns:1fr}
+ .ledger input{padding:10px}
+ .entry:only-child .score{font-size:12px;padding:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+ .mailGrid article,.nest article,.livingTools,.ledger{animation:panelIn .22s ease-out}
+ .livingTools button,#mailList button{transition:background .2s,border-color .2s}
+}
