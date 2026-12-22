@@ -254,7 +254,7 @@ function privacyPanel(){
 let canManage = false;
 function showStats(){ location.assign('/admin') }
 function signal(kind,c={}){
- if(!me||!Object.keys(c).length&&kind==='search')return
+ if(!me||paused||!Object.keys(c).length&&kind==='search')return
  fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signal',kind,filters:Object.keys(c),area:c.area!=null&&c.area!==''?Number(c.area):null})}).catch(()=>{})
 }
 function accountPanel(){
@@ -347,7 +347,7 @@ function areaGuide(id){
  <div id="campus"></div>
  <details><summary>Tìm thêm trường trên Google Maps</summary>${mapLink(a,a)}<br>${mapLink(b,b)}</details>
  ${btn('findHere',me?'Tìm bạn tại '+area:'Ghép thử tại '+area,'primary',id)}</section>`,false)
- campus($('#campus'),id)
+ campus($('#campus'),id,signal)
 }
 
 function districtButton(id,i){
@@ -360,9 +360,9 @@ function districtButton(id,i){
 }
 function districts(){
  return `<section class="districts" id="areas" aria-labelledby="areaTitle">
- <h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
+ <div class="cityHead"><div><h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
  <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p>
- ${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}
+ </div>${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}</div>
  <div class="areaGrid">${placeIds.map(districtButton).join('')}</div>
  ${btn('allAreas','Xem tất cả khu vực '+icon('M6 9L12 15L18 9'),'moreAreas')}
 </section>`
@@ -411,9 +411,9 @@ function mast(){
  ${me?btn('exploreNow','Khám phá ngay','primary')+btn('share',glyph.share+' Mời bạn bè','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('exploreNow','Khám phá ngay','ghost')}</div></section>`
 }
 function siteEnd(){
- $('footer').innerHTML=`<div class="wrap"><div><strong>RoommateMatch</strong><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
- <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
- <div><b>Sống chung</b>${btn("nest","Sống chung")+btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
+ $('footer').innerHTML=`<div class="wrap footLead"><div><img src="/logo.svg" alt="" width="40" height="40"><strong>RoommateMatch</strong></div>${btn("topPage","Về đầu trang","topPage")}</div><div class="wrap footNav"><div><b>Hà Nội</b><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
+ <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối')+btn('inbox','Tin nhắn'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
+ <div><b>Tiện ích</b>${btn("campusMap","Bản đồ trường học")+btn("nest","Sống chung")+btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
  <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Hỏi Mướp')+btn('safety','An toàn và riêng tư')}</div></div><div class="wrap legalBar">${policyLink('dieu-khoan','Điều khoản sử dụng')+policyLink('rieng-tu','Chính sách quyền riêng tư')+policyLink('cookie','Cookie')+policyLink('an-toan','Khiếu nại')}<small>Dự thảo</small></div>
  ${btn('assistant','<img src="/muop.svg" alt=""><span>Hỏi Mướp</span>','launcher')}`
  $('.launcher').setAttribute('aria-label','Hỏi trợ lý Mướp')
@@ -1212,7 +1212,7 @@ async function roomAction(a,b,data={}){
 function detail(id) {
   const p = (me ? people : examples).find((x) => x.id === id);
   if (!p) return modal.close();
-  focusId = id;
+  signal('profile');focusId = id;
   const m = match(p),
     { score, rows } = m;
   const connected = p.sent && p.received;
@@ -1566,6 +1566,10 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(['inbox','living','district','bill'].includes(a))signal(a)
+  if(a==='campusMap')signal('map')
+  if((a==='talk'&&page!=='inbox')||(a==='goto'&&b.dataset.id==='messages'))signal('inbox')
+  if(a==='topPage'){scrollTo({top:0,behavior:reduceMotion()?'instant':'smooth'});header.querySelector('.brand').focus({preventScroll:true});return}
   if(a==="checkMail")return pollMail(true)
   if(a==="talk"){
     modal.close();page="inbox";activePeer=b.dataset.id;render();scrollTo(0,0);return
@@ -1594,7 +1598,7 @@ document.onclick = async (e) => {
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
  if(a==='exploreNow'){ $('.finder').scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});$('#phrase')?.focus({preventScroll:true});return }
- if(a==='campusMap'){open('<section class="areaGuide" id="campus"></section>',false);return campus($('#campus'),me?.area??0)}
+ if(a==='campusMap'){open('<section class="areaGuide" id="campus"></section>',false);return campus($('#campus'),me?.area??0,signal)}
  if(a==='district')return areaGuide(+b.dataset.id)
  if(a==='findHere'){
  if(me&&paused)return note("Bật ghép đôi trong Quyền riêng tư để tìm bạn.")

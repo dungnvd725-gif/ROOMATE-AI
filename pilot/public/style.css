@@ -1870,3 +1870,82 @@ dialog:has(.browse){width:min(940px,96vw)}
  .mailGrid article,.nest article,.livingTools,.ledger{animation:panelIn .22s ease-out}
  .livingTools button,#mailList button{transition:background .2s,border-color .2s}
 }
+
+/* Discovery and wayfinding */
+body{--ink:#082e34;--pine:#005d52;--mint:#e9f6f1;--coral:#ff8057;color:var(--ink);--green:var(--pine);line-height:1.6}
+h1,h2,h3,.brand,.footLead strong{font-family:"Be Vietnam Pro","Manrope Variable",sans-serif;letter-spacing:-.032em;text-wrap:balance;line-height:1.26}
+p{ text-wrap:pretty }
+button,input,select,textarea{letter-spacing:-.008em}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid #007d71;outline-offset:4px;box-shadow:0 0 0 4px white}
+.districts{position:relative;isolation:isolate;margin:clamp(44px,6vw,84px) auto 0;padding:clamp(40px,5vw,72px) 0;background:var(--mint);box-shadow:0 0 0 100vmax var(--mint);clip-path:inset(-34px -100vmax 0);animation:none}
+.districts:before{content:"";position:absolute;inset:-34px -100vmax auto;height:34px;background:white;clip-path:ellipse(53vw 33px at 50% 0)}
+.districts>.cityHead{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:26px;margin:0 0 32px}
+.cityHead h2:before{content:"";display:block;width:58px;height:5px;background:var(--coral);margin-bottom:18px;border-radius:4px}
+.cityHead p{font-size:17px;color:#3e5d59;margin:0}
+.districts button.mapOpen,.districts button.mapOpen:hover{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--pine);color:white;border:0;padding:16px 23px;line-height:1.45;min-height:54px;border-radius:14px;font-size:16px;flex:none;margin:0;text-decoration:none;text-align:center;box-shadow:0 5px 12px #00353114}
+.mapOpen svg{flex:none;width:23px;height:23px}
+.districts button.mapOpen:hover{background:#043f3b}
+.districts .areaGrid{gap:30px 20px;margin:0 0 36px}
+.areaGrid .district{margin-bottom:12px}
+.areaGrid small{font-size:15px;color:#44625f}
+.districts button.moreAreas{background:white;border-color:#98bcb4;min-height:48px}
+.why{background:#fff6e9;box-shadow:0 0 0 100vmax #fff6e9;margin-top:0;padding:45px 0}
+.why .perk{background-color:white}
+dialog:has(#campus){width:min(1000px,95vw);max-width:96vw;padding:clamp(18px,3vw,36px);border-radius:24px}
+dialog:has(#campus)>.close{margin:-8px 0 4px auto;background:#f1f6f4;min-height:44px}
+#campus h3{margin:0 0 22px;font-size:clamp(23px,2.6vw,32px)}
+.areaGuide #campus{margin:30px 0;border-top:1px solid #d2dfdc;padding-top:22px}
+.mapLayout{display:grid;grid-template-columns:minmax(280px,36%) minmax(0,1fr);gap:28px}
+.mapControls{min-width:0}
+.mapControls label{margin:0 0 16px;font-size:16px}
+.mapControls select{padding:13px 12px;font-size:16px;background:#fff}
+.mapControls .swap{border:1px solid #bad5ce;color:var(--pine);padding:9px 16px;font-size:15px;min-height:44px}
+#campus output{font:700 22px/1.35 "Be Vietnam Pro",sans-serif;letter-spacing:-.025em}
+.mapControls small{display:block;color:#475e60;font-size:14px}
+.mapControls a:not([hidden]){display:block;text-align:center;padding:12px 6px;min-height:46px;font-size:15px;font-weight:800}
+.mapControls a.route{background:var(--pine);color:white;border-radius:12px;margin-top:16px;text-decoration:none}
+.mapLayout .mapCanvas{min-height:400px;height:100%;margin:0;border-radius:18px}
+.mapCanvas .leaflet-control a{color:#153937}
+.areaGuide figure{max-width:560px;margin:16px auto}
+.areaGuide figure .scene{background-size:202% 202%}
+.areaGuide figure .scene:is(.d4,.d5,.d6,.d7,.d8,.d9){background-size:202% 304%}
+footer{background:#062f36;color:#fff;padding:0 0 max(90px,env(safe-area-inset-bottom));border-top:5px solid #ff885f}
+footer .footLead,footer .footLead>div{display:flex;align-items:center;gap:12px}
+footer .footLead{justify-content:space-between;padding:32px 0;border-bottom:1px solid #ffffff30;margin-bottom:34px}
+footer .footLead strong{font-size:clamp(19px,2.3vw,28px)}
+footer .footLead .topPage,footer .footLead .topPage:hover{border:1px solid #89beb4;padding:11px 20px;border-radius:28px;color:white;font-weight:750;min-height:46px}
+footer .footNav b{font:700 18px "Be Vietnam Pro",sans-serif;color:#a0e9d4}
+footer .footNav button,footer .footNav button:hover{min-height:44px;font-size:16px;color:#f2fbf9}
+footer .footNav p{margin:15px 0 5px}
+footer .legalBar a{text-underline-offset:4px;color:#d1eae6}
+footer .wrap :is(a,button):hover{color:#ffb599}
+@media(min-width:651px){
+.grid>.entry:only-child .image:has(img){align-self:stretch}
+.grid>.entry:only-child .image img{height:100%;position:absolute;inset:0;object-fit:cover}
+.grid>.entry:only-child .card{min-height:300px}
+}
+@media(max-width:940px){
+.districts>.cityHead{align-items:start;flex-direction:column;gap:20px}
+.mapLayout{gap:18px}
+}
+@media(max-width:730px){
+.mapLayout{display:flex;flex-direction:column}
+.mapLayout .mapCanvas{height:43dvh;min-height:280px}
+.mapControls{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.mapControls label,.mapControls small,.mapControls a{grid-column:1/-1;margin:0}
+.mapControls .swap{grid-column:2;grid-row:3}
+#campus output{grid-column:1;grid-row:3;font-size:18px}
+.mapControls a.route{margin-top:4px}
+.districts button.mapOpen{max-width:100%;width:100%;font-size:15px;padding:14px 12px}
+.districts .areaGrid{gap:22px 14px}
+.areaGrid small,.cityHead p{font-size:14px}
+footer .footLead{flex-wrap:wrap;margin-bottom:24px;padding:22px 0}
+footer .footLead .topPage{font-size:14px;padding:8px 12px}
+footer .footLead img{width:30px;height:30px}
+footer .footNav b{font-size:16px}
+footer .footNav button,footer .footNav button:hover{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+.cityHead button,footer .wrap button{transition:color .2s,background .2s,transform .2s}
+.cityHead button:hover{transform:translateY(-2px)}
+}

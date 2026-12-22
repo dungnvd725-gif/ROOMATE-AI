@@ -10,6 +10,9 @@ export function record(u,action,b,now){
   const hour=(new Date(now).getUTCHours()+7)%24;
   const increment=(obj,k)=>obj[k]=(obj[k]||0)+1;
   increment(d.hours,hour);
+  const feature=action==='signal'?b.kind:action;
+  if(['profile','inbox','district','map','bill','living','route','compare','house','agreement','agree','message','save'].includes(feature))
+    increment(d.features??={},feature);
   if(action==='signal'){
     if(b.kind==='assistant') increment(d,'assistant');
     else if(b.kind==='search'){
@@ -47,17 +50,35 @@ export function overview(users,me,b,now,check){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
   const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
+  const usage={windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
+  const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
   const ids=new Map(users.map(u=>[u.id,u]));
   const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
   for(const u of users){
     const history=Object.entries(u.usage||{}).sort(([a],[b])=>b.localeCompare(a));
+    const used=new Set();
+    for(const [i,n] of [1,7,30].entries()){
+      const since=new Date(Date.parse(s.today)-(n-1)*86400000).toISOString().slice(0,10);
+      if(since<date(now-59*86400000)||since<s.launch) usage.windows[i]=null;
+      else if(history.some(([key])=>key>=since&&key<=s.today)) usage.windows[i]++;
+    }
+    if(Object.values(u.activity||{}).some(item=>Object.entries(item.days||{}).some(([key,r])=>daily.has(key)&&r.accepted)))usage.sendersMatched++;
     let count=0;
     for(const [key,d] of history) if(key>=s.from&&key<=s.today){
+      const row=daily.get(key);
+      row.people++;
+      row.events+=Object.values(d.hours).reduce((sum,v)=>sum+v,0);
+      for(const [k,v] of Object.entries({...d.features,search:d.search,assistant:d.assistant})){
+        if(!v)continue;
+        const stat=usage.features[k]??={people:0,events:0};
+        stat.events+=v;
+        if(!used.has(k)){stat.people++;used.add(k)}
+      }
       count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
       searches+=d.search||0;assistant+=d.assistant||0;
     }
-    if(count)active++;
+    if(count){active++;usage.frequency[count===1?0:count<=3?1:count<=6?2:3]++}
     if(count>1)returning++;
     let sent=0,received=0,connected=0;
     for(const v of users){
@@ -77,5 +98,5 @@ export function overview(users,me,b,now,check){
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
     for(const a of u.audit||[]) audit.push({...a,to:u.id});
   }
-  return {s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+  return {usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }

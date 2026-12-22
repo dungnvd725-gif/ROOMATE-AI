@@ -72,8 +72,26 @@ function render(){
  const ranked=(obj,titles)=>Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[titles[k],n]);
  const h=Array.from({length:24},(_,i)=>[i+'h',D.hours[i]||0]);
  const groups=[['Khu vực tìm kiếm',ranked(D.areas,fields.area[1])],['Bộ lọc',ranked(D.filters,label)],['Theo giờ',h.filter(x=>x[1])]];
- view.innerHTML=note+tiles([['Có hoạt động',D.active],['Quay lại',D.returning,'Từ hai ngày trong kỳ'],['Tìm và lọc',D.searches],['Hỏi Mướp',D.assistant]])+'<div class="grid">'+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div><p>Chỉ tính thao tác đã ghi của thành viên, không tính khách chỉ đọc trang. Không lưu câu hỏi hay từ khóa.</p>';
- exportRows=[['Hoạt động',D.active],['Quay lại',D.returning],['Tìm và lọc',D.searches],['Mướp',D.assistant],...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ const {windows,features,days:trend,frequency,sendersMatched}=D.usage;
+ const names={search:'Tìm và lọc',profile:'Xem hồ sơ',save:'Lưu hoặc bỏ lưu',inbox:'Mở hộp thư',message:'Gửi tin nhắn',district:'Xem khu vực',map:'Mở bản đồ riêng',compare:'Đổi trường trên bản đồ',route:'Mở chỉ đường',living:'Mở trang Sống chung',house:'Thao tác việc nhà',agreement:'Gửi thỏa thuận',agree:'Duyệt thỏa thuận',bill:'Mở chia chi phí',assistant:'Hỏi Mướp'};
+ const metrics=Object.entries(names).map(([k,t])=>{
+   const {people=0,events=0}=features[k]||{};
+   return [t,people,events,pct(people,D.active),people?(events/people).toLocaleString('vi-VN',{maximumFractionDigits:1}):'—']
+ }).sort((a,b)=>b[1]-a[1]||b[2]-a[2]);
+ const heads=['Tính năng','Người dùng','Lượt','Độ phủ','Lượt/người'];
+ const freq=frequency.map((n,i)=>[['1 ngày','2–3 ngày','4–6 ngày','Từ 7 ngày'][i],n]);
+ const dailyRows=trend.map(r=>[dt(r.date),r.people,r.events]);
+ const peak=Math.max(1,...trend.map(r=>r.people));
+ const plot='<div class="columns activityPlot">'+trend.map(r=>'<div title="'+dt(r.date)+'"><span>'+r.people+'</span><div><i style="height:'+Math.round(124*r.people/peak)+'px"></i></div><small>'+dt(r.date).slice(0,5)+'</small></div>').join('')+'</div>';
+ const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
+ const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Tỷ lệ quay lại',pct(D.returning,D.active),D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
+ view.innerHTML=note+tiles(headStats)+
+ '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
+ card('Hoạt động đến '+dt(s.today),table(['Khoảng thời gian','Thành viên'],windowsRows)+'<p>Đếm riêng từng tài khoản trong mỗi khoảng. Dấu — cho biết chưa đủ lịch sử.</p>')+'</div>'+
+ card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Mỗi người chỉ tính một lần mỗi tính năng. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
+ '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
+ '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
+ exportRows=[['Kỳ',s.from,s.today],...headStats,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  }else if(tab===4){
  const head=['Thời gian','Người báo','Hồ sơ','Lý do','Trạng thái'];
  const rows=flags.sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||b.at-a.at).map((f,i)=>[time(f.at),name(f.by),name(f.to),esc(f.reason),f.closed?'Đã xử lý':`<button data-flag="${i}">Xem xét</button>`]);

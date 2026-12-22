@@ -219,12 +219,12 @@ export async function run(req, res, path) {
         "keyLogin",
       ].includes(action)
     ) {
-      const ip = req.headers["x-real-ip"] || "local";
+      const ip = (action==="signal"?"signal:":"")+(req.headers["x-real-ip"] || "local");
       if (limits.size > 5000) limits.clear();
       let rate = limits.get(ip);
       if (!rate || rate.end < now)
         limits.set(ip, (rate = { n: 0, end: now + 60000 }));
-      check(++rate.n <= 15, "Vui lòng thử lại sau một phút.", 429);
+      check(++rate.n <= (action==="signal"?60:15), "Vui lòng thử lại sau một phút.", 429);
     }
     if (action === "read" && !req.headers.cookie?.includes("rm="))
       return res.json({});
@@ -434,7 +434,7 @@ export async function run(req, res, path) {
           }
           moderate(users,me,b,now,check);
         } else if(action==="signal"){
-          check(["assistant","search"].includes(b.kind));
+          check(["assistant","search","profile","inbox","district","map","bill","living","route","compare"].includes(b.kind));
         } else if (action === "stats") {
           check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
           return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
