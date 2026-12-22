@@ -1878,7 +1878,7 @@ p{ text-wrap:pretty }
 button,input,select,textarea{letter-spacing:-.008em}
 :where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid #007d71;outline-offset:4px;box-shadow:0 0 0 4px white}
 .districts{position:relative;isolation:isolate;margin:clamp(44px,6vw,84px) auto 0;padding:clamp(40px,5vw,72px) 0;background:var(--mint);box-shadow:0 0 0 100vmax var(--mint);clip-path:inset(-34px -100vmax 0);animation:none}
-.districts:before{content:"";position:absolute;inset:-34px -100vmax auto;height:34px;background:white;clip-path:ellipse(53vw 33px at 50% 0)}
+.districts:before{content:"";position:absolute;inset:-34px 0 auto;height:34px;background:white;clip-path:ellipse(50% 33px at 50% 0)}
 .districts>.cityHead{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:26px;margin:0 0 32px}
 .cityHead h2:before{content:"";display:block;width:58px;height:5px;background:var(--coral);margin-bottom:18px;border-radius:4px}
 .cityHead p{font-size:17px;color:#3e5d59;margin:0}
