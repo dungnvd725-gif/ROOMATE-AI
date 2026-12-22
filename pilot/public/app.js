@@ -2,7 +2,7 @@ import {bindDraft,forget} from "./draft.js";
 let draftKey,profileVersion;
 import { mountChallenge, clearChallenge, challengeToken, waiting } from "./turnstile.js";
 import {describe,parseSearch,suggestions,fits} from './search.js'
-import { SCHOOL_CAMPUSES, HOMETOWNS } from "./profile-catalog.js";
+import { SCHOOL_CAMPUSES, HOMETOWNS, schoolCampus } from "./profile-catalog.js";
 import { scenarioGroups, checkProfileConsistency } from "./cohabitation.js";
 import {
   fields,
@@ -302,15 +302,22 @@ async function memberAction(a,b){
  }catch(err){note(err.message)}finally{b.disabled=false}
 }
 
+const schoolName=value=>value?(schoolCampus(value)?.label||value):''
 function card(p) {
  const score=me||tested?match(p):null
  const favorite=me?`<button class="fav" data-a="favorite" data-id="${p.id}" aria-pressed="${!!p.saved}" aria-label="${p.saved?'Bỏ lưu':'Lưu'} hồ sơ ${esc(p.name)}">${heart}</button>`:''
- return `<article class="entry">${favorite}<button class="card" data-a="${me&&p.sent&&p.received?'talk':'detail'}" data-id="${p.id}"><div class="image">${portrait(p)}${score?'<b class="score">'+score.score+('% tương thích')+'</b>':''}</div>
- <section><h3>${esc(p.name)}, ${p.age}</h3><div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span>${wallet}${moneyRange(p)}</span></div>
+ const paired=me&&p.sent&&p.received
+ const secondary=paired?btn('talk','Nhắn tin','primary',p.id):me&&!p.sent&&score.canInvite&&!me.extra?.hidden?btn('cardInvite',p.received?'Xem lời mời':score.eligible?'Gửi lời mời':'Xem và kết nối','primary',p.id):''
+ return `<article class="entry">${favorite}<div class="card">
+ <div class="image">${portrait(p)}${score?'<b class="score"><span>'+score.score+'%</span> tương thích</b>':''}</div>
+ <section><h3>${esc(p.name)}, ${p.age}</h3>
+ <div class="facts"><span>${pin}${fields.area[1][p.area]}</span><span class="price">${wallet}${moneyRange(p)}</span></div>
+ ${p.extra?.school?'<div class="education">'+glyph.book+esc(schoolName(p.extra.school))+'</div>':''}
  <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span></div>
  ${p.bio?'<p>'+esc(p.bio)+'</p>':''}
  ${me&&!score.eligible?'<small class="difference">'+esc(score.reasons[0])+'</small>':''}
- <strong>${p.sent&&p.received?'Nhắn tin':p.received?'Xem lời mời':p.sent?'Đã gửi lời mời':'Xem độ tương thích'}</strong></section></button>${me&&!p.sent&&score.canInvite&&!me.extra?.hidden?btn("cardInvite",p.received?"Xem lời mời":score.eligible?"Gửi lời mời":"Xem và kết nối","primary direct",p.id):""}</article>`
+ ${p.sent&&!paired?'<small>Đã gửi lời mời</small>':''}
+ <div class="cardActions">${btn('detail','Xem hồ sơ','seeProfile',p.id)}${secondary}</div></section></div></article>`
 }
 function showExamples() {
  if(Object.keys(sampleFilter).length){
@@ -340,7 +347,8 @@ function localPhoto(i){
  return '<span class="scene d'+i+'" role="img" aria-label="'+esc(landmarks[i])+'"></span>'
 }
 function areaGuide(id){
- const [place,info,a,b]=guidesByArea[id],i=placeIds.indexOf(id),area=fields.area[1][id]
+ const [place,info,...names]=guidesByArea[id],i=placeIds.indexOf(id),area=fields.area[1][id]
+ const [a,b]=names.map(t=>t.startsWith('Đại học ')&&!/^Đại học (Bách khoa|Kinh tế Quốc dân|Công nghiệp Hà Nội|Quốc gia|Phenikaa)/.test(t)?'Trường '+t:t)
  open(`<section class="areaGuide"><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>${i<0?'':'<figure>'+localPhoto(i)+'</figure>'}
  <h3>${mapLink(place,place)}</h3><p>${info}</p>
  <div class="localLinks">${['Trạm xe buýt','Chợ','Bệnh viện','Siêu thị'].map(t=>mapLink(t+' gần '+place,t)).join('')}</div>
@@ -406,9 +414,9 @@ function benefitInfo(index){
 function mast(){
  return `<section class="mast"><div class="wrap">
  <div class="location">${pin} Hà Nội</div>
- <h1>Tìm bạn ở ghép<br>hợp với bạn</h1>
+ <h1 aria-label="Tìm bạn ở ghép hợp với bạn"><span class="heroFirst">T</span>ìm bạn ở ghép<br>hợp với bạn</h1>
  <p>${me?'Khám phá những người có cùng nhịp sống, ngân sách và khu vực bạn muốn ở.':'Tìm trong hồ sơ mẫu hoặc ghép thử theo khu vực, ngân sách và giờ ngủ.'}</p>
- ${me?btn('exploreNow','Khám phá ngay','primary')+btn('share',glyph.share+' Mời bạn bè','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('exploreNow','Khám phá ngay','ghost')}</div></section>`
+ <div class="heroActions">${me?btn('exploreNow','Khám phá ngay','primary')+btn('share',glyph.share+' Mời bạn bè','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('exploreNow','Khám phá ngay','ghost')}</div></div></section>`
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap footLead"><div><img src="/logo.svg" alt="" width="40" height="40"><strong>RoommateMatch</strong></div>${btn("topPage","Về đầu trang","topPage")}</div><div class="wrap footNav"><div><b>Hà Nội</b><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small></div>
@@ -565,11 +573,11 @@ const countAnswers=p=>Object.keys(p.extra?.answers||{}).length
 function passport(p,own=false){
  const x=defaults(p)
  return `<article class="passport">
- <div class="scenery scene d-1"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội</span></div></div>
+ <div class="scenery scene d-1"></div><div class="identity">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3><span>${pin}${fields.area[1][p.area]}, Hà Nội${genders[p.gender]?" – "+genders[p.gender]:""}</span></div></div>
  <div class="passBody">
  ${p.bio?'<p class="about">'+esc(p.bio)+'</p>':''}
  <div class="facts"><span>${wallet}${moneyRange(p)}</span><span>${glyph.calendar}${x.move?'Từ '+esc(x.move.split('-').reverse().join('/')):'Ngày chuyển linh hoạt'}</span></div>
- ${[x.school,x.hometown?'Quê ở '+x.hometown:''].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')}
+ ${[schoolName(x.school),x.hometown?'Quê ở '+x.hometown:''].filter(Boolean).map(v=>'<span class="tag">'+esc(v)+'</span>').join('')}
  <div class="traits">${Object.entries(habits).map(([k,[title,labels]])=>`<div>${glyph[k]}<div><small>${title}</small><strong>${labels[x.habits[k]-1]}</strong></div></div>`).join('')}</div>
  ${own?`<div class="answerCount">Đã trả lời ${countAnswers(p)} trên ${prompts.length} tình huống<progress max="${prompts.length}" value="${countAnswers(p)}"></progress></div>`:''}
  </div></article>`
@@ -663,7 +671,7 @@ function openUtility(a){
 let sortBy='match',filtersOpen=false
 function discover(list){
  const active=Object.values(filter).filter(Boolean).length
- const title='<div class="heading"><h1>Tìm bạn ở ghép</h1>'+btn('share',glyph.share+' Mời bạn bè','outline')+'</div>'
+ const title='<div class="heading"><h1 aria-label="Tìm bạn ở ghép hợp với bạn"><span class="heroFirst">T</span>ìm bạn ở ghép</h1>'+btn('share',glyph.share+' Mời bạn bè','outline')+'</div>'
  const warning=me.extra?.hidden?'<div class="warn">Bạn đã tạm ẩn hồ sơ '+btn('edit','Bật lại trong Hồ sơ')+'</div>':!me.extra?'<div class="warn">Bổ sung nếp sống để nhận điểm chính xác hơn '+btn('edit','Cập nhật hồ sơ')+'</div>':''
  const sorters={budget:(a,b)=>a.budget-b.budget,move:(a,b)=>(a.extra?.move||'z').localeCompare(b.extra?.move||'z')}
  if(sorters[sortBy])list.sort(sorters[sortBy])
@@ -808,7 +816,7 @@ function pick(label, name, values, current, offset = 0) {
   return `<label>${label}<select name="${name}">${values.map((v, i) => `<option value="${i + offset}" ${current === i + offset ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
 }
 function catalog(label,name,items,current){
- return `<div class="lookupField"><label>${label}<input autocomplete="off" name="${name}" value="${esc(current)}" placeholder="${name==='school'?'Gõ tên trường hoặc HUST, PTIT…':'Gõ tên tỉnh, thành phố…'}" role="combobox" aria-autocomplete="list" aria-controls="list-${name}" aria-expanded="false"></label><div role="listbox" id="list-${name}" hidden></div></div>`
+ return `<div class="lookupField"><label>${label}<input autocomplete="off" name="${name}" value="${esc(name==="school"?schoolName(current):current)}" placeholder="${name==='school'?'Gõ tên trường hoặc HUST, PTIT…':'Gõ tên tỉnh, thành phố…'}" role="combobox" aria-autocomplete="list" aria-controls="list-${name}" aria-expanded="false"></label><div role="listbox" id="list-${name}" hidden></div></div>`
 }
 function candidates(el){
  const q=normalize(el.value).trim().replace(/^dh /,'dai hoc ')
@@ -828,7 +836,7 @@ function lookup(e){
 }
 function pickOption(b){
  const el=b.closest('.lookupField').querySelector('input')
- el.value=b.dataset.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.blur();el.closest(".lookupField").lastElementChild.hidden=true
+ el.value=el.name==="school"?b.textContent:b.dataset.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.blur();el.closest(".lookupField").lastElementChild.hidden=true
 }
 document.addEventListener('focusin',lookup)
 document.addEventListener('input',lookup)
@@ -890,7 +898,7 @@ function readExtra(b) {
     min: +b.min,
     move: b.move,
     preferred: +b.preferred,
-    school: b.school,
+    school: schoolCampus(b.school||"")?.value||b.school,
     hometown: b.hometown,
     hidden: !!b.hidden,
     noSmoking: !!b.noSmoking,
@@ -964,7 +972,7 @@ function advance(f, next) {
  for(const el of f.querySelectorAll('.lookupField input')){
  if(!el.value.trim()){el.value='';continue}
  const rows=candidates(el)
- if(rows.length===1||rows[0]?.rank===0)el.value=rows[0].value
+ if(rows.length===1||rows[0]?.rank===0)el.value=el.name==='school'?rows[0].label:rows[0].value
  else{el.closest('details').open=true;el.focus();note("Chọn một gợi ý hoặc xóa để bỏ qua.");return false}
  }
  }
@@ -1209,18 +1217,19 @@ async function roomAction(a,b,data={}){
   if(el.isConnected&&modal.open)room(id,rules)
  }catch(err){note(err.message)}finally{b.disabled=false}
 }
-function detail(id) {
+function detail(id,trackView=true) {
   const p = (me ? people : examples).find((x) => x.id === id);
   if (!p) return modal.close();
-  signal('profile');focusId = id;
+  if(trackView)signal('profile');focusId = id;
   const m = match(p),
     { score, rows } = m;
   const connected = p.sent && p.received;
-  open(`${me&&!connected?passport(p):`<div class="person">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} – ${fields.area[1][p.area]}</div></div>
- <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(" – ")}</p><p>${esc(p.bio)}</p>`}${me ? btn("save", p.saved ? "♥ Đã lưu" : "♡ Lưu hồ sơ", "bookmark") : ""}
- ${connected?btn("talk","Nhắn tin","primary",p.id)+agreement(p):""}
+  open(`<div class="profileSheet">${me?passport(p):`<div class="person">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} – ${fields.area[1][p.area]}</div></div>
+ <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(" – ")}</p><p>${esc(p.bio)}</p>`}<div class="sheetActions">${me ? btn("save", heart+(p.saved ? " Đã lưu" : " Lưu hồ sơ"), "bookmark") : ""}
+ ${connected?btn("talk","Nhắn tin","primary",p.id):""}
  ${me&&!p.sent&&m.canInvite&&!me.extra?.hidden?btn("invite",p.received?"Chấp nhận lời mời":"Gửi lời mời","primary"):""}
- <h2 class="scoreTitle">${score}% tương thích</h2>
+ </div>${connected?agreement(p):""}
+ <h2 class="scoreTitle"><span>${score}%</span> tương thích</h2>
  <p>${me ? "Điểm tham khảo từ hồ sơ của hai bạn." : "Hồ sơ minh họa. So sánh theo 3 lựa chọn trên trang chủ."}</p>
  ${me ? breakdown(m, p) : ""}
  <table><thead><tr><th>Tiêu chí</th><th>Bạn</th><th>${esc(p.name)}</th></tr></thead><tbody>
@@ -1236,7 +1245,7 @@ function detail(id) {
      : "Hãy trao đổi thêm về chi phí chung và ngày chuyển đến."
  }</p>
  ${me ? "" : `<details><summary>Cách tính điểm</summary>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</details>`}
- ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}`);
+ ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}</div>`);
 
 }
 let activePeer="",latestRequest=0,pollBusy=false,checking=false;
@@ -1733,7 +1742,7 @@ document.onclick = async (e) => {
     if (a === "save") {
       await request("save", { to: focusId });
       dashboard();
-      detail(focusId);
+      detail(focusId,false);
       return;
     }
     if (["home", "discover", "connections", "edit","places","living","inbox"].includes(a)) {

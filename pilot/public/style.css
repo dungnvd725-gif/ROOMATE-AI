@@ -1749,9 +1749,6 @@ dialog:has(#login){width:min(500px,96vw);padding:clamp(20px,4vw,36px);border-rad
 .lookupField [role=listbox]{max-height:210px;overflow:auto;border:1px solid #bdd4ce;border-radius:12px;padding:6px;background:white}
 .lookupField button{display:block;text-align:left;width:100%;font-size:16px;padding:12px 15px}
 .lookupField button:hover,.lookupField button[aria-selected=true]{background:#e8f5f1;color:#00584d}
-.entry:has(.direct){display:flex;flex-direction:column;justify-content:space-between}
-.entry:has(.direct) .card{height:auto;flex:1}
-.entry .direct{margin:0 14px 14px;width:calc(100% - 28px);font-size:16px}
 .entry .card h3{font-weight:800;letter-spacing:-.025em}
 .entry .card p,.entry .card strong{font-size:16px;line-height:1.55}
 .entry .score,.scoreTitle{color:#006257;font-weight:800}
@@ -1949,3 +1946,89 @@ footer .footNav button,footer .footNav button:hover{font-size:14px}
 .cityHead button,footer .wrap button{transition:color .2s,background .2s,transform .2s}
 .cityHead button:hover{transform:translateY(-2px)}
 }
+
+/* Vietnamese headings and aligned primary actions */
+body :is(h1,h2,h3){letter-spacing:-.018em;line-height:1.3}
+.mast h1{letter-spacing:-.012em;line-height:1.18;font-kerning:normal}
+.heroFirst{letter-spacing:.045em}
+.mast .heroActions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-top:26px}
+.mast .heroActions button{margin:0;min-height:52px;line-height:1.4;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:16px;letter-spacing:0;font-weight:800;padding:13px 20px}
+.heroActions svg{display:block;flex:none;margin:0}
+.mast .heroActions .ghost{border:1px solid #ffffff72;background:#02282a6b;color:white}
+.mast .heroActions .ghost:hover{background:#073d3c}
+:is(input,select,textarea,button){letter-spacing:normal}
+:where(output,.score,.price,.scoreTitle,.insight b,.kpis strong){font-variant-numeric:tabular-nums}
+
+/* A primary profile link with independent save and contact actions */
+.entry .card,.entry .card:hover{align-self:stretch;min-width:0}
+.entry .card h3{font:700 clamp(19px,1.5vw,23px)/1.35 'Be Vietnam Pro',sans-serif;letter-spacing:-.012em;margin:0}
+.entry .card .facts,.entry .education{font-size:15px;gap:7px;color:#34524f;line-height:1.5}
+.entry .facts span,.entry .education{display:flex;align-items:flex-start;gap:9px}
+.entry .facts svg,.education svg{flex:none;width:19px;height:19px;color:var(--pine);margin-top:2px}
+.entry .facts .price,.passport .facts span:first-child{font-size:16px;color:#064f47;font-weight:800}
+.entry .education{margin-bottom:10px;font-weight:650}
+.entry .score{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;line-height:1.3;font-size:14px}
+.entry .score span{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.entry .cardActions,.sheetActions{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;padding-top:18px;margin-top:auto}
+.cardActions button,.sheetActions button{display:inline-flex;gap:7px;justify-content:center;align-items:center;min-height:46px;font-size:15px;line-height:1.35;font-weight:800;padding:11px 13px;border-radius:11px;flex:1 1 auto;margin:0}
+.cardActions .seeProfile{border:1px solid #87afa9;background:white;color:var(--pine)}
+.cardActions .seeProfile:hover{background:#e8f5f2}
+.cardActions .seeProfile::after{content:"";position:absolute;inset:0;cursor:pointer}
+.cardActions .primary,.entry .fav{position:relative;z-index:2}
+.entry .fav{position:absolute;width:44px;height:44px}
+.cardActions .seeProfile:focus-visible::after{box-shadow:inset 0 0 0 3px #188378;border-radius:16px}
+.entry .card .difference{padding:8px 11px;font-size:14px;line-height:1.45}
+.grid>.entry:only-child .cardActions{margin-top:0;padding-top:10px}
+.grid>.entry:only-child .cardActions button{flex:1 1 120px}
+dialog:has(.profileSheet){width:min(680px,96vw);padding:clamp(14px,3vw,30px);border-radius:20px}
+dialog:has(.profileSheet) .close{position:sticky;top:0;z-index:3;background:white;margin:0 0 10px auto;box-shadow:0 1px 8px #12373012}
+.profileSheet .sheetActions{padding:0;margin-bottom:14px}
+.profileSheet .sheetActions:empty{display:none}
+.profileSheet .scoreTitle{display:flex;align-items:center;gap:14px;background:#e8f5f1;color:#064c43;padding:16px 20px;border-radius:14px;font-size:clamp(18px,2vw,24px);margin:22px 0 10px}
+.scoreTitle span{font-size:clamp(30px,4vw,44px);line-height:1.2;color:#005d52}
+.profileSheet table{table-layout:fixed;width:100%;overflow-wrap:anywhere}
+.profileSheet .insight b{font-size:18px;color:#005d52}
+.passBody .tag{display:inline-block;white-space:normal;overflow-wrap:anywhere}
+.lookupField [role=option]{line-height:1.5;min-height:46px}
+.campusChoice{position:relative;display:flex;align-items:center;padding:13px 38px 13px 14px;min-height:56px;margin-top:7px;border:1px solid #a4bdb7;border-radius:12px;color:#103936;font-size:16px;line-height:1.42;font-weight:700;background:white}
+.campusChoice:after{content:"";position:absolute;right:16px;width:8px;height:8px;border:solid #145c53;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.campusChoice:hover,.campusChoice:focus-within{outline:2px solid #007365;outline-offset:1px}
+#campus .campusChoice select{opacity:0;position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+.mapControls .resetPins{grid-column:1/-1;text-decoration:underline;color:#00685b;font-size:15px;min-height:44px}
+.mapControls .resetPins[hidden]{display:none}
+#campus output{color:#00584c;line-height:1.35;font-size:clamp(20px,2vw,26px)}
+.mapCanvas .campusPin span{display:grid;place-items:center;margin:5px;width:34px;height:34px;border:3px solid white;color:white;border-radius:50%;background:#006459;box-shadow:0 2px 8px #17332850;font:800 16px 'Manrope Variable',sans-serif}
+.mapCanvas .pinB span{background:#ae411e}
+@media(max-width:730px){
+ .mast .heroActions{gap:8px;margin-top:20px}
+ .mast .heroActions button{font-size:14px;padding:11px 12px;min-height:46px;gap:6px}
+ .mast .heroActions svg{width:18px;height:18px}
+ .entry .card .facts,.entry .education,.entry .facts .price{font-size:14px}
+ .entry .facts svg,.education svg{width:16px;height:16px}
+ .entry .cardActions{gap:8px;padding-top:14px}
+ .entry .cardActions button{font-size:14px;padding:10px 8px}
+ .entry:only-child .score{display:block;line-height:1.5}
+ .entry:only-child .score span{display:block;font-size:20px}
+ .entry .card p{font-size:15px}
+ .mapControls{grid-template-columns:minmax(0,1fr) auto}
+ .mapControls .campusChoice{min-width:0}
+ .profileSheet :is(th,td){font-size:14px;padding:8px 5px}
+}
+@media(max-width:500px){
+ .grid:has(>.entry){grid-template-columns:minmax(0,1fr)}
+ .entry:only-child .card{grid-template-columns:34% minmax(0,1fr)}
+ .entry:only-child .card section{padding:15px 12px}
+ .entry:only-child .card .facts span,.entry:only-child .education{gap:6px}
+ .entry:only-child .image .pic{aspect-ratio:4/5}
+ .entry:only-child .image .ex{aspect-ratio:1}
+ .entry:only-child .fav{width:40px;height:40px}
+ .entry .card h3{font-size:18px}
+ .entry .habitsList span{font-size:13px}
+ .entry .card .difference{font-size:13px}
+}
+@media(max-width:375px){
+ .mast .heroActions button{padding-inline:9px;font-size:13px}
+ .mast .heroActions{gap:8px}
+ .mast .heroActions svg{display:none}
+}
+.entry .seeProfile:active{transform:none}

@@ -87,6 +87,15 @@ export const SCHOOL_CAMPUSES = [
       return {value,label:value,zone:"campus-"+i,aliases:codes.split(" ")};
     }),
 ];
+// Keep stored values and old labels valid for existing profiles and searches.
+for(const item of SCHOOL_CAMPUSES){
+ const old=item.label
+ if(old.startsWith('Đại học ')&&!/^Đại học (Bách khoa Hà Nội|Kinh tế Quốc dân|Công nghiệp Hà Nội|Phenikaa)( |$)/.test(old)) item.label='Trường '+old
+ if(item.value==='Đại học Kiến trúc')item.label='Trường Đại học Kiến trúc Hà Nội (HAU) – Trần Phú'
+ if(item.value==='Đại học Mỏ Địa chất')item.label='Trường Đại học Mỏ – Địa chất'
+ if(item.value==='Đại học FPT Hà Nội')item.label='Trường Đại học FPT – Hòa Lạc'
+ if(old!==item.label)item.aliases.push(old)
+}
 export const NO_SCHOOL = "Đi làm";
 export const OTHER_SCHOOL = "Trường ngoài danh mục";
 // Current provinces and centrally governed cities (Nghị quyết 202/2025/QH15).

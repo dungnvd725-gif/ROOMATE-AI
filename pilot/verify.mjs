@@ -78,9 +78,18 @@ const upgraded = {
     answers: { quiet: 1, expenses: 2 },
   },
 };
-import {distance} from './public/campus.js';
+import {points,distance} from './public/campus.js';
 import {guidesByArea} from './public/places.js';
 import {areas} from './public/model.js';
+for(const [i,[label]] of points.entries()){
+  assert(/^(Trường Đại học|Đại học|Học viện) /.test(label))
+  for(let j=0;j<points.length;j++){
+    assert.equal(distance(i,j),distance(j,i))
+    assert(i===j?distance(i,j)===0:distance(i,j)>0)
+  }
+}
+assert(distance(2,3)>0.26&&distance(2,3)<0.28)
+assert(distance(4,15)>5&&distance(4,15)<5.6)
 assert.equal(distance(0,0),0);assert(distance(0,1)>0.3&&distance(0,1)<1.2);
 assert.equal(guidesByArea.length,areas.length);
 assert(fullScore(upgraded,{...upgraded,area:1}).canInvite);

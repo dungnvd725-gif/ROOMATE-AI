@@ -3,6 +3,7 @@ import {SCHOOL_CAMPUSES,HOMETOWNS} from './profile-catalog.js'
 export const fold = s => String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').replace(/\s+/g,' ').trim()
 const labels={gender:genders,school:SCHOOL_CAMPUSES.map(c=>c.value),home:HOMETOWNS,pets:['Không nuôi thú cưng','Có nuôi thú cưng'],score:['Từ 70% phù hợp','Từ 80% phù hợp','Từ 90% phù hợp']}
 export function describe(k,v){
+ if(k==='school'&&SCHOOL_CAMPUSES[v])return SCHOOL_CAMPUSES[v].label
  if(k==='photo')return 'Có ảnh'
  if(k==='eligible')return 'Đạt điều kiện'
  if(k==='word')return 'Từ khóa “'+v+'”'
