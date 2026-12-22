@@ -129,6 +129,7 @@ try {
     login: "test01@example.com",
   });
   const first = (await call(b, "join", { ...data, login: "test02" })).people[0];
+  await call(b,"stats",{admin:true},403);
   assert(!first.key && !first.login && !first.session);
   assert(!first.recovery && !first.device && !first.challenge);
   assert((await call(b, "save", { to: first.id })).people[0].saved);
@@ -191,4 +192,31 @@ if (process.env.SUPABASE_DB_PASSWORD) {
   }
 } else if (process.env.VERCEL_ENV === "production") {
   throw Error("Missing database password");
+}
+
+{
+  const {stats,invite,allowed,grant}=await import("./lib/stats.js");
+  const members=["a","b","c"].map(id=>({id,p:{},sent:[],blocked:[],messages:[]}));
+  const [x,y,z]=members;
+  invite(x,y);invite(x,y);invite(x,z);
+  assert.equal(stats(members).senders,1);
+  assert.equal(stats(members).pending,2);
+  invite(y,x);
+  assert.equal(stats(members).invitations,2);
+  assert.equal(stats(members).accepted,1);
+  assert.equal(stats(members).active,1);
+  x.sent=["c"];y.sent=[];
+  invite(y,x);invite(x,y);
+  assert.equal(stats(members).pairs,1);
+  assert.equal(stats(members).accepted,2);
+  x.blocked.push("b");
+  assert.equal(stats(members).active,0);
+  x.googleSub="unit";x.session="test";
+  grant(x,{sub:"unit",email:"other@example.com"});
+  assert(!allowed(x));
+  x.adminSession=x.session;
+  assert(allowed(x));
+  grant(x,null);
+  assert(!allowed(x));
+  console.log("STATS_OK");
 }

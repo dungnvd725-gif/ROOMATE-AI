@@ -248,9 +248,28 @@ function savedSearches(){
 function privacyPanel(){
  open('<h2>Quyền riêng tư</h2><p>'+ (paused?'Đã dừng ghép đôi. Hồ sơ không hiển thị với bất kỳ thành viên nào.':'Bạn đang cho phép dùng hồ sơ để ghép đôi. '+(me.extra?.hidden?'Chỉ người đã kết nối thấy hồ sơ.':'Thành viên đăng nhập có thể xem hồ sơ và lựa chọn sinh hoạt của bạn.'))+'</p><p>Dừng ghép đôi sẽ rút đồng ý chia sẻ, ẩn hồ sơ cả với người đã kết nối và ngừng nhắn tin. Dữ liệu hiện có vẫn được giữ cho đến khi bạn xóa tài khoản.</p>'+policyLink('quyen','Xem các quyền dữ liệu')+'<div class="accountLinks">'+btn('togglePrivacy',paused?'Đồng ý chia sẻ lại hồ sơ để ghép đôi':'Rút đồng ý và dừng ghép đôi')+btn('downloadSelf','Tải bản sao hồ sơ và bộ lọc')+btn('goto','Quản lý hoặc xóa tài khoản','','settings')+'</div>')
 }
+let canManage = false;
+async function showStats(button) {
+  button.disabled=true;
+  try {
+    const {stats:s}=await request("stats");
+    if (!button.isConnected || !modal.open) return;
+    const tile=(title,n)=>'<div><strong>'+n+'</strong><span>'+title+'</span></div>';
+    const percent=s.invitations?(100*s.accepted/s.invitations).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'Chưa có lời mời';
+    open(`<article class="insights"><small>QUẢN TRỊ</small><h2>Hoạt động ở ghép</h2>
+    <div class="totals">${tile('Người chủ động mời',s.senders)+tile('Lời mời đã gửi',s.invitations)+tile('Cặp kết nối thành công',s.pairs)}</div>
+    <h3>Tỷ lệ chấp nhận</h3><strong>${percent}</strong>
+    <progress max="${s.invitations||1}" value="${s.accepted}" aria-label="Tỷ lệ chấp nhận"></progress>
+    <p>${s.accepted} trong ${s.invitations} lời mời mới đã được chấp nhận</p>
+    <h3>Hiện tại</h3>
+    ${[['Tài khoản',s.members],['Hồ sơ đang hiển thị',s.visible],['Lời mời đang chờ hiển thị',s.pending],['Cặp còn kết nối hoạt động',s.active],['Cặp có tin nhắn hai chiều',s.chatting]].map(([label,n])=>'<div class="statRow">'+label+'<b>'+n+'</b></div>').join('')}
+    <details><summary>Cách tính số liệu</summary><p>Ba số đầu và tỷ lệ tính từ khi bật thống kê. Một người mời nhiều lần vẫn tính một người. Mời lại sau khi rút tính là lượt mới. Kết nối lại vẫn tính một cặp, kể cả khi đổi người mời. Chấp nhận lời mời cũ được tính vào số cặp nhưng không tính vào tỷ lệ.</p><p>Hiện tại gồm cả dữ liệu cũ. Cặp đang hoạt động loại trừ tài khoản tạm dừng và cặp đã chặn nhau. Tin nhắn dựa trên lịch sử còn lưu. Số liệu gồm tài khoản thử trên website, loại trừ hồ sơ mẫu và tài khoản đã xóa.</p></details>
+    <div class="spread"><small>Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}</small>${btn('stats','Làm mới','primary')}</div></article>`);
+  } catch(e) {note(e.message)} finally {button.disabled=false}
+}
 function accountPanel(){
  const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+' ›</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span>›</span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -1091,7 +1110,8 @@ async function request(action, data = {}) {
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
-  if (d.optionsJSON || d.signup) return d;
+  if (d.optionsJSON || d.signup || action==="stats") return d;
+  canManage = d.admin===true;
   googleLinked = !!d.googleLinked;
   hasKey = d.hasKey;
   me = d.me;
@@ -1279,6 +1299,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+ if(a==='stats')return showStats(b)
  if(['acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)

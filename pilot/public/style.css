@@ -1622,3 +1622,11 @@ button:active{transform:scale(.975)}
 .areaList{grid-template-columns:1fr}
 }
 .spamCheck{margin:16px 0;min-width:0}.spamCheck small{display:block;color:#355452}.spamCheck button:not([hidden]){color:#00685b;text-decoration:underline}.spamCheck button[hidden]{display:none}
+.insights .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.insights .totals>div{background:#ecf7f4;border-radius:12px;padding:14px;font-size:15px}
+.insights .totals strong{display:block;font-size:32px;color:#00665c}
+.insights .totals>div:last-child{background:#ffeddf}
+.insights progress{width:100%;accent-color:#00665c}
+.statRow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #dde8e5}
+.insights details{margin:20px 0}
+@media(max-width:520px){.insights .totals{grid-template-columns:1fr}.insights .totals>div{display:flex;align-items:center;gap:16px;padding:8px 14px}.insights .totals strong{font-size:25px}}

@@ -1,3 +1,4 @@
+import {invite,stats,allowed,grant} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
 const googleClient = new OAuth2Client();
@@ -25,7 +26,7 @@ async function googleIdentity(req) {
     const claims = ticket.getPayload();
     if (
       !claims?.sub ||
-      !claims.email_verified ||
+      claims.email_verified !== true ||
       !claims.email ||
       claims.nonce !== nonce
     )
@@ -412,6 +413,10 @@ export async function run(req, res, path) {
         me.expire = now + 604800000;
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
+        if (action === "stats") {
+          check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
+          return res.json({stats:stats(users)});
+        }
         if (action === "linkGoogle" || action === "unlinkGoogle") {
           verifyPassword(me, b.pass);
           if (identity) {
@@ -425,7 +430,7 @@ export async function run(req, res, path) {
               "Google đã liên kết với tài khoản khác.",
             );
             me.googleSub = identity.sub;
-          } else delete me.googleSub;
+          } else { delete me.googleSub; delete me.adminSession; }
         } else if (action === "rotate" || action === "removeKey") {
           verifyPassword(me, b.pass);
           if (action === "rotate") recovery = rotate(me);
@@ -459,6 +464,7 @@ export async function run(req, res, path) {
             );
             users.splice(users.indexOf(me), 1);
             for (const u of users) {
+              if (u.activity) delete u.activity[me.id];
               if (u.notes) delete u.notes[me.id];
               u.saved = u.saved?.filter((i) => i !== me.id);
               u.sent = u.sent.filter((i) => i !== me.id);
@@ -520,7 +526,7 @@ export async function run(req, res, path) {
               fullScore(me.p, u.p).eligible,
               "Hai hồ sơ chưa đáp ứng điều kiện ghép đôi.",
             );
-            if (!me.sent.includes(u.id)) me.sent.push(u.id);
+            invite(me,u);
           } else if (action === "withdraw") {
             me.sent = me.sent.filter((x) => x !== u.id);
             u.sent = u.sent.filter((x) => x !== me.id);
@@ -538,6 +544,7 @@ export async function run(req, res, path) {
           } else check(false);
         }
       }
+      if (cookie && me) grant(me,identity);
       if (action !== "read") {
         const payload = JSON.stringify(users);
         const options = {
@@ -636,6 +643,7 @@ export async function run(req, res, path) {
           };
         });
       return res.json({
+        admin: allowed(me),
         googleLinked: !!me.googleSub,
         paused: !!me.paused,
         permissions: me.permissions,
