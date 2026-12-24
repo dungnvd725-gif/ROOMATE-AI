@@ -1,0 +1,126 @@
+import {report} from './stats.js';
+import {fields,fullScore} from '../public/model.js';
+const date=t=>new Date(t+25200000).toISOString().slice(0,10);
+const reasons=['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'];
+export function record(u,action,b,now){
+  const day=date(now);
+  u.lastSeen=now;
+  u.usage??={};
+  const d=u.usage[day]??={hours:{},areas:{},filters:{}};
+  const hour=(new Date(now).getUTCHours()+7)%24;
+  const increment=(obj,k)=>obj[k]=(obj[k]||0)+1;
+  increment(d.hours,hour);
+  const feature=action==='signal'?b.kind:action==='house'&&b.op==='moveIn'?'moveIn':action==='house'&&['expense','cancelCost','confirmCost'].includes(b.op)?'ledger':action;
+  if(['flash','room','pairAnalysis','moveIn','fitVote','fitSort','ledger','profile','inbox','district','map','bill','living','route','compare','house','agreement','agree','message','save'].includes(feature))
+    increment(d.features??={},feature);
+  if(action==='signal'){
+    if(b.kind==='assistant') increment(d,'assistant');
+    else if(b.kind==='search'){
+      increment(d,'search');
+      if(Number.isInteger(b.area)&&fields.area[1][b.area]) increment(d.areas,b.area);
+      for(const key of ['area','zone','room','eligible','noise','guest','clean','budget','gender','score','sleep','smoke','school','photo','pets','age','home'])
+        if(Array.isArray(b.filters)&&b.filters.includes(key)) increment(d.filters,key);
+    }
+  } else increment(d,'actions');
+  for(const k in u.usage) if(k<date(now-59*86400000)) delete u.usage[k];
+}
+export function flag(me,target,b,now,check){
+  check(reasons.includes(b.reason),'Chọn lý do báo cáo.');
+  target.flags??=[];
+  check(!target.flags.some(f=>f.by===me.id&&!f.closed),'Báo cáo của bạn đang được xử lý.');
+  target.flags=target.flags.filter(f=>!f.closed||f.closed>now-2592000000);
+  check(target.flags.length<150,'Đã đủ báo cáo.');
+  target.flags.push({by:me.id,reason:b.reason,at:now});
+}
+export function moderate(users,me,b,now,check){
+  const t=users.find(u=>u.id===b.to);
+  check(t&&t!==me,'Không thể thao tác với tài khoản này.');
+  if(b.op==='resolve'){
+    const f=t.flags?.find(f=>f.at===b.at&&f.by===b.by&&!f.closed);
+    check(f,'Báo cáo đã thay đổi.');
+    f.closed=now;
+  }else if(['hide','restore','limit','allow'].includes(b.op)){
+    const key=['hide','restore'].includes(b.op)?'adminHidden':'inviteLimited';
+    const enabled=['hide','limit'].includes(b.op);
+    check(!!t[key]!==enabled && (reasons.includes(b.reason)||(!enabled&&b.reason==='Đã xác minh')),'Kiểm tra lại trạng thái và lý do.');
+    if(enabled)t[key]=true;
+    else delete t[key];
+  }else{
+    check(['lock','unlock'].includes(b.op)&&!!t.locked!==(b.op==='lock')&&reasons.includes(b.reason),'Kiểm tra trạng thái và lý do.');
+    t.locked=b.op==='lock';
+    if(t.locked){t.session=null;delete t.challenge;delete t.adminSession}
+  }
+  t.audit=[{at:now,op:b.op,reason:b.op==='resolve'?'Đã xem xét':b.reason,actor:me.id},...(t.audit||[])].slice(0,50);
+}
+export function overview(users,me,b,now,check){
+  const s=report(users,b.period,now,b.from,b.until);
+  if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
+  const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
+  const outcomes={pairs:0,chat:0,agreement:0,chores:0,ledger:0,moved:0};
+  const rooms={total:0,photos:0,videos:0,slots:0,withPrice:0,byArea:{}};
+  const usage={rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
+  const daily=new Map(usage.days.map(row=>[row.date,row]));
+  let searches=0,assistant=0,active=0,returning=0;
+  const ids=new Map(users.map(u=>[u.id,u]));
+  const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
+  for(const u of users){
+    if(u.room&&!u.adminHidden&&!u.paused&&!u.locked&&!u.p.extra?.hidden){
+      const r=u.room;
+      rooms.total++;rooms.photos+=r.count;rooms.videos+=Number(r.video);rooms.slots+=r.slots;
+      if(r.price)rooms.withPrice++;
+      rooms.byArea[r.area]=(rooms.byArea[r.area]||0)+1;
+    }
+    const history=Object.entries(u.usage||{}).sort(([a],[b])=>b.localeCompare(a));
+    const used=new Set();
+    for(const [i,n] of [1,7,30].entries()){
+      const since=new Date(Date.parse(s.today)-(n-1)*86400000).toISOString().slice(0,10);
+      if(since<date(now-59*86400000)||since<s.launch) usage.windows[i]=null;
+      else if(history.some(([key])=>key>=since&&key<=s.today)) usage.windows[i]++;
+    }
+    if(Object.values(u.activity||{}).some(item=>Object.entries(item.days||{}).some(([key,r])=>daily.has(key)&&r.accepted)))usage.sendersMatched++;
+    let count=0;
+    for(const [key,d] of history) if(key>=s.from&&key<=s.today){
+      const row=daily.get(key);
+      row.people++;
+      row.events+=Object.values(d.hours).reduce((sum,v)=>sum+v,0);
+      for(const [k,v] of Object.entries({...d.features,search:d.search,assistant:d.assistant})){
+        if(!v)continue;
+        const stat=usage.features[k]??={people:0,events:0};
+        stat.events+=v;
+        if(!used.has(k)){stat.people++;used.add(k)}
+      }
+      count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
+      searches+=d.search||0;assistant+=d.assistant||0;
+    }
+    if(count){active++;usage.frequency[count===1?0:count<=3?1:count<=6?2:3]++}
+    if(count>1)returning++;
+    let sent=0,received=0,connected=0;
+    for(const v of users){
+      sent+=u.activity?.[v.id]?.sent||0;
+      received+=v.activity?.[u.id]?.sent||0;
+      if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.adminHidden||v.adminHidden||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
+      connected++;
+      if(u.id<v.id){
+        const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
+        if(e?.since&&daily.has(date(e.since))){
+          outcomes.pairs++;
+          const n=u.notes?.[v.id];
+          if(u.messages.some(m=>m.to===v.id&&m.at>=e.since)&&v.messages.some(m=>m.to===u.id&&m.at>=e.since))outcomes.chat++;
+          if(n?.residents?.length===2)outcomes.moved++;
+          if(n?.approved?.length===2)outcomes.agreement++;
+          if(n?.tasks?.some(t=>t.done))outcomes.chores++;
+          if(n?.ledger?.some(t=>t.confirmed&&t.kind==="split"))outcomes.ledger++;
+        }
+        links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p).score,chat:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),since:e?.since??null,delay:e?.delay??null});
+      }
+    }
+    profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
+      adminHidden:!!u.adminHidden,inviteLimited:!!u.inviteLimited,
+      state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',
+      history:history.map(([day,d])=>[day,d.actions||0,d.search||0,d.assistant||0]),
+      alert:Object.values(u.activity||{}).reduce((n,e)=>n+(e.days?.[date(now)]?.sent||0),0)>=10});
+    for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
+    for(const a of u.audit||[]) audit.push({...a,to:u.id});
+  }
+  return {usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+}

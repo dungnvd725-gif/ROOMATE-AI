@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "postgres": "3.4.7",
+    "@simplewebauthn/server": "13.3.3",
+    "@vercel/blob": "3.0.1",
+    "google-auth-library": "10.9.1",
+    "leaflet": "1.9.4"
+  },
+  "scripts": {
+    "build": "node verify.mjs && mkdir -p public/leaflet && cp node_modules/leaflet/dist/leaflet.js node_modules/leaflet/dist/leaflet.css public/leaflet/ && cp node_modules/leaflet/LICENSE public/leaflet/"
+  }
+}
