@@ -801,12 +801,111 @@ function benefitInfo(index){
  const [action,text]=index===2?['topics','Thử một câu hỏi']:index===3?['safety','Xem hướng dẫn an toàn']:me?['edit','Chỉnh sửa hồ sơ']:index===0?['startTrial','Ghép thử ngay']:['join','Tạo hồ sơ']
  open('<h2>'+label+'</h2><p>'+info+'</p>'+btn(action,text,'primary'))
 }
+// Keep the search and account flows independent of the optional photo deck.
+const homeScenes=[
+ ['hanoi-move','Hai người bạn trò chuyện bên cửa sổ','Góc chung cho cả hai','50% 43%'],
+ ['editorial-room','Phòng hai giường đón ánh sáng tự nhiên','Mỗi người một góc riêng','50% 55%'],
+ ['editorial-evening','Góc học tập bên cửa sổ lúc tối','Một khoảng lặng để học','50% 52%'],
+ ['editorial-meet','Hai người trò chuyện tại quán cà phê','Buổi hẹn đầu ở quán quen','50% 44%']
+];
+let sceneIndex=0;
+function sceneImage(i){
+ const [file,alt,,position]=homeScenes[i];
+ return '<img alt="'+alt+'" src="/'+file+'.webp" draggable="false" fetchpriority="high" style="object-position:'+position+'">';
+}
 function mast(){
- return `<section class="mast"><div class="wrap">
- <div class="location">${pin} Hà Nội</div>
- <h1 aria-label="Tìm bạn ở ghép hợp với bạn">Tìm bạn ở ghép<br>hợp với bạn</h1>
- <p>${me?'Khám phá những người có cùng nhịp sống, ngân sách và khu vực bạn muốn ở.':'Từ giờ đi ngủ đến cách chia tiền nhà, tìm người có thể sống cùng bạn mỗi ngày.'}</p>
- <div class="heroActions">${me?btn('exploreNow','Khám phá ngay','primary')+btn('share',glyph.share+' Mời bạn bè','ghost'):btn('join','Tạo hồ sơ miễn phí','primary')+btn('exploreNow','Khám phá ngay','ghost')}</div></div></section>`
+ const [,,caption]=homeScenes[sceneIndex];
+ return `<section class="rmIntro" aria-labelledby="rmHeadline">
+ <div class="rmSpread">
+ <div class="rmCopy">
+ <div class="rmCity">${pin} Hà Nội <span></span> Tìm bạn ở ghép</div>
+ <h1 id="rmHeadline">Ở ghép cùng<br><em>người hợp ý<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
+ <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':'Bạn hay thức khuya hay thích dậy sớm? Tìm người hợp nếp sống, vừa ngân sách và gần nơi bạn học hoặc làm việc.'}</p>
+ <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):btn('join','Tạo hồ sơ miễn phí '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('exploreNow','Khám phá ngay','rmAlt')}</div>
+ </div>
+ <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
+ <div class="rmPicture">${sceneImage(sceneIndex)}</div>
+ <svg class="rmSun" viewBox="0 0 90 90" aria-hidden="true"><path d="M43 15V4M65 23L73 13M74 43L86 42M67 64L77 72M45 75L46 86M24 67L15 76M15 46L4 47M22 24L12 16" stroke="#ffac50" stroke-width="6" stroke-linecap="round"/><circle cx="44" cy="45" r="24" fill="#ffbf5a"/><path d="M35 43v-4m17 4v-4m-16 11q8 10 16-1" stroke="#56381a" fill="none" stroke-width="3" stroke-linecap="round"/></svg>
+ <div class="rmCaption" aria-live="polite" aria-atomic="true"><small>0${sceneIndex+1} / 04</small> ${caption}</div>
+ <div class="rmArrows"><button type="button" data-scene="-1" aria-label="Ảnh trước">${icon('M15 5L8 12L15 19')}</button><button type="button" data-scene="1" aria-label="Ảnh tiếp theo">${icon('M9 5L16 12L9 19')}</button></div>
+ </div></div></section>`
+}
+async function turnScene(deck,step){
+ const box=deck.querySelector('.rmPicture');
+ const next=(Number(deck.dataset.requested??sceneIndex)+step+homeScenes.length)%homeScenes.length;
+ deck.dataset.requested=String(next);
+ const seq=deck.dataset.seq=String(Number(deck.dataset.seq||0)+1);
+ const img=new Image();
+ img.alt=homeScenes[next][1];
+ img.draggable=false;
+ img.style.objectPosition=homeScenes[next][3];
+ img.src='/'+homeScenes[next][0]+'.webp';
+ try{
+  if(img.decode)await img.decode();
+  else await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;if(img.complete&&img.naturalWidth)ok()});
+ }catch{
+  if(deck.isConnected&&deck.dataset.seq===seq)note('Chưa tải được ảnh này. Bạn có thể chuyển sang ảnh khác.');
+  return;
+ }
+ if(!deck.isConnected||deck.dataset.seq!==seq)return;
+ const old=box.lastElementChild;
+ sceneIndex=next;
+ box.replaceChildren(old,img);
+ deck.querySelector('.rmCaption').innerHTML='<small>0'+(next+1)+' / 04</small> '+homeScenes[next][2];
+ if(!reduceMotion()&&img.animate){
+  const fx=img.animate([{opacity:0,transform:'translateX('+step*5+'%) scale(1.05)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.72,.18,1)'});
+  fx.finished.then(()=>old.remove(),()=>old.remove());
+ }else old.remove();
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('.rmDeck [data-scene]');
+ if(button)turnScene(button.closest('.rmDeck'),Number(button.dataset.scene));
+});
+let swipeStart;
+document.addEventListener('pointerdown',e=>{
+ const deck=e.target.closest('.rmDeck');
+ if(!deck||!e.isPrimary||e.target.closest('button'))return;
+ swipeStart={deck,x:e.clientX,y:e.clientY,id:e.pointerId};
+ deck.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener('pointercancel',()=>{swipeStart=null});
+document.addEventListener('pointerup',e=>{
+ if(!swipeStart||swipeStart.id!==e.pointerId)return;
+ const {deck,x,y}=swipeStart;swipeStart=null;
+ const dx=e.clientX-x;
+ if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(e.clientY-y)*1.5)turnScene(deck,dx<0?1:-1);
+});
+function moveGuide(){
+ const steps=[
+ ['Trước khi xem phòng','Hỏi rõ chi phí mỗi tháng','Hai người thuê phòng 4 triệu, chia đều thì mỗi người trả 2 triệu tiền nhà. Hãy cộng thêm điện, nước, mạng và phí gửi xe để biết số tiền thực trả.','bill','Thử chia chi phí'],
+ ['Khi gặp nhau','Thử nói về một ngày bình thường','“Mình thường học đến 11 giờ tối. Nếu bạn ngủ sớm, mình dùng đèn bàn và tai nghe thì có ổn không?” Hỏi thêm về lịch dọn phòng, khách ghé chơi và đồ dùng chung.','topics','Xem gợi ý trò chuyện'],
+ ['Trước khi chuyển vào','Cùng kiểm tra và ghi lại','Thử khóa cửa, vòi nước, ổ điện và đường thoát hiểm. Chụp lại hiện trạng phòng, chỉ số điện nước và ghi rõ cách chia tiền cọc. Nếu còn điểm chưa rõ, hãy hỏi lại trước khi chuyển tiền.','safety','Xem lưu ý an toàn']
+ ];
+ return `<section class="rmGuide" aria-labelledby="guideTitle"><div class="rmArt"><small>SỔ TAY Ở GHÉP</small><h2 id="guideTitle">Từ buổi gặp đầu<br>đến ngày dọn vào</h2>
+ <svg viewBox="0 0 480 172" fill="none" aria-hidden="true">
+ <circle cx="335" cy="79" r="62" fill="#ffb365"/>
+ <path fill="#a0d8bf" d="M0 64h30v20h33V33h42v65h33V74h30v36h74V88h46V45h22v56h47V61h48V24h17v63h58v85H0z"/>
+ <path fill="#4f9f86" d="M0 114q80-28 206 4t274-14v68H0z"/>
+ <g stroke="#123f39" stroke-width="3" stroke-linejoin="round">
+ <path fill="#ffdb94" d="M60 162V82h104v80M164 160V44h70v116M234 160v-55h75v55"/>
+ <path fill="#fff8df" d="M76 96h24v28H76zM122 96h24v28h-24zM179 58h40v25h-40zM179 104h40v24h-40zM247 116h42v22h-42z"/>
+ <path fill="#ef805a" d="M48 82l35-25h64l21 25zM151 44l34-23h33l26 23zM230 105l24-20h44l20 20z"/>
+ <path d="M164 88h70m-70 8h70m-53-8v8m18-8v8m18-8v8m-130 38v28m103 0v-20h18v20"/>
+ <path fill="#216659" d="M345 129q-44 3-25-33-4-22 15-28 10-37 35-9 23-1 19 29 32 39-8 46z"/>
+ <path d="M355 160V90m0 27 17-17m-17 29-18-18M18 160h447M260 26q7-3 14 6 2-10 12-10M300 12q8-2 11 5 4-8 11-7" stroke-linecap="round"/>
+ </g></svg></div>
+ <div class="rmSteps">${steps.map(([when,title,copy,action,label],i)=>`<details ${i===0?'open':''}><summary><span>0${i+1}</span><div><small>${when}</small><strong>${title}</strong></div></summary><div><p>${copy}</p>${btn(action,label+' ↗','rmLink')}</div></details>`).join('')}</div></section>`;
+}
+function homeTools(){
+ const options=[
+  ['bill','Chia tiền nhà','Ước tính phần mỗi người','<rect x="8" y="3" width="26" height="34" rx="5" fill="#fff3cf"/><rect x="13" y="8" width="16" height="7" rx="1" fill="#ffbf6e"/><path d="M14 21h2m5 0h2m5 0h1m-15 6h2m5 0h2m5 0v4m-15 1h2m5 0h2"/>'],
+  ['campusMap','Bản đồ trường','So sánh đường đến lớp','<path fill="#bde8d0" d="M3 10l11-4 12 5 11-4v24l-11 4-12-5-11 4z"/><path d="M14 7v23m12 5V12"/><path fill="#ff966b" d="M19 12a8 8 0 1 1 16 0q0 5-8 14-8-9-8-14z"/><circle fill="white" cx="27" cy="12" r="3"/>'],
+  ['guide','Sổ tay ở ghép','Chuẩn bị trước khi dọn vào','<path fill="#fff" d="M3 6q10-2 17 3 7-5 17-3v27q-10-2-17 3-7-5-17-3z"/><path d="M20 9v26M8 14l7 1m-7 5 7 1m-7 5 7 1"/><path fill="#bdaaff" d="M25 7V20l4-3 4 2V5z"/>']
+ ];
+ return '<div class="rmTools">'+options.map(([key,title,text,svg])=>{
+ const label='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#13463c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">'+svg+'</svg><span>'+title+'<small>'+text+'</small></span>';
+ return key==='guide'?'<a href="#guideTitle">'+label+'</a>':btn(key,label);
+ }).join('')+'</div>';
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap footLead"><div><img src="/logo.svg" alt="" width="40" height="40"><strong>RoommateMatch</strong></div>${btn("topPage","Về đầu trang","topPage")}</div><div class="wrap footNav"><div><b>Hà Nội</b><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small>${me?btn('edit','Hồ sơ của tôi')+btn('account','Tài khoản'):''}</div>
@@ -859,10 +958,10 @@ function mountHomie(){
  setTimeout(greet,10000)
 }
 function landing(){
- main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
+ main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
  ${!tested&&!Object.keys(sampleFilter).length?districts():''}<section id="examples"></section>${tested||Object.keys(sampleFilter).length?districts():''}
- ${spotlight()}${benefits()}</div>`
+ ${spotlight()}${moveGuide()}${benefits()}</div>`
  $('.finder').append($('#try'))
  showExamples()
 }
@@ -1195,7 +1294,7 @@ function discover(list,score,model){
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1">'+list.length+' người đang tìm bạn ở ghép</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
- main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+benefits()+'</div>'
+ main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
 }
 
