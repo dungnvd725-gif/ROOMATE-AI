@@ -1,4 +1,4 @@
-import {withMemberWrite} from '../lib/backend.js';
+import {withMemberWrite,avatarMembers} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
 import {visible,readAlbum,editRoom,discardAlbum} from '../lib/room.js'
@@ -209,6 +209,8 @@ const limits = new Map();
 export default async function handler(req, res) {
   return run(req, res, path);
 }
+// Scope the version to this login. It is never accepted as authorization.
+const avatarTag=(u,token)=>hash(token+':'+u.id+':'+u.p.photo).slice(0,24);
 export async function run(req, res, path) {
   const archivePath=path+".reports.json";
   res.setHeader("Cache-Control", "private, no-store");
@@ -277,6 +279,19 @@ export async function run(req, res, path) {
     const token = hash(
       req.headers.cookie?.match(/(?:^|; )rm=([a-f0-9]{48})(?:;|$)/)?.[1] || "",
     );
+    if(action==="avatarPage"){
+      check(typeof b.viewer==="string"&&b.viewer.length<=128&&
+        Array.isArray(b.ids)&&b.ids.length>0&&b.ids.length<=12&&
+        b.ids.every(id=>typeof id==="string"&&id.length<=128));
+      const users=await avatarMembers(path,b.viewer,b.ids);
+      const me=users.find(u=>u.id===b.viewer&&u.session===token&&u.expire>Date.now());
+      check(me,"Vui lòng đăng nhập lại.",401);
+      check(!me.locked,"Tài khoản đã bị khóa.",403);
+      const ids=new Set(b.ids);
+      const photos=users.filter(u=>ids.has(u.id)&&u.p.photo&&visible(u,me))
+        .map(u=>({id:u.id,tag:avatarTag(u,token),photo:u.p.photo}));
+      return res.json({photos});
+    }
     // Hold the row lock only through the member change. The callback for
     // cookies, analytics, AI and response rendering runs after COMMIT.
     const archiveDue=users=>users.length>0&&Date.now()-(users[0].archiveAttempt||0)>=interval;
@@ -767,7 +782,9 @@ export async function run(req, res, path) {
                 }
               : null;
             return {
-              ...u.p,room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
+              ...u.p,
+              ...(b.pagedPhotos===true&&u.p.photo?{photo:true,avatarTag:avatarTag(u,token)}:{}),
+              room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
               note,
               saved: !!me.saved?.includes(u.id),
               id: u.id,
@@ -781,6 +798,7 @@ export async function run(req, res, path) {
           if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         }
         return res.json({
+          avatarViewer: b.pagedPhotos===true?me.id:undefined,
           profileVersion: me.profileVersion||0,
           draftKey:hash("draft:"+me.id),
           admin: allowed(me),

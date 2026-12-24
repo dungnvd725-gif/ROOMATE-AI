@@ -409,7 +409,69 @@ function paletteFor(p){
 function scoreBand(n){
   return n>=90?'jade':n>=80?'ocean':n>=70?'iris':'umber'
 }
+// Keep only current, permitted avatars in this tab. Coalesce all visible slots in a frame.
+const avatarCache=new Map(),pendingPhotos=new Set(),loadingPhotos=new Set();
+let photoFrame=0,avatarViewer;
+function syncPhotos(rows){
+ const allowed=new Set(rows.map(p=>p.avatarTag).filter(Boolean));
+ for(const key of avatarCache.keys())if(!allowed.has(key))avatarCache.delete(key);
+}
+function applyPhoto(slot,src){
+ if(!slot.isConnected||!src)return;
+ const img=new Image();
+ img.alt='';img.className='pic';img.decoding='async';
+ img.onload=()=>{if(slot.isConnected&&avatarCache.get(slot.dataset.tag)===src)slot.replaceWith(img)};
+ img.src=src;
+}
+function queuePhoto(slot){
+ const key=slot.dataset.tag;
+ if(avatarCache.has(key))return applyPhoto(slot,avatarCache.get(key));
+ if(loadingPhotos.has(key))return;
+ pendingPhotos.add(slot);
+ if(!photoFrame)photoFrame=requestAnimationFrame(flushPhotos);
+}
+function flushPhotos(){
+ photoFrame=0;
+ const batch=new Map();
+ for(const slot of pendingPhotos){
+  const {tag,member}=slot.dataset;
+  if(slot.isConnected&&!loadingPhotos.has(tag))batch.set(tag,member);
+ }
+ pendingPhotos.clear();
+ const pairs=[...batch];
+ for(let i=0;i<pairs.length;i+=12)loadPhotos(pairs.slice(i,i+12));
+}
+async function loadPhotos(entries){
+ const wanted=new Map(entries);
+ for(const key of wanted.keys())loadingPhotos.add(key);
+ try{
+  const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'avatarPage',viewer:avatarViewer,ids:[...wanted.values()]}),signal:AbortSignal.timeout(10000)});
+  if(!res.ok)return;
+  const {photos}=await res.json();
+  for(const {id,tag,photo} of photos){
+   if(wanted.get(tag)!==id||!people.some(p=>p.id===id&&p.avatarTag===tag))continue;
+   avatarCache.set(tag,photo);
+   for(const slot of document.querySelectorAll('rm-avatar'))if(slot.dataset.tag===tag)applyPhoto(slot,photo);
+  }
+ }catch{/* Initials remain available on slow networks. */}
+ finally{for(const key of wanted.keys())loadingPhotos.delete(key)}
+}
+const photoObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(items=>{
+ for(const {target,isIntersecting} of items)if(isIntersecting){
+  photoObserver.unobserve(target);queuePhoto(target);
+ }
+},{rootMargin:'240px'}):null;
+customElements.define('rm-avatar',class extends HTMLElement{
+ connectedCallback(){if(photoObserver)photoObserver.observe(this);else queuePhoto(this)}
+ disconnectedCallback(){photoObserver?.unobserve(this);pendingPhotos.delete(this)}
+});
 function portrait(p) {
+  if(p.avatarTag&&p.photo===true){
+    const src=avatarCache.get(p.avatarTag);
+    if(src)return '<img class="pic" loading="lazy" decoding="async" src="'+esc(src)+'" alt="">';
+    return '<rm-avatar class="pic initials" data-member="'+esc(p.id)+'" data-tag="'+esc(p.avatarTag)+'" data-palette="'+paletteFor(p)+'" aria-hidden="true">'+esc(initials(p.name))+'</rm-avatar>';
+  }
   return p.i != null
     ? `<div class="pic ex e${p.i}"></div>`
     : p.photo
@@ -1096,15 +1158,28 @@ let resultPage=0, resultKey=''
 narrowResults.addEventListener?.('change',()=>{
  if(me&&page==='discover'&&$('.resultsList'))dashboard()
 })
+function pageSlice(list,pageIndex,action,small=narrowResults.matches){
+ const size=small?4:12, pages=Math.max(1,Math.ceil(list.length/size));
+ const index=Math.min(pages-1,Math.max(0,pageIndex));
+ const start=index*size, end=Math.min(start+size,list.length);
+ const step=(label,offset,disabled)=>`<button type="button" data-a="${action}" data-id="${offset}" ${disabled?'disabled':''}>${label}</button>`;
+ const controls=pages<2?'':`<div class="pageSteps">${step('Trước',-1,index===0)}<strong aria-live="polite">Trang ${index+1} / ${pages}<small>${start+1}–${end} trong ${list.length} hồ sơ</small></strong>${step('Sau',1,index===pages-1)}</div>`;
+ return {index,visible:list.slice(start,end),controls};
+}
 function resultWindow(list){
- const key=JSON.stringify([me.id,filter,sortBy,mapMode])
+ const key=JSON.stringify([draftKey,filter,sortBy,mapMode,narrowResults.matches])
  if(resultKey!==key){resultKey=key;resultPage=0}
- const size=4, pages=Math.ceil(list.length/size)
- if(!narrowResults.matches||pages<=1)return {visible:list,controls:''}
- resultPage=Math.min(pages-1,Math.max(0,resultPage))
- const step=(label,offset,disabled)=>`<button type="button" data-a="resultPage" data-id="${offset}" ${disabled?'disabled':''}>${label}</button>`
- const controls=`<div class="pageSteps">${step('Trước',-1,!resultPage)}<strong>Trang ${resultPage+1} / ${pages}</strong>${step('Sau',1,resultPage===pages-1)}</div>`
- return {visible:list.slice(resultPage*size,(resultPage+1)*size),controls}
+ const slice=pageSlice(list,resultPage,'resultPage');
+ resultPage=slice.index;
+ return slice;
+}
+let browsePage=0;
+function showBrowse(index){
+ const {list,score}=rankedProfiles(people,{},'match');
+ const {visible,controls,index:current}=pageSlice(list,index,'browsePage');
+ browsePage=current;
+ open('<h2 tabindex="-1" id="browseTitle">Khám phá hồ sơ</h2>'+(list.length?controls+'<div class="grid browse">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:'<p>Chưa có hồ sơ mới để mời. Bạn có thể mời một người quen tham gia.</p>'+btn('share','Mời bạn bè','primary')),false);
+ $('#browseTitle')?.focus({preventScroll:true});
 }
 function discover(list,score,model){
  const {visible,controls}=resultWindow(list)
@@ -1119,7 +1194,7 @@ function discover(list,score,model){
  const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
- <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1">'+list.length+' người đang tìm bạn ở ghép</h2>'+(controls?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
+ <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1">'+list.length+' người đang tìm bạn ở ghép</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+benefits()+'</div>'
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
 }
@@ -1804,7 +1879,7 @@ async function pollMail(force=false,full=false){
  pollBusy=true
  const seq=latestRequest, key=draftKey
  try{
- const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',roster:people.map(p=>p.id),hiddenByAdmin,limited,pulse:full?undefined:signature(people)}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,roster:people.map(p=>p.id),hiddenByAdmin,limited,pulse:full?undefined:signature(people)}),signal:AbortSignal.timeout(12000)})
  const data=await res.json()
  if(seq!==latestRequest||!me)return
  if(!res.ok||data.draftKey!==key){if(res.status===401||res.ok&&data.draftKey!==key)location.reload();return}
@@ -1813,7 +1888,7 @@ async function pollMail(force=false,full=false){
  if(full&&page==='connections'&&data.paused!==undefined)paused=!!data.paused
  const restricted=hiddenByAdmin!==!!data.hiddenByAdmin||limited!==!!data.limited
  hiddenByAdmin=!!data.hiddenByAdmin;limited=!!data.limited
- people=data.people
+ avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
  const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
   if(modal.querySelector('.profileSheet,.roomTour,.mapGroup,.browse,.nest,#shared,.areaGuide'))modal.close()
@@ -1862,14 +1937,14 @@ async function request(action, data = {}) {
   const r = await fetch("/api/pilot", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, action }),
+    body: JSON.stringify({ ...data, action, pagedPhotos:true }),
   });
   const d = await r.json();
   if (r.status === 401) {
     temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);
     modal.close();
     me = null;
-    people = [];
+    people = [];syncPhotos(people);
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
@@ -1886,7 +1961,7 @@ async function request(action, data = {}) {
   hasKey = d.hasKey;
   me = d.me;hiddenByAdmin=!!d.hiddenByAdmin;limited=!!d.limited;
   searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
-  people = d.people || [];latestRequest++;
+  avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
   if(d.paused){temporary.clear();resetRoom(draftKey)}
   if(d.serverTime)clockOffset=d.serverTime-Date.now()
   for(const [id,vote] of votes){
@@ -2110,6 +2185,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='browsePage')return showBrowse(browsePage+Number(b.dataset.id));
   if(a==='resultPage'||a==='jumpAreas'){
    if(a==='resultPage'){resultPage+=Number(b.dataset.id);dashboard()}
    const target=$(a==='resultPage'?'.resultsList h2':'#areaTitle')
@@ -2250,8 +2326,7 @@ document.onclick = async (e) => {
  if(paused)return note("Hồ sơ của bạn đang tạm ẩn.")
  if(modal.open)modal.close()
  try{await request('read');if(!me)return render()
- const {list:rows,score}=rankedProfiles(people,{},'match')
- open('<h2>Khám phá hồ sơ</h2>'+(rows.length?'<div class="grid browse">'+rows.map(p=>card(p,score(p))).join('')+'</div>':'<p>Chưa có hồ sơ mới để mời. Bạn có thể mời một người quen tham gia.</p>'+btn('share','Mời bạn bè','primary')),false)
+ showBrowse(0)
  }catch(err){note(err.message)}
  return
  }

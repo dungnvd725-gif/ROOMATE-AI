@@ -46,6 +46,20 @@ async function client(path){
  pool??=database(4).catch(e=>{pool=undefined;throw e});
  return pool;
 }
+// Read one page plus its viewer in one snapshot. The API checks the session
+// and visibility against these rows before returning any image.
+export async function avatarMembers(path,viewer,ids){
+ if(path!==root){
+  const obj=await get(path);
+  return obj?new Response(obj.stream).json():[];
+ }
+ const sql=await client(path);
+ const rows=await sql`select m.account from rm_hanoi_v1.members_v2 m
+   join rm_hanoi_v1.member_checkpoint_v2 c on c.singleton
+   join rm_hanoi_v1.live_objects l on l.name=${root} and l.version=c.source_version
+   where m.member_id=any(${[viewer,...ids]}::text[]) order by position_no`;
+ return rows.map(r=>JSON.parse(r.account));
+}
 export async function get(path){
  const sql=await client(path);
  if(path===root){
