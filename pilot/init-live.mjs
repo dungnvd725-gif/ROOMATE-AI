@@ -1,3 +1,6 @@
+import {snapshot,seal,openBackup} from './lib/daily.js';
+import {isDeepStrictEqual} from 'node:util';
+import {installMembers,migrateMembers} from './lib/members.js';
 import {database} from './lib/database.js';
 import {checkSQL} from './smoke.mjs';
 if(process.env.VERCEL_ENV==='production'){
@@ -8,13 +11,30 @@ if(process.env.VERCEL_ENV==='production'){
    const [state]=await sql`select ready,merged_at is not null as merged,
       exists(select 1 from rm_hanoi_v1.original where name='pilot-v1.json') as saved
       from rm_hanoi_v1.recovery where id=1`;
-   if(!state)throw Error('Missing recovery state');
+   if(!state?.ready||!state.merged||!state.saved)throw Error('Missing recovery state');
    console.log('RECOVERY_STATUS',state.saved?'BACKED_UP':'WAITING',state.merged?'MERGED':'PENDING');
    const [row]=await sql`select jsonb_typeof(body::jsonb)='array' as valid from rm_hanoi_v1.live_objects where name='pilot-v1.json'`;
    if(!row?.valid)throw Error('Invalid member state');
   });
   console.log('LIVE_STORE_READY');
   await checkSQL(db);
+  await db.begin(installMembers);
+  const count=await db.begin(async sql=>{
+   await sql`select version from rm_hanoi_v1.live_objects where name='pilot-v1.json' for update`;
+   const [checkpoint]=await sql`select source_version from rm_hanoi_v1.member_checkpoint_v2 where singleton`;
+   if(!checkpoint){
+    // Take another encrypted snapshot inside the cutover lock, including late writes.
+    const rows=await sql`select name,body,version::text as version from rm_hanoi_v1.live_objects order by name`;
+    const doc=snapshot(Array.from(rows));
+    const name='member-cutover-'+Date.now()+'.enc';
+    await sql`insert into rm_hanoi_v1.preflight_v1(name,payload) values(${name},${seal(doc)})`;
+    const [copy]=await sql`select payload from rm_hanoi_v1.preflight_v1 where name=${name}`;
+    if(!isDeepStrictEqual(doc,openBackup(copy.payload)))throw Error('Snapshot mismatch');
+    console.log('CUTOVER_BACKUP_VERIFIED',name);
+   }
+   return migrateMembers(sql);
+  });
+  console.log('MEMBERS_V2_VERIFIED',count);
  }catch(e){
   console.error('CHECK_ERROR',String(e.code??e.name).slice(0,24),/^Failed [a-z]+ [0-9]+$/.test(e.message)?e.message:'');
   throw Error('Supabase verification failed')

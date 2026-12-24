@@ -1,3 +1,4 @@
+import {root,readMembers,writeMembers} from './members.js';
 import {database} from './database.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 export class BlobPreconditionFailedError extends Error {}
@@ -33,11 +34,16 @@ async function client(path){
 }
 export async function get(path){
  const sql=await client(path);
+ if(path===root){
+  const ctx=writes.getStore();
+  const row=await readMembers(sql,!!ctx);
+  if(ctx)ctx.previous=row;
+  return {stream:new Response(row.body).body,blob:{etag:String(row.version)}};
+ }
  // Lock before reading the shared member document. Readers still use MVCC.
  const row=sql&&writes.getStore()?.path===path
   ?(await sql`select body,version from rm_hanoi_v1.live_objects where name=${path} for update`)[0]
   :sql?(await sql`select body,version from rm_hanoi_v1.live_objects where name=${path}`)[0]:memory.get(path);
- if(!row && path==='pilot-v1.json')throw Error('Missing live database');
  return row?{stream:new Response(row.body).body,blob:{etag:String(row.version)}}:null;
 }
 export async function put(path,body,options){
@@ -50,6 +56,11 @@ export async function put(path,body,options){
   return;
  }
  if(typeof body!=='string')throw Error('Expected JSON text');
+ if(path===root){
+  const previous=writes.getStore()?.previous;
+  if(!previous||String(previous.version)!==version)throw new BlobPreconditionFailedError();
+  return writeMembers(sql,previous,body);
+ }
  const changed=version!=null
   ?await sql`update rm_hanoi_v1.live_objects set body=${body},version=version+1 where name=${path} and version=${version} returning version`
   :await sql`insert into rm_hanoi_v1.live_objects(name,body) values(${path},${body}) on conflict do nothing returning version`;
