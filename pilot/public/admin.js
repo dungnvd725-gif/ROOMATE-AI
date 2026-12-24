@@ -233,3 +233,8 @@ const onBackdrop=e=>{
 }
 dlg.addEventListener('pointerdown',e=>backdropDown=onBackdrop(e))
 dlg.addEventListener('click',e=>{if(backdropDown&&onBackdrop(e))dlg.close();backdropDown=false})
+
+$('#signout').onclick=async()=>{
+ try{await api('logout',{});location.replace('/')}
+ catch{ $('#notice').textContent='Chưa đăng xuất được. Vui lòng thử lại.' }
+};

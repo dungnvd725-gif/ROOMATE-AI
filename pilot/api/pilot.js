@@ -296,6 +296,25 @@ export async function run(req, res, path) {
         recovery,
         optionsJSON;
       let brief;
+      // A verified operator can manage the site without a matching profile.
+      // The operator session cannot perform member actions or claim an old profile.
+      const operatorPath=path+".operator.json";
+      if(!me && req.headers.cookie?.includes("rm=") &&
+         ["overview","moderate","archives","stats","logout"].includes(action)){
+        const saved=await get(operatorPath);
+        if(saved){
+          const operator=await new Response(saved.stream).json();
+          if(operator.session===token && operator.expire>now && allowed(operator)
+             && !users.some(u=>u.googleSub===operator.googleSub && u.locked)){
+            if(action==="logout"){
+              await put(operatorPath,"{}",{ifMatch:saved.blob.etag});
+              res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
+              return res.json({});
+            }
+            me=operator;
+          }
+        }
+      }
       const oldAlbum=me?.album;
       const rpID = process.env.VERCEL
         ? "roommatematch-hanoi.vercel.app"
@@ -306,6 +325,18 @@ export async function run(req, res, path) {
       if (action === "google") {
         me = users.find((u) => u.googleSub === identity.sub);
         if (!me) {
+          const raw=id();
+          const operator={id:"operator",googleSub:identity.sub,session:hash(raw),expire:now+3600000};
+          grant(operator,identity);
+          if(allowed(operator)){
+            const previous=await get(operatorPath);
+            await put(operatorPath,JSON.stringify(operator),{ifMatch:previous?.blob.etag});
+            res.setHeader("Set-Cookie",[
+              "rm="+raw+"; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600"+(process.env.VERCEL?"; Secure":""),
+              nonceCookie("")
+            ]);
+            return res.json({operatorOnly:true});
+          }
           check(
             !users.some((u) => u.login === identity.email),
             "Email này đã có tài khoản. Hãy đăng nhập bằng mật khẩu rồi liên kết Google trong Hồ sơ.",
@@ -453,7 +484,7 @@ export async function run(req, res, path) {
         } else
           check(
             me && timingSafeEqual(key, Buffer.from(me.key, "hex")),
-            "Sai tài khoản hoặc mật khẩu.",
+            "Chưa đăng nhập được. Kiểm tra thông tin đăng nhập. Tài khoản cũ có thể đang chờ đồng bộ.",
           );
         cookie = id();
         me.session = hash(cookie);

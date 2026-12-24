@@ -1180,6 +1180,7 @@ async function mountGoogle() {
             return;
           }
           const result = await request("google", { credential });
+          if (result.operatorOnly) {location.assign("/admin");return;}
           if (result.signup) {
             if (f.id !== "join") open(form("join"), false);
             const formEl = $("#join");
@@ -1872,7 +1873,7 @@ async function request(action, data = {}) {
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
-  if (d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
+  if (d.operatorOnly || d.optionsJSON || d.signup || action==="stats" || action==="flag") return d;
   if(!d.me || (draftKey && d.draftKey!==draftKey)){temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);}
   if(d.me)forget("join");
   draftKey=d.draftKey;profileVersion=d.profileVersion;
@@ -2442,6 +2443,7 @@ async function start() {
   render();
   mountHomie();
   configPromise.then(config=>{
+    if (googleReady && new URLSearchParams(location.search).get("admin-login")==="1") {history.replaceState(null,"","/");open(loginForm());}
     analyticsInit(config?.analytics,canManage);
     if(analyticsAvailable())siteEnd();
   });
