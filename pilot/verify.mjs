@@ -1,7 +1,7 @@
 import { defaults, fullScore, prompts } from "./public/model.js";
-// Integration test in a new, isolated private object. Never read or write the member database.
+// Integration test in isolated memory. Never read or write the member database.
 import { run } from "./api/pilot.js";
-import { del } from "@vercel/blob";
+import { clearCheck } from "./lib/storage.js";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import {parseSearch, fits, suggestions} from './public/search.js'
@@ -145,9 +145,11 @@ try {
   await call(a,"join",{ ...upgraded, login:"test01@example.com",matchConsent:false },400);
   const initial = await call(a, "join", {
     ...upgraded,
+    photo: "data:image/jpeg;base64,/9j/2Q==",
     login: "test01@example.com",
   });
   const first = (await call(b, "join", { ...data, login: "test02" })).people[0];
+  assert.equal(first.photo, "data:image/jpeg;base64,/9j/2Q==");
   await call(b,"stats",{admin:true},403);
   await call(b,"overview",{admin:true},403);
   await call(b,"archives",{},403);
@@ -224,7 +226,7 @@ try {
   await call(b, "delete", { pass });
   console.log("PILOT_STORAGE_OK");
 } finally {
-  await del(file);
+  clearCheck(file);
 }
 
 // Verify the Singapore transaction pooler without reading member data.
@@ -345,7 +347,7 @@ if (process.env.SUPABASE_DB_PASSWORD) {
   assert.equal(items[0].all.members,1);
   assert(!JSON.stringify(items).includes('private'));
   console.log('ARCHIVE_OK');
- }finally{await del(key)}
+ }finally{clearCheck(key)}
 }
 
 import {train,compareFit} from './public/fit.js'

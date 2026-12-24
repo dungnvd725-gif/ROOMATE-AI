@@ -116,7 +116,7 @@ function rotate(me) {
   me.recovery = hash(value);
   return value;
 }
-import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import {readState,writeState,Conflict} from "../lib/storage.js";
 import {
   randomBytes,
   createHash,
@@ -125,7 +125,6 @@ import {
 } from "node:crypto";
 import { fields, habits, prompts, fullScore } from "../public/model.js";
 const path = "pilot-v1.json",
-  access = "private",
   id = () => randomBytes(24).toString("hex");
 const hash = (x) => createHash("sha256").update(x).digest("hex");
 function check(ok, message = "Thông tin chưa hợp lệ.", status = 400) {
@@ -153,7 +152,7 @@ function profile(b) {
     typeof p.photo === "string" &&
       p.photo.length < 20000 &&
       (!p.photo ||
-        /^data:image\/webp;base64,UklGR[A-Za-z0-9+/=]+$/.test(p.photo)),
+        /^data:image\/(?:webp;base64,UklGR|jpeg;base64,\/9j\/)[A-Za-z0-9+/=]+$/.test(p.photo)),
   );
   for (const [k, [, opts]] of Object.entries(fields)) {
     check(Number.isInteger(b[k]) && opts[b[k]]);
@@ -245,18 +244,8 @@ export async function run(req, res, path) {
     for (let attempt = 0; attempt < 4; attempt++) {
       if (path.startsWith("checks/"))
         console.log("Check step", action, attempt);
-      let old, users;
-      try {
-        old = await get(path, {
-          access,
-          useCache: false,
-          headers: { "Accept-Encoding": "identity" },
-        });
-        users = old ? await new Response(old.stream).json() : [];
-      } catch (err) {
-        if (attempt === 3) throw err;
-        continue;
-      }
+      const old = await readState(path);
+      const users = old ? JSON.parse(old.body) : [];
       let me = users.find((u) => u.session === token && u.expire > now),
         cookie,
         recovery,
@@ -611,33 +600,12 @@ export async function run(req, res, path) {
         const due=!path.startsWith("checks/") && users.length && now-(users[0].archiveAttempt||0)>=interval;
         if(due)users[0].archiveAttempt=now;
         const payload = JSON.stringify(users);
-        const options = {
-          access,
-          contentType: "application/json",
-          addRandomSuffix: false,
-          ...(old ? { allowOverwrite: true, ifMatch: old.blob.etag } : {}),
-        };
-        if (old && !old.blob.etag) throw Error("Missing ETag");
         try {
-          try {
-            await put(path, payload, options);
-          } catch (err) {
-            if (!(err instanceof TypeError)) throw err;
-            const latest = await get(path, {
-              access,
-              useCache: false,
-              headers: { "Accept-Encoding": "identity" },
-            });
-            if (
-              !latest ||
-              (await new Response(latest.stream).text()) !== payload
-            )
-              await put(path, payload, options);
-          }
+          await writeState(path, payload, old?.version);
         } catch (e) {
           if (
             attempt < 3 &&
-            (e instanceof BlobPreconditionFailedError || !old)
+            (e instanceof Conflict || !old)
           ) {
             await new Promise((resolve) =>
               setTimeout(resolve, 250 * (attempt + 1)),
@@ -740,7 +708,7 @@ export async function run(req, res, path) {
       console.error(
         "Pilot storage",
         e.constructor.name,
-        e instanceof BlobPreconditionFailedError ? "stale" : "unavailable",
+        e instanceof Conflict ? "stale" : "unavailable",
       );
     return res.status(e.status || 503).json({
       error: e.status

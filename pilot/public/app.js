@@ -1471,25 +1471,41 @@ async function previewFile(input) {
 
 async function photo(file) {
   if (file.size > 10000000) throw Error("Chọn ảnh nhỏ hơn 10 MB.");
-  const img = await createImageBitmap(file),
-    size = Math.min(img.width, img.height),
-    c = document.createElement("canvas");
-  c.width = c.height = 220;
-  c.getContext("2d").drawImage(
-    img,
-    (img.width - size) / 2,
-    (img.height - size) / 2,
-    size,
-    size,
-    0,
-    0,
-    220,
-    220,
-  );
-  img.close();
-  for (let q of [0.82, 0.64, 0.45, 0.28]) {
-    const v = c.toDataURL("image/webp", q);
-    if (v.startsWith("data:image/webp") && v.length < 20000) return v;
+  let img;
+  try {
+    img = await createImageBitmap(file);
+  } catch {
+    const src = await new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    img = new Image();
+    img.src = src;
+    await img.decode();
+  }
+  const size = Math.min(img.width,img.height);
+  const canvas = document.createElement("canvas");
+  try {
+    for (const edge of [220,176,128,96]) {
+      canvas.width = canvas.height = edge;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0,0,edge,edge);
+      ctx.drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,edge,edge);
+      for (const type of ["image/webp","image/jpeg"]) {
+        for (const q of [0.82,0.64,0.45,0.28]) {
+          let value;
+          try { value = canvas.toDataURL(type,q); } catch { break; }
+          if (!value.startsWith("data:"+type+";base64,")) break;
+          if (value.length < 20000) return value;
+        }
+      }
+    }
+  } finally {
+    img.close?.();
+    canvas.width = canvas.height = 0;
   }
   throw Error("Không thể nén ảnh. Hãy thử ảnh khác hoặc bỏ ảnh.");
 }
