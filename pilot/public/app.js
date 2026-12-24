@@ -584,7 +584,7 @@ async function memberAction(a,b){
  }
  if(a==='removeSearch'){await request('removeSearch',{searchId:id});if(page==='discover')dashboard();savedSearches();return}
  if(a==='saveSearch'){await request('saveSearch',{criteria:filter});filtersOpen=false;dashboard();note('Đã lưu bộ lọc vào Tìm kiếm đã lưu');return}
- if(a==='favorite'){await request('save',{to:id});dashboard();if($('.browse')){const x=people.find(p=>p.id===id);if(x)b.setAttribute('aria-pressed',String(x.saved))}note(people.find(p=>p.id===id)?.saved?'Đã lưu hồ sơ':'Đã bỏ lưu')}
+ if(a==='favorite'){await request('save',{to:id,saved:!people.find(p=>p.id===id)?.saved});dashboard();if($('.browse')){const x=people.find(p=>p.id===id);if(x)b.setAttribute('aria-pressed',String(x.saved))}note(people.find(p=>p.id===id)?.saved?'Đã lưu hồ sơ':'Đã bỏ lưu')}
  }catch(err){note(err.message)}finally{b.disabled=false}
 }
 
@@ -2371,7 +2371,7 @@ document.onclick = async (e) => {
     )
       return;
     if (a === "save") {
-      await request("save", { to: focusId });
+      await request("save", { to: focusId, saved: !people.find(p=>p.id===focusId)?.saved });
       dashboard();
       detail(focusId,false);
       return;

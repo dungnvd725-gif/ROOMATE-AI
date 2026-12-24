@@ -1,3 +1,4 @@
+import {withMemberWrite} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
 import {visible,readAlbum,editRoom,discardAlbum} from '../lib/room.js'
@@ -276,21 +277,12 @@ export async function run(req, res, path) {
     const token = hash(
       req.headers.cookie?.match(/(?:^|; )rm=([a-f0-9]{48})(?:;|$)/)?.[1] || "",
     );
-    for (let attempt = 0; attempt < 4; attempt++) {
-      if (path.startsWith("checks/"))
-        console.log("Check step", action, attempt);
-      let old, users;
-      try {
-        old = await get(path, {
-          access,
-          useCache: false,
-          headers: { "Accept-Encoding": "identity" },
-        });
-        users = old ? await new Response(old.stream).json() : [];
-      } catch (err) {
-        if (attempt === 3) throw err;
-        continue;
-      }
+    // Hold the row lock only through the member change. The callback for
+    // cookies, analytics, AI and response rendering runs after COMMIT.
+    const processMembers = async () => {
+      const old = await get(path, {access, useCache:false});
+      const users = old ? await new Response(old.stream).json() : [];
+      const now = Date.now();
       let me = users.find((u) => u.session === token && u.expire > now),
         cookie,
         recovery,
@@ -308,8 +300,10 @@ export async function run(req, res, path) {
              && !users.some(u=>u.googleSub===operator.googleSub && u.locked)){
             if(action==="logout"){
               await put(operatorPath,"{}",{ifMatch:saved.blob.etag});
-              res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
-              return res.json({});
+              return () => {
+                res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
+                return res.json({});
+              };
             }
             me=operator;
           }
@@ -331,17 +325,19 @@ export async function run(req, res, path) {
           if(allowed(operator)){
             const previous=await get(operatorPath);
             await put(operatorPath,JSON.stringify(operator),{ifMatch:previous?.blob.etag});
-            res.setHeader("Set-Cookie",[
-              "rm="+raw+"; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600"+(process.env.VERCEL?"; Secure":""),
-              nonceCookie("")
-            ]);
-            return res.json({operatorOnly:true});
+            return () => {
+              res.setHeader("Set-Cookie",[
+                "rm="+raw+"; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600"+(process.env.VERCEL?"; Secure":""),
+                nonceCookie("")
+              ]);
+              return res.json({operatorOnly:true});
+            };
           }
           check(
             !users.some((u) => u.login === identity.email),
             "Email này đã có tài khoản. Hãy đăng nhập bằng mật khẩu rồi liên kết Google trong Hồ sơ.",
           );
-          return res.json({
+          return () => res.json({
             signup: { name: identity.name, email: identity.email },
           });
         }
@@ -497,8 +493,8 @@ export async function run(req, res, path) {
           const peer=users.find(u=>u.id===b.to&&visible(u,me));
           check(b.consent===true&&peer,"Không thể phân tích hồ sơ này.");
           brief=topics(me.p,peer.p);
-          if(path.startsWith("checks/")||!freeKey())return res.json({advice:localAdvice(brief),source:"local",reason:"not_configured"});
-          try{reserve(users,me,now,check)}catch{return res.json({advice:localAdvice(brief),source:"local",reason:"quota"})}
+          if(path.startsWith("checks/")||!freeKey())return () => res.json({advice:localAdvice(brief),source:"local",reason:"not_configured"});
+          try{reserve(users,me,now,check)}catch{return () => res.json({advice:localAdvice(brief),source:"local",reason:"quota"})}
         }else if(action==="room"){
           await editRoom(me,b,path,check,str,id);
           if(me.p.extra)delete me.p.extra.housing;
@@ -652,9 +648,10 @@ export async function run(req, res, path) {
             }
           } else if (action === "save") {
             me.saved ??= [];
-            me.saved = me.saved.includes(u.id)
-              ? me.saved.filter((x) => x !== u.id)
-              : [...me.saved, u.id];
+            const saved = me.saved.includes(u.id);
+            const desired = typeof b.saved === "boolean" ? b.saved : !saved;
+            if (desired !== saved)
+              me.saved = desired ? [...me.saved, u.id] : me.saved.filter(x => x !== u.id);
           } else if (action === "block") {
             me.blocked.push(u.id);
             if (owner.notes) delete owner.notes[peer.id];
@@ -691,10 +688,11 @@ export async function run(req, res, path) {
       }
       check(!me?.locked,"Tài khoản đã bị khóa.",403);
       if (cookie && me) grant(me,identity);
+      let due=false;
       if (action !== "read") {
         if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
         prune(users,now);
-        const due=!path.startsWith("checks/") && users.length && now-(users[0].archiveAttempt||0)>=interval;
+        due=!path.startsWith("checks/") && users.length && now-(users[0].archiveAttempt||0)>=interval;
         if(due)users[0].archiveAttempt=now;
         const payload = JSON.stringify(users);
         const options = {
@@ -704,124 +702,101 @@ export async function run(req, res, path) {
           ...(old ? { allowOverwrite: true, ifMatch: old.blob.etag } : {}),
         };
         if (old && !old.blob.etag) throw Error("Missing ETag");
-        try {
-          try {
-            await put(path, payload, options);
-          } catch (err) {
-            if (!(err instanceof TypeError)) throw err;
-            const latest = await get(path, {
-              access,
-              useCache: false,
-              headers: { "Accept-Encoding": "identity" },
-            });
-            if (
-              !latest ||
-              (await new Response(latest.stream).text()) !== payload
-            )
-              await put(path, payload, options);
-          }
-        } catch (e) {
-          if (
-            attempt < 3 &&
-            (e instanceof BlobPreconditionFailedError || !old)
-          ) {
-            if(action==="room"&&me?.album!==oldAlbum)await discardAlbum(me?.album);
-            await new Promise((resolve) =>
-              setTimeout(resolve, 250 * (attempt + 1)),
-            );
-            continue;
-          }
-          throw e;
-        }
+        await put(path, payload, options);
         if(action==="delete"||(action==="room"&&oldAlbum!==me?.album))await discardAlbum(oldAlbum);
+      }
+      return async () => {
         if(due){
           try{await snapshot(users,now,archivePath)}
           catch{console.warn("REPORT_ARCHIVE_DELAYED")}
         }
-      }
-      if(action==='join'&&b.traffic?.visit){
-        // Signup is already committed. Never fail it on an analytics error.
-        try{
-          const write=trafficStore(trafficFile,b.traffic,true)
-          if(path.startsWith('checks/'))await write
-          else await Promise.race([write,new Promise(r=>setTimeout(r,1200))])
-        }catch{console.warn('TRAFFIC_DELAYED')}
-      }
-      if(brief){
-        const advice=await flash(freeKey(),brief);
-        return res.json(advice?{advice,source:"gemini"}:{advice:localAdvice(brief),source:"local",reason:"unavailable"});
-      }
-      if(["moderate","signal","flag"].includes(action))return res.json({ok:true});
-      if (optionsJSON) return res.json({ optionsJSON });
-      if (identity && cookie === undefined)
-        res.setHeader("Set-Cookie", nonceCookie(""));
-      if (cookie !== undefined) {
-        const sessionCookie =
-          "rm=" +
-          cookie +
-          "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
-          (cookie ? 604800 : 0) +
-          (process.env.VERCEL ? "; Secure" : "");
-        res.setHeader(
-          "Set-Cookie",
-          identity ? [sessionCookie, nonceCookie("")] : sessionCookie,
-        );
-      }
-      if (!me) return res.json({});
-      const people = users
-        .filter(u=>visible(u,me))
-        .map((u) => {
-          const sent = me.sent.includes(u.id),
-            received = u.sent.includes(me.id);
-          const messages =
-            sent && received
-              ? [
-                  ...me.messages.filter((m) => m.to === u.id),
-                  ...u.messages.filter((m) => m.to === me.id),
-                ].sort((a, b) => a.at - b.at)
-              : [];
-          const n =
-            sent && received
-              ? me.id < u.id
-                ? me.notes?.[u.id]
-                : u.notes?.[me.id]
+        if(action==='join'&&b.traffic?.visit){
+          // Signup is already committed. Never fail it on an analytics error.
+          try{
+            const write=trafficStore(trafficFile,b.traffic,true)
+            if(path.startsWith('checks/'))await write
+            else await Promise.race([write,new Promise(r=>setTimeout(r,1200))])
+          }catch{console.warn('TRAFFIC_DELAYED')}
+        }
+        if(brief){
+          const advice=await flash(freeKey(),brief);
+          return res.json(advice?{advice,source:"gemini"}:{advice:localAdvice(brief),source:"local",reason:"unavailable"});
+        }
+        if(["moderate","signal","flag"].includes(action))return res.json({ok:true});
+        if (optionsJSON) return res.json({ optionsJSON });
+        if (identity && cookie === undefined)
+          res.setHeader("Set-Cookie", nonceCookie(""));
+        if (cookie !== undefined) {
+          const sessionCookie =
+            "rm=" +
+            cookie +
+            "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
+            (cookie ? 604800 : 0) +
+            (process.env.VERCEL ? "; Secure" : "");
+          res.setHeader(
+            "Set-Cookie",
+            identity ? [sessionCookie, nonceCookie("")] : sessionCookie,
+          );
+        }
+        if (!me) return res.json({});
+        const people = users
+          .filter(u=>visible(u,me))
+          .map((u) => {
+            const sent = me.sent.includes(u.id),
+              received = u.sent.includes(me.id);
+            const messages =
+              sent && received
+                ? [
+                    ...me.messages.filter((m) => m.to === u.id),
+                    ...u.messages.filter((m) => m.to === me.id),
+                  ].sort((a, b) => a.at - b.at)
+                : [];
+            const n =
+              sent && received
+                ? me.id < u.id
+                  ? me.notes?.[u.id]
+                  : u.notes?.[me.id]
+                : null;
+            const note = n
+              ? {
+                  version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
+                  text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,
+                  mine: n.approved.includes(me.id),
+                  both: n.approved.length === 2,
+                }
               : null;
-          const note = n
-            ? {
-                version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
-                text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,
-                mine: n.approved.includes(me.id),
-                both: n.approved.length === 2,
-              }
-            : null;
-          return {
-            ...u.p,room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
-            note,
-            saved: !!me.saved?.includes(u.id),
-            id: u.id,
-            sent,
-            received,
-            messages,
-          };
+            return {
+              ...u.p,room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
+              note,
+              saved: !!me.saved?.includes(u.id),
+              id: u.id,
+              sent,
+              received,
+              messages,
+            };
+          });
+        if(action==="read"&&typeof b.pulse==="string"){
+          const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both]));
+          if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
+        }
+        return res.json({
+          profileVersion: me.profileVersion||0,
+          draftKey:hash("draft:"+me.id),
+          admin: allowed(me),
+          googleLinked: !!me.googleSub,
+          paused: !!me.paused,hiddenByAdmin:!!me.adminHidden,limited:!!me.inviteLimited,
+          permissions: me.permissions,
+          searches: me.searches||[],
+          me: {...me.p,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
+          hasKey: !!me.device,
+          recovery,
+          people,
         });
-      if(action==="read"&&typeof b.pulse==="string"){
-        const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both]));
-        if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
-      }
-      return res.json({
-        profileVersion: me.profileVersion||0,
-        draftKey:hash("draft:"+me.id),
-        admin: allowed(me),
-        googleLinked: !!me.googleSub,
-        paused: !!me.paused,hiddenByAdmin:!!me.adminHidden,limited:!!me.inviteLimited,
-        permissions: me.permissions,
-        searches: me.searches||[],
-        me: {...me.p,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
-        hasKey: !!me.device,
-        recovery,
-        people,
-      });
-    }
+      };
+    };
+    const readOnly = ["read","album","archives","overview","stats"].includes(action);
+    const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers);
+    return typeof result === "function" ? await result() : result;
   } catch (e) {
     if (path.startsWith("checks/") && !e.status)
       console.log(
