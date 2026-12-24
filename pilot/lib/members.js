@@ -77,3 +77,30 @@ export async function migrateMembers(sql){
  if(!after.current_rows||after.body!==body)throw Error('Migration verification failed');
  return index(body).size;
 }
+
+// SHARE conflicts with legacy FOR UPDATE but not with unrelated scoped writers.
+// Use a fresh statement after each wait (PostgreSQL READ COMMITTED).
+export async function lockAccounts(sql,token,peer){
+ await sql`select version from rm_hanoi_v1.live_objects where name=${root} for share`;
+ const rows=await sql`select member_id,revision from rm_hanoi_v1.members_v2
+    where account::json->>'session'=${token} or member_id=${peer}
+    order by member_id for update`;
+ return new Map(rows.map(row=>[row.member_id,row.revision]));
+}
+export async function writeAccounts(sql,previous,body,locks){
+ const before=index(previous.body),after=index(body);
+ if(!previous.current_rows||before.size!==after.size)throw Error('Unexpected membership change');
+ const changes=[];
+ for(const next of after.values()){
+  const old=before.get(next.id);
+  if(!old||old.pos!==next.pos)throw Error('Unexpected roster change');
+  if(old.data===next.data)continue;
+  if(!locks.has(next.id))throw Error('Unexpected account change');
+  changes.push({...next,rev:locks.get(next.id)});
+ }
+ if(!changes.length)return;
+ const changed=await sql`update rm_hanoi_v1.members_v2 m set account=d.data,revision=m.revision+1
+    from json_to_recordset(${JSON.stringify(changes)}::text::json) as d(id text,data text,rev bigint)
+    where m.member_id=d.id and m.revision=d.rev returning m.member_id`;
+ if(changed.length!==changes.length)throw Error('Stale account revision');
+}

@@ -279,6 +279,7 @@ export async function run(req, res, path) {
     );
     // Hold the row lock only through the member change. The callback for
     // cookies, analytics, AI and response rendering runs after COMMIT.
+    const archiveDue=users=>users.length>0&&Date.now()-(users[0].archiveAttempt||0)>=interval;
     const processMembers = async () => {
       const old = await get(path, {access, useCache:false});
       const users = old ? await new Response(old.stream).json() : [];
@@ -691,8 +692,8 @@ export async function run(req, res, path) {
       let due=false;
       if (action !== "read") {
         if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
-        prune(users,now);
-        due=!path.startsWith("checks/") && users.length && now-(users[0].archiveAttempt||0)>=interval;
+        prune(old?.scoped?[me]:users,now);
+        due=!old?.scoped&&!path.startsWith("checks/")&&archiveDue(users);
         if(due)users[0].archiveAttempt=now;
         const payload = JSON.stringify(users);
         const options = {
@@ -795,7 +796,7 @@ export async function run(req, res, path) {
       };
     };
     const readOnly = ["read","album","archives","overview","stats"].includes(action);
-    const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers);
+    const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers,{action,token,to:b.to,archiveDue});
     return typeof result === "function" ? await result() : result;
   } catch (e) {
     if (path.startsWith("checks/") && !e.status)

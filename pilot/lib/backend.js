@@ -1,4 +1,4 @@
-import {root,readMembers,writeMembers} from './members.js';
+import {root,readMembers,writeMembers,lockAccounts,writeAccounts} from './members.js';
 import {database} from './database.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 export class BlobPreconditionFailedError extends Error {}
@@ -8,9 +8,23 @@ export function withTestStore(sql,fn){return tests.run(sql,fn)}
 // Bind all member and album operations to the same transaction.
 const writes=new AsyncLocalStorage();
 const queues=new Map();
-export async function withMemberWrite(path,fn){
+const single=new Set(['update','save','saveSearch','removeSearch','privacy','room','signal']);
+const pair=new Set(['message','invite','withdraw','decline','block','agreement','agree','house','flag']);
+const exclusive=Symbol('exclusive');
+export async function withMemberWrite(path,fn,scope){
  const sql=await client(path);
  if(sql?.begin){
+  if(path===root&&scope&&(single.has(scope.action)||pair.has(scope.action))){
+   const peer=pair.has(scope.action)&&typeof scope.to==='string'?scope.to:null;
+   const result=await sql.begin(async tx=>{
+    const locks=await lockAccounts(tx,scope.token,peer);
+    const previous=await readMembers(tx);
+    // No side effects before falling back. Release SHARE before requesting UPDATE.
+    if(!previous.current_rows||scope.archiveDue(JSON.parse(previous.body)))return exclusive;
+    return writes.run({path,tx,locks,previous},fn);
+   });
+   if(result!==exclusive)return result;
+  }
   return sql.begin(tx=>writes.run({path,tx},fn));
  }
  // In-memory checks and smoke tests inside an existing rollback transaction.
@@ -29,16 +43,16 @@ async function client(path){
  }
  if(path.startsWith('checks/'))return tests.getStore();
  if(tests.getStore() || process.env.VERCEL_ENV!=='production')throw Error('Isolated test');
- pool??=database().catch(e=>{pool=undefined;throw e});
+ pool??=database(4).catch(e=>{pool=undefined;throw e});
  return pool;
 }
 export async function get(path){
  const sql=await client(path);
  if(path===root){
   const ctx=writes.getStore();
-  const row=await readMembers(sql,!!ctx);
+  const row=ctx?.locks?ctx.previous:await readMembers(sql,!!ctx);
   if(ctx)ctx.previous=row;
-  return {stream:new Response(row.body).body,blob:{etag:String(row.version)}};
+  return {scoped:!!ctx?.locks,stream:new Response(row.body).body,blob:{etag:String(row.version)}};
  }
  // Lock before reading the shared member document. Readers still use MVCC.
  const row=sql&&writes.getStore()?.path===path
@@ -59,6 +73,8 @@ export async function put(path,body,options){
  if(path===root){
   const previous=writes.getStore()?.previous;
   if(!previous||String(previous.version)!==version)throw new BlobPreconditionFailedError();
+  const locks=writes.getStore().locks;
+  if(locks)return writeAccounts(sql,previous,body,locks);
   return writeMembers(sql,previous,body);
  }
  const changed=version!=null

@@ -1,6 +1,6 @@
-import {snapshot,seal,openBackup} from './lib/daily.js';
+import {backupRows,snapshot,seal,openBackup} from './lib/daily.js';
 import {isDeepStrictEqual} from 'node:util';
-import {installMembers,migrateMembers} from './lib/members.js';
+import {installMembers,migrateMembers,readMembers,writeMembers} from './lib/members.js';
 import {database} from './lib/database.js';
 import {checkSQL} from './smoke.mjs';
 if(process.env.VERCEL_ENV==='production'){
@@ -22,7 +22,21 @@ if(process.env.VERCEL_ENV==='production'){
   const count=await db.begin(async sql=>{
    await sql`select version from rm_hanoi_v1.live_objects where name='pilot-v1.json' for update`;
    const [checkpoint]=await sql`select source_version from rm_hanoi_v1.member_checkpoint_v2 where singleton`;
-   if(!checkpoint){
+   if(checkpoint){
+    const current=await readMembers(sql);
+    if(!current.current_rows)throw Error('Review legacy changes before publishing');
+    const rows=await backupRows(sql);
+    const doc=snapshot(rows);
+    if(JSON.stringify(JSON.parse(rows.find(r=>r.name==='pilot-v1.json').body))!==current.body)
+     throw Error('Inconsistent backup source');
+    const name='before-release-'+Date.now()+'.enc';
+    await sql`insert into rm_hanoi_v1.preflight_v1(name,payload) values(${name},${seal(doc)})`;
+    const [copy]=await sql`select payload from rm_hanoi_v1.preflight_v1 where name=${name}`;
+    if(!isDeepStrictEqual(doc,openBackup(copy.payload)))throw Error('Release backup mismatch');
+    console.log('RELEASE_BACKUP_VERIFIED',name);
+    const [legacy]=await sql`select body from rm_hanoi_v1.live_objects where name='pilot-v1.json'`;
+    if(legacy.body!==current.body)await writeMembers(sql,current,current.body);
+   }else{
     // Take another encrypted snapshot inside the cutover lock, including late writes.
     const rows=await sql`select name,body,version::text as version from rm_hanoi_v1.live_objects order by name`;
     const doc=snapshot(Array.from(rows));

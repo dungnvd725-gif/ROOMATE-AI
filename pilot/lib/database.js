@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-export async function database() {
+export async function database(max=1) {
   const password = process.env.SUPABASE_DB_PASSWORD;
   if (!password) throw new Error("Missing database password");
   const response = await fetch("https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt", {redirect:"error",signal:AbortSignal.timeout(10000)});
@@ -15,7 +15,7 @@ export async function database() {
     password,
     ssl: { ca, rejectUnauthorized: true },
     prepare: false,
-    max: 1,
+    max,
     connect_timeout: 12,
     idle_timeout: 15,
   });

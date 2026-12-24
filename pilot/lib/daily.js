@@ -37,6 +37,20 @@ export function openBackup(bytes){
  requireValid(doc.format===1&&isDeepStrictEqual(doc,snapshot(doc.rows,new Date(doc.at))))
  return doc
 }
+// Assemble the complete backup in one MVCC snapshot, including albums.
+// The compatibility document can lag scoped updates until a roster write.
+export async function backupRows(sql){
+ const rows=await sql`select l.name,l.version::text as version,
+  case when l.name=${root} then
+   (select case when count(*)=c.total and c.source_version=l.version
+      then '['||coalesce(string_agg(account,',' order by position_no),'')||']' end
+    from rm_hanoi_v1.members_v2)
+  else l.body end as body
+  from rm_hanoi_v1.live_objects l left join rm_hanoi_v1.member_checkpoint_v2 c on c.singleton
+  order by l.name`;
+ requireValid(rows.find(r=>r.name===root)?.body);
+ return Array.from(rows);
+}
 export async function backup(db,storage){
  const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10)
  const path='daily-v1/'+day+'.enc'
@@ -45,7 +59,7 @@ export async function backup(db,storage){
   await sql`revoke all on rm_hanoi_v1.daily_v1 from public,anon,authenticated`
   const [prev]=await sql`select payload from rm_hanoi_v1.daily_v1 where day=${day}`
   if(prev){openBackup(prev.payload);return prev.payload}
-  const rows=await sql`select name,body,version::text as version from rm_hanoi_v1.live_objects order by name`
+  const rows=await backupRows(sql)
   const doc=snapshot(Array.from(rows))
   const payload=seal(doc)
   const [saved]=await sql`insert into rm_hanoi_v1.daily_v1(day,payload) values(${day},${payload}) returning payload`
