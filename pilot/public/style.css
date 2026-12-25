@@ -2590,7 +2590,16 @@ body .hubInfo .housingLine>svg{width:26px;height:26px;padding:4px}
 .areaGuide .placeLead p{margin:6px 0;line-height:1.55}
 .dayIdeas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 8px}
 .areaGuide .dayIdeas a{display:block;overflow:hidden;border-radius:15px;border:1px solid #d9e5e1;background:white;text-decoration:none;color:#123b38}
-.dayIdeas .momentPic{display:block;width:100%;aspect-ratio:1.32;background:url(/hanoi-days.webp) no-repeat;background-size:412% 309%}
+.dayIdeas .momentPic{display:block;position:relative;overflow:hidden;width:100%;aspect-ratio:4/3;background-color:#e9f3ef}
+.dayIdeas .legacyMoment{background-image:url(/hanoi-days.webp);background-repeat:no-repeat;background-size:412% 309%}
+.dayIdeas .momentPic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.dayIdeas a:first-child .momentPic img{object-position:left}
+.dayIdeas a:last-child .momentPic img{object-position:right}
+.dayIdeas a>span+span{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .dayIdeas .momentPic img{transition:transform .32s ease}
+ .dayIdeas a:is(:hover,:focus-visible) img{transform:scale(1.045)}
+}
 .dayIdeas a>span+span{display:block;padding:12px}
 .dayIdeas small,.ideaNote{display:block;font-size:14px;color:#48605c;line-height:1.5;margin-top:4px}
 .areaGuide .dayIdeas a:hover,.areaGuide .dayIdeas a:focus-visible{border-color:#368576;box-shadow:0 6px 16px #103e3712}

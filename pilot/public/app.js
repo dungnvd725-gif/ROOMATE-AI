@@ -765,17 +765,28 @@ function districtTrail(id){
  const url=mapsBase+'dir/?'+new URLSearchParams({api:1,origin:places[0]+', '+fields.area[1][id]+', Hà Nội',destination:places[1]+', '+fields.area[1][id]+', Hà Nội'})
  return '<section class="districtTrail"><small>GỢI Ý ĐI XEM PHÒNG</small><h3>Từ '+esc(places[0])+' đến '+esc(places[1])+'</h3><p>So sánh hai khu vào giờ bạn thường đi học hoặc đi làm. Khi về, để ý đường vào ngõ, đèn đường và chỗ để xe.</p><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Xem đường đi trên Google Maps</a></section>'
 }
+// Use the legacy activity sheet only if a neighbourhood strip cannot load.
+document.addEventListener('error',event=>{
+ const img=event.target
+ if(img?.matches?.('.dayIdeas .momentPic > img')){
+  img.parentElement.classList.add('legacyMoment')
+  img.remove()
+ }
+},true)
 function areaGuide(id){
  const [place,info,...names]=guidesByArea[id],i=placeIds.indexOf(id),area=fields.area[1][id]
  const [a,b]=names.map(t=>t.startsWith('Đại học ')&&!/^Đại học (Bách khoa|Kinh tế Quốc dân|Công nghiệp Hà Nội|Quốc gia|Phenikaa)/.test(t)?'Trường '+t:t)
  const ideas=dayIdeas(id).map(([n,title,q,description])=>{
+   const photo=i<0?'':'<img alt="" width="960" height="240" loading="lazy" decoding="async" src="/guide-v3/'+id+'.webp">'
+   const activity=n===0&&[2,7,9,14,16,18].includes(id)?'Cà phê và tự học':title
+   const hint=activity===title?description:'Tìm bàn đủ sáng, có ổ cắm và chỗ ngồi yên tĩnh.'
    const position=(n%4)*100/3+'% '+Math.floor(n/4)*50+'%'
-   return '<a href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+' gần '+place+', '+area+', Hà Nội')+'" target="_blank" rel="noopener noreferrer"><span class="momentPic" style="background-position:'+position+'"></span><span><strong>'+title+'</strong><small>'+description+'</small></span></a>'
+   return '<a href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+' gần '+place+', '+area+', Hà Nội')+'" target="_blank" rel="noopener noreferrer"><span class="momentPic'+(photo?'':' legacyMoment')+'" style="background-position:'+position+'">'+photo+'</span><span><strong>'+activity+'</strong><small>'+hint+'</small></span></a>'
  }).join('')
  open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>Minh họa AI · '+esc(landmarks[i])+'</figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
  <h3>${mapLink(place,place)}</h3><p>${info}</p>${areaFacts(id)}</div></div>
  <h3>Một ngày ở ${area}</h3><div class="dayIdeas">${ideas}</div>
- <small class="ideaNote">Ảnh minh họa. Chọn hoạt động để tìm địa điểm trên Google Maps.</small>
+ <small class="ideaNote">Ảnh AI minh họa hoạt động. Chọn một gợi ý để tìm địa điểm trên Google Maps.</small>
  ${localGuide(id)}${districtTrail(id)}${embeddedArea(area)}
  <div class="localLinks">${['Trạm xe buýt','Chợ','Bệnh viện','Siêu thị'].map(t=>mapLink(t+' gần '+place,t)).join('')}</div>
  <div id="campus"></div>
