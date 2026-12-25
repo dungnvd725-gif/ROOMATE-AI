@@ -3256,3 +3256,25 @@ body.legal main article{min-width:0;overflow-wrap:anywhere}
 .profileSheet>details{margin-block:16px;line-height:1.65}
 .profileSheet>details p{margin:6px 0 14px}
 .profileSheet>details+.primary{margin-top:6px}
+
+/* Short browser windows and landscape phones */
+@media(max-height:600px){
+ body .mailbox .mailGrid.reading{height:calc(100vh - 14px);height:calc(100dvh - 14px);min-height:265px;max-height:430px}
+ body .mailbox .mailGrid.reading .mailTop{padding:4px 9px;gap:6px}
+ body .mailbox .mailGrid.reading #msgs{padding:6px 12px;overflow-y:auto}
+ body .mailbox .mailGrid.reading .mailTools{padding:2px 9px;gap:2px 6px}
+ body .mailbox .mailGrid.reading #chat{padding:5px 9px max(6px,env(safe-area-inset-bottom))}
+ body .mailbox .mailGrid.reading .mailTools #mailStatus{font-size:12px;line-height:1.35}
+ body .mailbox:has(.reading) .rmTitle{background:none;padding:0;margin-bottom:8px}
+ body .mailbox:has(.reading) .rmTitle :is(p,.rmDrawing){display:none}
+ body .mailbox:has(.reading) .rmTitle h1{font-size:22px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ body .mailbox .mailGrid.reading .mailTop .peerName{min-width:0}
+ body .mailbox .mailGrid.reading .mailTools{flex-wrap:nowrap;min-width:0}
+ body .mailbox .mailGrid.reading #mailStatus{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:960px){
+ body .mailbox .mailGrid.reading :is(#chat input,#rmThreadFind){font-size:16px}
+ body .mailbox .mailGrid.reading :is(.mailTop,#chat,.mailTools){flex-shrink:0}
+}

@@ -2020,9 +2020,30 @@ function inbox(){
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
  (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn("nest","Sống chung","",p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
- if(p)messages(p)
+ if(p){
+   messages(p)
+   const input=$('#chat input')
+   input.addEventListener('focus',queueComposerCheck)
+   queueComposerCheck()
+ }
  counters()
 }
+// Keep the composer visible on short webviews, including the iOS keyboard resize.
+let composerFrame=0
+function queueComposerCheck(){
+ if(composerFrame)return
+ composerFrame=requestAnimationFrame(()=>{
+   composerFrame=0
+   const form=$('#chat'), viewport=window.visualViewport
+   if(!form||modal.open||(viewport&&viewport.scale>1.01))return
+   const bottom=viewport?viewport.height+viewport.offsetTop:innerHeight
+   if(!form.contains(document.activeElement)&&innerHeight>600)return
+   const delta=form.getBoundingClientRect().bottom-bottom+4
+   if(delta>1)window.scrollBy({top:Math.ceil(delta),behavior:'instant'})
+ })
+}
+window.visualViewport?.addEventListener('resize',queueComposerCheck)
+window.addEventListener('resize',queueComposerCheck)
 function messages(p){
  const el=$("#msgs")
  if(!el||!p||p.id!==activePeer)return
