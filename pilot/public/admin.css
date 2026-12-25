@@ -150,3 +150,17 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  @media(hover:hover){#workspace .buttons button:hover,#gate a:hover{transform:translateY(-2px);box-shadow:0 6px 12px #10423317}}
 }
 @media(prefers-reduced-motion:reduce){#workspace *,#gate,body:has(#workspace) dialog{animation:none!important;transition:none!important;scroll-behavior:auto}}
+
+@media screen{
+ #workspace :is(h1,h2,h3),#gate h2{font-family:var(--rm-heading);line-height:1.36;overflow-wrap:anywhere}
+ #workspace :is(p,label,small),#gate p{line-height:1.58;overflow-wrap:anywhere}
+ #workspace aside small,#workspace .scroll td button[data-user] small,#workspace .kpis small{font-size:var(--rm-meta);letter-spacing:.01em}
+ #workspace :is(th,td){line-height:1.5;font-variant-numeric:tabular-nums}
+ #workspace #range{row-gap:10px}
+}
+@media screen and (max-width:768px){
+ #workspace :is(input,select,textarea){font-size:1rem;min-width:0;max-width:100%}
+ #workspace :is(th,td,td button){font-size:var(--rm-note)}
+ #workspace nav button{line-height:1.45;white-space:normal}
+}
+

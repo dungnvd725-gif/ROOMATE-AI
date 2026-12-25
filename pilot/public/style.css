@@ -3361,3 +3361,42 @@ rm-place,rm-place .localPhoto{display:block;width:100%;height:100%;object-fit:co
 .livingLab h3 .llLabel,.livingLab p .llLabel{margin:3px 6px 3px 0}
 .livingLab .llClause .llLabel,.placeLead figcaption .llLabel{margin:3px 0 3px 6px}
 .livingLab .llClause p b{font-size:14px;color:#17665c}
+
+/* Shared Vietnamese typesetting */
+:root{--rm-body:"Manrope Variable",Arial,sans-serif;--rm-heading:"Be Vietnam Pro",var(--rm-body);--rm-note:.875rem;--rm-meta:.8125rem}
+body,body :is(button,input,select,textarea){font-family:var(--rm-body)}
+body :is(h1,h2,h3,h4){font-family:var(--rm-heading);font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
+body .rmIntro h1{line-height:1.2;letter-spacing:-.024em}
+body .rmTitle h1{line-height:1.32;letter-spacing:-.018em}
+body .rmTitle h1:after{display:none}
+body :where(main,dialog,footer) :is(p,li,small,label,summary){overflow-wrap:anywhere;word-break:normal}
+body :where(main,dialog) p{text-wrap:pretty}
+body :is(.rmTitle,.areaGuide,.livingLab,.nest,.passport,.homeWelcome,.hub,.stories,.welcome,.matchReport) p{line-height:1.62}
+body :is(.rmTitle,.placeLead,.livingLab,.nest,.dialogBar,.homeWelcome,.entry,.hub) :is(h2,h3){line-height:1.36}
+body :is(.wizard,.nest,.livingLab,.filterBox,#login,#recover) label{line-height:1.5}
+body :is(.wizard,.nest,.livingTools,.areaGuide,.matchReport,.livingLab,.entry,.hub) small{line-height:1.5}
+body :is(.livingTools,.dayIdeas,.hubRow) small{margin-top:4px;font-size:var(--rm-note)}
+body .districts .areaGrid button :is(small,.zoneLine){font-size:var(--rm-meta);line-height:1.5;text-wrap:pretty}
+body .districts .areaGrid button strong{font-family:var(--rm-heading);font-weight:700}
+body :is(.habitsList,.scoreBrief,.hubScore) span,body .pageSteps strong small,body .postDate>span{font-size:var(--rm-meta);line-height:1.5}
+body #fast label,body #try label{font-size:var(--rm-note);line-height:1.45}
+body .mailbox #msgs p{line-height:1.58;text-wrap:wrap}
+body .mailbox #msgs p time,body .mailbox .mailGrid .mailTools #mailStatus,body .mailbox .mailGrid.reading .mailTools #mailStatus{font-size:var(--rm-meta);line-height:1.45}
+body .llClause p,body .matchReport p{margin-block:6px 10px}
+body.legal main :is(p,li){max-width:74ch;line-height:1.75}
+body.legal main h2{margin-block:1.45em .5em}
+@media(max-width:768px){
+ body #fast :is(input,select),body .toolsRow>label select,body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=submit],[type=button]),select,textarea){font-size:1rem}
+ body :is(.wizard,.nest,.livingLab,.areaGuide,.matchReport,.passport,.hub,.homeWelcome) p{font-size:.9375rem}
+ body :is(.wizard,.nest,.livingLab,.areaGuide,.matchReport,.passport,.hub,.homeWelcome) small{font-size:var(--rm-note)}
+ body .rmTitle p{margin-top:8px;line-height:1.58;text-wrap:pretty}
+ body .rmArt>small,body .rmCaption small{font-size:var(--rm-meta);letter-spacing:.025em;white-space:normal}
+ body .rmSheetBar button[data-a=sheetJump],body .rmSheetBar .close{font-size:var(--rm-meta);line-height:1.38;white-space:normal}
+ body .livingTools button,body .hubRow,body .areaGuide .dayIdeas a{overflow-wrap:anywhere}
+ body .wizard .controls button,body .livingLab>button{line-height:1.48}
+}
+@media(max-width:360px){
+ body .rmIntro h1{font-size:clamp(1.875rem,9.5vw,2.125rem)}
+ body .districts .areaGrid button strong{font-size:1rem}
+}
+
