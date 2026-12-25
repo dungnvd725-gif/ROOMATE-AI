@@ -1982,7 +1982,7 @@ function room(id,rules=false){
  const head='<section class="nest" data-peer="'+p.id+'" data-version="'+(n.version||0)+'" data-rev="'+(n.rev||0)+'"><div class="nestCover"><h2>Sống chung</h2><b>Bạn và '+esc(p.name)+'</b></div><div class="nestTabs">'+action('nest','Việc nhà',rules?'':'chosen')+action('nestRules','Thỏa thuận',rules===true?'chosen':'')+action('nestLedger','Sổ chi',rules==='ledger'?'chosen':'')+'</div><article>'
  const tail='<div class="nestEnd">'+action("nestSync","Tải lại")+btn("nest","Đổi người")+'</div><small>Chỉ hai người cùng xem. Ngắt kết nối sẽ xóa bảng việc, sổ chi và thỏa thuận. Tránh ghi mật khẩu, giấy tờ hoặc thông tin ngân hàng.</small></article></section>'
  const board='<small>ĐÃ XONG '+completed+' / '+tasks.length+'</small><progress max="'+(tasks.length||1)+'" value="'+completed+'"></progress><h3>Việc nhà</h3>'+
- (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+(t.due?' — '+(!t.done&&t.due<todayVN()?'<b class="pastDue">Quá hạn</b> ':'Hạn ')+t.due.split('-').reverse().join('/'):'')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
+ (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+(t.due?'<br>'+(!t.done&&t.due<todayVN()?'<b class="pastDue">Quá hạn</b> ':'Hạn ')+t.due.split('-').reverse().join('/'):'')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
  '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><label>Hạn hoàn thành (tùy chọn)<input name="due" type="date" min="2000-01-01" max="2099-12-31"></label><div class="nestPick"><label>Phụ trách<select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select></label><button class="primary">Thêm việc</button></div></form>'+
  action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+'</small>','nestPeer')+
  '<div class="fitBox"><b>'+(n.livingTogether?'Cả hai xác nhận đang ở cùng':n.moved?'Bạn đã xác nhận đang ở cùng':'Hai bạn đã dọn vào ở cùng chưa?')+'</b><p>Tùy chọn. Khi cả hai đồng ý, hai bạn thấy trạng thái chung và cặp được tính trong thống kê tổng hợp. Có thể rút bất cứ lúc nào.</p>'+action(n.moved?'nestLeave':'nestMove',n.moved?'Rút xác nhận':'Tôi đã dọn vào ở cùng','outline')+'</div>'
@@ -2089,7 +2089,7 @@ function counters(){
  const button=header.querySelector('[data-a="'+a+'"]')
  if(button)button.innerHTML=t+countBadge(count)
  }
- document.title=(n+invites?'('+ (n+invites)+') ':'')+'RoommateMatch – Tìm bạn ở ghép tại Hà Nội'
+ document.title=(n+invites?'('+ (n+invites)+') ':'')+'Tìm bạn ở ghép tại Hà Nội cùng RoommateMatch'
 }
 const stamp=at=>new Date(at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
 function threadList(value=$('#rmThreadFind')?.value||''){

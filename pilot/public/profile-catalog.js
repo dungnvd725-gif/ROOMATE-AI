@@ -95,6 +95,8 @@ for(const item of SCHOOL_CAMPUSES){
  if(item.value==='Đại học Mỏ Địa chất')item.label='Trường Đại học Mỏ – Địa chất'
  if(item.value==='Đại học FPT Hà Nội')item.label='Trường Đại học FPT – Hòa Lạc'
  if(old!==item.label)item.aliases.push(old)
+ const display=item.label.replace(/ – (?!Địa chất)/g,', ')
+ if(display!==item.label){item.aliases.push(item.label);item.label=display}
 }
 export const NO_SCHOOL = "Đi làm";
 export const OTHER_SCHOOL = "Trường ngoài danh mục";

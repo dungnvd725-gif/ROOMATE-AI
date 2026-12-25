@@ -162,14 +162,14 @@ function inspect(id,f){
  const visibility=p.adminHidden?'restore':'hide',invites=p.inviteLimited?'allow':'limit'
  const action=p.state==='Đã khóa'?'unlock':'lock';
  dlg.innerHTML='<button id="close">Đóng ×</button><h2>'+name(id)+'</h2><p>#'+id.slice(0,8)+' / '+p.state+'</p>'+
- (f?'<p>Báo cáo từ '+name(f.by)+' — '+esc(f.reason)+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
+ (f?'<p>Báo cáo từ '+name(f.by)+'</p><p>'+esc(f.reason)+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
  '<h3>Lịch sử hoạt động</h3>'+table(['Ngày','Thao tác khác','Lọc','Homie AI'],p.history.map(([d,...v])=>[dt(d),...v]))+
  (id===D.self?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
  dlg.showModal();$('#close').onclick=()=>dlg.close();
  async function submit(type){
   const reason=$('#reason')?.value;
   if(type!=='resolve'&&!reason){$('#feedback').textContent='Chọn lý do trước khi tiếp tục.';return}
-  if(busy||!confirm(op[type]+' — '+p.name+' #'+id.slice(0,8)+'?'))return;
+  if(busy||!confirm(op[type]+'\n'+p.name+' #'+id.slice(0,8)+'?'))return;
   busy=true;
   try{await api('moderate',{op:type,to:id,reason,at:f?.at,by:f?.by});dlg.close()}
   catch(e){if($('#feedback'))$('#feedback').textContent=e.message;return}

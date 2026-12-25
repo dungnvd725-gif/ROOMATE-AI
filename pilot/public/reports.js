@@ -9,7 +9,7 @@ const options=(keys,sel)=>keys.map(k=>`<option value="${k}" ${k===sel?'selected'
 function chart(data,key){
   const max=Math.max(1,...data.map(r=>r[key]));
   return `<div class="plot" aria-label="${labels[key]} theo ngày">${data.map(r=>
-    `<div class="column" title="${date(r.date)} — ${num(r[key])}"><b>${num(r[key])}</b><i style="height:${115*r[key]/max}px"></i><small>${date(r.date).slice(0,5)}</small></div>`).join('')}</div>`;
+    `<div class="column" title="${date(r.date)}\n${num(r[key])}"><b>${num(r[key])}</b><i style="height:${115*r[key]/max}px"></i><small>${date(r.date).slice(0,5)}</small></div>`).join('')}</div>`;
 }
 function table(rows){
   return '<div class="rscroll" tabindex="0"><table><thead><tr>'+rows[0].map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';

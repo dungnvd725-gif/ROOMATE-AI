@@ -588,7 +588,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         {
             id: "habit-sleep",
             groupCode: "A",
-            sectionTitle: "Nhóm A – Giờ giấc sinh hoạt",
+            sectionTitle: "Giờ giấc sinh hoạt (nhóm A)",
             kind: "habit_tolerance",
             habitKey: "sleep",
         },
@@ -598,20 +598,20 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-late_freq",
             groupCode: "A",
-            sectionTitle: "Nhóm A – Nhịp thức khuya",
+            sectionTitle: "Nhịp thức khuya (nhóm A)",
             kind: "scenario",
             scenarioId: "late_freq",
             contextNote: sleep >= 4
-                ? "Bạn thường đi ngủ sau 0 giờ — cho biết tần suất thức khuya để tránh ghép nhầm người quá nhạy giấc."
+                ? "Bạn thường đi ngủ sau 0 giờ. Cho biết tần suất thức khuya để tránh ghép nhầm người quá nhạy giấc."
                 : sleep === 3
-                    ? "Bạn hay ngủ khoảng 23h–0h — nhịp thức khuya trong tuần của bạn thế nào?"
+                    ? "Bạn hay ngủ khoảng 23h–0h. Nhịp thức khuya trong tuần của bạn thế nào?"
                     : undefined,
         });
     }
     cards.push({
         id: "sc-noise_light",
         groupCode: "A",
-        sectionTitle: "Nhóm A – Ánh sáng và tiếng ồn lúc ngủ",
+        sectionTitle: "Ánh sáng và tiếng ồn lúc ngủ (nhóm A)",
         kind: "scenario",
         scenarioId: "noise_light",
         contextNote: sleep >= 1 && sleep <= 2
@@ -624,34 +624,34 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-noise_level",
         groupCode: "E",
-        sectionTitle: "Nhóm E – Tiếng ồn trong sinh hoạt",
+        sectionTitle: "Tiếng ồn trong sinh hoạt (nhóm E)",
         kind: "scenario",
         scenarioId: "noise_level",
     });
     cards.push({
         id: "sc-noise_cutoff",
         groupCode: "E",
-        sectionTitle: "Nhóm E – Khung giờ yên tĩnh",
+        sectionTitle: "Khung giờ yên tĩnh (nhóm E)",
         kind: "scenario",
         scenarioId: "noise_cutoff",
         contextNote: noiseLevel >= 4
             ? "Vì bạn hay dùng âm thanh khá rõ, hãy chốt khung giờ bạn chấp nhận tiếng ồn từ người ở cùng để công bằng cả hai chiều."
             : noiseLevel === 1
-                ? "Bạn sinh hoạt rất yên tĩnh — hãy chọn mốc giờ bạn muốn phòng hoàn toàn yên ắng."
+                ? "Bạn sinh hoạt rất yên tĩnh. Hãy chọn mốc giờ bạn muốn phòng hoàn toàn yên ắng."
                 : undefined,
     });
     // H & B. Nấu ăn, Bếp & Mùi thức ăn (liên kết nhánh)
     cards.push({
         id: "sc-cook_freq",
         groupCode: "H",
-        sectionTitle: "Nhóm H – Thói quen nấu nướng",
+        sectionTitle: "Thói quen nấu nướng (nhóm H)",
         kind: "scenario",
         scenarioId: "cook_freq",
     });
     cards.push({
         id: "habit-clean",
         groupCode: "B",
-        sectionTitle: "Nhóm B – Nhịp dọn dẹp bếp và đồ dùng",
+        sectionTitle: "Nhịp dọn dẹp bếp và đồ dùng (nhóm B)",
         kind: "habit_tolerance",
         habitKey: "clean",
         contextNote: cookFreq === 1
@@ -664,18 +664,18 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-kitchen_waste",
             groupCode: "B",
-            sectionTitle: "Nhóm B – Xử lý rác thực phẩm",
+            sectionTitle: "Xử lý rác thực phẩm (nhóm B)",
             kind: "scenario",
             scenarioId: "kitchen_waste",
             contextNote: cookFreq >= 4
-                ? "Nấu ăn thường xuyên rất dễ phát sinh mùi nếu để rác bếp qua đêm — bạn thường xử lý thế nào?"
+                ? "Nấu ăn thường xuyên rất dễ phát sinh mùi nếu để rác bếp qua đêm. Bạn thường xử lý thế nào?"
                 : undefined,
         });
     }
     cards.push({
         id: "sc-food_smell",
         groupCode: "H",
-        sectionTitle: "Nhóm H – Nhạy cảm mùi thức ăn",
+        sectionTitle: "Nhạy cảm mùi thức ăn (nhóm H)",
         kind: "scenario",
         scenarioId: "food_smell",
         contextNote: cookFreq === 1
@@ -686,14 +686,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-wc_clean_habit",
         groupCode: "J",
-        sectionTitle: "Nhóm J – Thói quen dùng nhà vệ sinh",
+        sectionTitle: "Thói quen dùng nhà vệ sinh (nhóm J)",
         kind: "scenario",
         scenarioId: "wc_clean_habit",
     });
     cards.push({
         id: "sc-wc_clean_freq",
         groupCode: "J",
-        sectionTitle: "Nhóm J – Tần suất cọ rửa WC",
+        sectionTitle: "Tần suất cọ rửa WC (nhóm J)",
         kind: "scenario",
         scenarioId: "wc_clean_freq",
         contextNote: wcHabit >= 3
@@ -704,7 +704,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-ac_usage",
         groupCode: "F",
-        sectionTitle: "Nhóm F – Sử dụng điều hòa",
+        sectionTitle: "Sử dụng điều hòa (nhóm F)",
         kind: "scenario",
         scenarioId: "ac_usage",
     });
@@ -712,7 +712,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-ac_sleep_temp",
             groupCode: "F",
-            sectionTitle: "Nhóm F – Nhiệt độ điều hòa khi ngủ",
+            sectionTitle: "Nhiệt độ điều hòa khi ngủ (nhóm F)",
             kind: "scenario",
             scenarioId: "ac_sleep_temp",
             contextNote: acUsage >= 4
@@ -723,18 +723,18 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-ac_temp",
         groupCode: "F",
-        sectionTitle: "Nhóm F – Chia tiền điện mùa nóng",
+        sectionTitle: "Chia tiền điện mùa nóng (nhóm F)",
         kind: "scenario",
         scenarioId: "ac_temp",
         contextNote: acUsage === 1
-            ? "Bạn ít dùng điều hòa — hãy chọn cách chia tiền điện công bằng nếu người ở cùng bật nhiều vào mùa nóng."
+            ? "Bạn ít dùng điều hòa. Hãy chọn cách chia tiền điện công bằng nếu người ở cùng bật nhiều vào mùa nóng."
             : undefined,
     });
     // C. Tần suất có khách & Ranh giới
     cards.push({
         id: "habit-guests",
         groupCode: "C",
-        sectionTitle: "Nhóm C – Tần suất có khách",
+        sectionTitle: "Tần suất có khách (nhóm C)",
         kind: "habit_tolerance",
         habitKey: "guests",
     });
@@ -742,7 +742,7 @@ export function buildAdaptiveFlow(profile, lifestyle) {
         cards.push({
             id: "sc-guest_notice",
             groupCode: "C",
-            sectionTitle: "Nhóm C – Thông báo khi có khách",
+            sectionTitle: "Thông báo khi có khách (nhóm C)",
             kind: "scenario",
             scenarioId: "guest_notice",
             contextNote: guests >= 4
@@ -753,17 +753,17 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-overnight",
         groupCode: "C",
-        sectionTitle: "Nhóm C – Khách ngủ qua đêm",
+        sectionTitle: "Khách ngủ qua đêm (nhóm C)",
         kind: "scenario",
         scenarioId: "overnight",
         contextNote: guests === 1
-            ? "Bạn hầu như không mời khách — hãy chốt rõ ranh giới nếu bạn cùng phòng muốn mời người ngủ lại."
+            ? "Bạn hầu như không mời khách. Hãy chốt rõ ranh giới nếu bạn cùng phòng muốn mời người ngủ lại."
             : undefined,
     });
     cards.push({
         id: "sc-partner_visit",
         groupCode: "C",
-        sectionTitle: "Nhóm C – Người yêu / Bạn thân ghé phòng",
+        sectionTitle: "Người yêu / Bạn thân ghé phòng (nhóm C)",
         kind: "scenario",
         scenarioId: "partner_visit",
     });
@@ -771,25 +771,25 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-allergy_health",
         groupCode: "D",
-        sectionTitle: "Nhóm D – Dị ứng và giới hạn sức khỏe",
+        sectionTitle: "Dị ứng và giới hạn sức khỏe (nhóm D)",
         kind: "scenario",
         scenarioId: "allergy_health",
     });
     cards.push({
         id: "habit-pets",
         groupCode: "D",
-        sectionTitle: "Nhóm D – Sinh hoạt với thú cưng",
+        sectionTitle: "Sinh hoạt với thú cưng (nhóm D)",
         kind: "habit_tolerance",
         habitKey: "pets",
         contextNote: allergy === 2
-            ? "Bạn đã chọn dị ứng lông chó/mèo — hệ thống đã tự gợi ý ranh giới “Không ở cùng thú cưng” giúp bạn."
+            ? "Bạn đã chọn dị ứng lông chó/mèo. Hệ thống đã tự gợi ý ranh giới “Không ở cùng thú cưng” giúp bạn."
             : undefined,
     });
     if (allergy !== 2) {
         cards.push({
             id: "sc-pet_attitude",
             groupCode: "D",
-            sectionTitle: "Nhóm D – Sống chung với thú cưng người khác",
+            sectionTitle: "Sống chung với thú cưng người khác (nhóm D)",
             kind: "scenario",
             scenarioId: "pet_attitude",
         });
@@ -798,14 +798,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-share_personal",
         groupCode: "G",
-        sectionTitle: "Nhóm G – Chia sẻ đồ dùng cá nhân",
+        sectionTitle: "Chia sẻ đồ dùng cá nhân (nhóm G)",
         kind: "scenario",
         scenarioId: "share_personal",
     });
     cards.push({
         id: "sc-accept_sharing",
         groupCode: "G",
-        sectionTitle: "Nhóm G – Đồ vật chấp nhận dùng chung",
+        sectionTitle: "Đồ vật chấp nhận dùng chung (nhóm G)",
         kind: "scenario",
         scenarioId: "accept_sharing",
     });
@@ -813,14 +813,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-common_space_freq",
         groupCode: "I",
-        sectionTitle: "Nhóm I – Dùng không gian chung",
+        sectionTitle: "Dùng không gian chung (nhóm I)",
         kind: "scenario",
         scenarioId: "common_space_freq",
     });
     cards.push({
         id: "sc-space_split",
         groupCode: "I",
-        sectionTitle: "Nhóm I – Phân chia không gian",
+        sectionTitle: "Phân chia không gian (nhóm I)",
         kind: "scenario",
         scenarioId: "space_split",
     });
@@ -828,21 +828,21 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-conflict_react",
         groupCode: "K",
-        sectionTitle: "Nhóm K – Cách xử lý khi có bất đồng",
+        sectionTitle: "Cách xử lý khi có bất đồng (nhóm K)",
         kind: "scenario",
         scenarioId: "conflict_react",
     });
     cards.push({
         id: "sc-feedback_pref",
         groupCode: "K",
-        sectionTitle: "Nhóm K – Cách muốn được góp ý",
+        sectionTitle: "Cách muốn được góp ý (nhóm K)",
         kind: "scenario",
         scenarioId: "feedback_pref",
     });
     cards.push({
         id: "sc-money_style",
         groupCode: "K",
-        sectionTitle: "Nhóm K – Phong cách chia và nhắc tiền",
+        sectionTitle: "Phong cách chia và nhắc tiền (nhóm K)",
         kind: "scenario",
         scenarioId: "money_style",
     });
@@ -850,14 +850,14 @@ export function buildAdaptiveFlow(profile, lifestyle) {
     cards.push({
         id: "sc-privacy_need",
         groupCode: "L",
-        sectionTitle: "Nhóm L – Mức độ riêng tư cá nhân",
+        sectionTitle: "Mức độ riêng tư cá nhân (nhóm L)",
         kind: "scenario",
         scenarioId: "privacy_need",
     });
     cards.push({
         id: "sc-interaction_want",
         groupCode: "L",
-        sectionTitle: "Nhóm L – Mức độ tương tác mong muốn",
+        sectionTitle: "Mức độ tương tác mong muốn (nhóm L)",
         kind: "scenario",
         scenarioId: "interaction_want",
     });
@@ -902,13 +902,13 @@ export function checkProfileConsistency(input, lifestyle) {
         if (mentionsLate && typeof sleep === "number" && sleep <= 2) {
             warnings.push({
                 field: "habits.sleep",
-                message: "Phần giới thiệu có nhắc chuyện thức khuya, nhưng mục Giờ ngủ đang chọn trước 23h — xem lại để ghép đỡ lệch nhịp nhé.",
+                message: "Phần giới thiệu có nhắc chuyện thức khuya, nhưng mục Giờ ngủ đang chọn trước 23h. Xem lại để ghép đỡ lệch nhịp nhé.",
             });
         }
         else if (mentionsEarly && typeof sleep === "number" && sleep >= 4) {
             warnings.push({
                 field: "habits.sleep",
-                message: "Phần giới thiệu ghi bạn ngủ sớm, nhưng mục Giờ ngủ đang chọn sau 0h — kiểm tra lại cho khớp nhé.",
+                message: "Phần giới thiệu ghi bạn ngủ sớm, nhưng mục Giờ ngủ đang chọn sau 0h. Kiểm tra lại cho khớp nhé.",
             });
         }
         const mentionsOwnPet = /(?:có\s*nuôi|đang\s*nuôi|nuôi\s*(?:1|một|hai)?\s*(?:bé|em|con)\s*(?:mèo|chó))/i.test(bio);
@@ -948,38 +948,38 @@ export function checkProfileConsistency(input, lifestyle) {
     if (lifestyle?.overnight === 1 && lifestyle?.partner_visit === 3) {
         warnings.push({
             field: "lifestyle.partner_visit",
-            message: "Bạn chọn “Không có khách qua đêm” nhưng lại chọn “Thoải mái ghé chơi cuối tuần” ở mục bạn thân và người yêu — xem lại cho đồng nhất nhé.",
+            message: "Bạn chọn “Không có khách qua đêm” nhưng lại chọn “Thoải mái ghé chơi cuối tuần” ở mục bạn thân và người yêu. Xem lại cho đồng nhất nhé.",
         });
     }
     else if (guests === 1 && lifestyle?.partner_visit === 3) {
         warnings.push({
             field: "lifestyle.partner_visit",
-            message: "Mục Khách tới phòng đang chọn “Hầu như không mời”, nhưng mục bạn thân và người yêu lại khá thoải mái — cân nhắc chốt rõ ranh giới để tránh lệch kỳ vọng.",
+            message: "Mục Khách tới phòng đang chọn “Hầu như không mời”, nhưng mục bạn thân và người yêu lại khá thoải mái. Cân nhắc chốt rõ ranh giới để tránh lệch kỳ vọng.",
         });
     }
     // Các kiểm tra chéo từ bộ câu hỏi chuyên sâu A–L
     if (typeof sleep === "number" && sleep <= 2 && (lifestyle?.late_freq ?? 0) >= 4) {
         warnings.push({
             field: "lifestyle.late_freq",
-            message: "Bạn chọn giờ ngủ trước 23h nhưng lại chọn thức khuya 5–7 ngày/tuần — kiểm tra lại cho sát thực tế nhé.",
+            message: "Bạn chọn giờ ngủ trước 23h nhưng lại chọn thức khuya 5–7 ngày/tuần. Kiểm tra lại cho sát thực tế nhé.",
         });
     }
     if (lifestyle?.allergy_health === 2 && (input.pets === true || (input.tolerances?.pets?.[1] ?? 0) >= 4)) {
         warnings.push({
             field: "lifestyle.allergy_health",
-            message: "Bạn khai dị ứng lông động vật nhưng ranh giới thú cưng vẫn đang cho phép ở cùng thú cưng — nên bật “Không ở cùng thú cưng” để lọc an toàn.",
+            message: "Bạn khai dị ứng lông động vật nhưng ranh giới thú cưng vẫn đang cho phép ở cùng thú cưng. Nên bật “Không ở cùng thú cưng” để lọc an toàn.",
         });
     }
     if (lifestyle?.allergy_health === 4 && input.smoking === true) {
         warnings.push({
             field: "lifestyle.allergy_health",
-            message: "Bạn chọn nhạy cảm với khói thuốc/mùi nhưng mục “Tôi có hút thuốc” vẫn đang bật — kiểm tra lại nhé.",
+            message: "Bạn chọn nhạy cảm với khói thuốc/mùi nhưng mục “Tôi có hút thuốc” vẫn đang bật. Kiểm tra lại nhé.",
         });
     }
     if ((lifestyle?.noise_level ?? 0) >= 4 && (lifestyle?.noise_cutoff ?? 6) <= 3) {
         warnings.push({
             field: "lifestyle.noise_level",
-            message: "Bạn hay dùng loa lớn/gây ồn ban đêm nhưng chỉ chấp nhận người ở cùng tạo tiếng ồn trước 21h — nên trao đổi kỹ quy ước tai nghe.",
+            message: "Bạn hay dùng loa lớn/gây ồn ban đêm nhưng chỉ chấp nhận người ở cùng tạo tiếng ồn trước 21h. Nên trao đổi kỹ quy ước tai nghe.",
         });
     }
     return warnings;

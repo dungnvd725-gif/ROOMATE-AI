@@ -43,7 +43,7 @@ if (location.search === "?speedcheck=1") {
       "Mã đo " + (window.sil ? "đã khởi chạy" : "chưa xác nhận"),
       "API hỗ trợ " + (metrics.join(", ") || "chưa rõ"),
       "Số chỉ số qua bộ lọc " + state.count,
-      "Gửi số liệu — " + status,
+      "Gửi số liệu (" + status + ")",
       "Chuyển sang tab khác rồi quay lại để xem kết quả."
     ].join("\n");
   }
