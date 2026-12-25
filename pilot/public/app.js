@@ -1420,7 +1420,7 @@ function password(fresh = false) {
   return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
 }
 function loginForm() {
-  return `<form id="login"><h2>Đăng nhập</h2>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
+  return `<form id="login"><div class="welcome"><div><h2>Đăng nhập</h2><p>Chào mừng bạn trở lại!</p></div>${memberDrawing("profile")}</div>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
 ${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") : ""}
 <div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div></form>`;
 }
@@ -1587,7 +1587,7 @@ function form(type) {
  ${join ? '<div class="notice">Bản thử nghiệm. '+policyLink('dieu-khoan','Điều khoản sử dụng')+' và '+policyLink('rieng-tu','Chính sách quyền riêng tư')+'</div><label><input name="terms" type="checkbox" required> Tôi đủ 18 tuổi và đã đọc điều khoản thử nghiệm.</label><label><input name="consent" type="checkbox" required> Tôi đồng ý để RoommateMatch lưu và xử lý thông tin đăng nhập nhằm tạo và bảo vệ tài khoản.</label><label><input type="checkbox" name="matchConsent" required> Tôi đồng ý dùng hồ sơ và lựa chọn sinh hoạt để tính điểm và chia sẻ với thành viên theo cài đặt hiển thị. Tôi có thể rút lại trong Tài khoản.</label>' : ""}`,
     ],
   ];
-  return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
+  return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => join ? `<button type="button" data-a="step" data-id="${i}" aria-label="Bước ${i+1}, ${esc(t)}" ${i?'disabled':'class="current" aria-current="step"'}>${i+1}</button>` : btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
  ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2>${html}</section>`).join("")}
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
@@ -1670,6 +1670,10 @@ function advance(f, next) {
   f.querySelectorAll(".progress button").forEach((el, j) => {
     el.classList.toggle("current", j <= next);
     el.disabled = j > next;
+    if(f.id==="join"){
+      if(j===next) el.setAttribute("aria-current","step");
+      else el.removeAttribute("aria-current");
+    }
   });
   f.querySelector("[type=submit]").textContent =
     next === 4 ? (me ? "Lưu thay đổi" : "Tạo hồ sơ và tìm bạn") : "Tiếp tục";
@@ -1763,6 +1767,15 @@ function open(html, withGoogle = true) {
   clearChallenge();
   const closeButton=btn("close", "Đóng ×", "close")
   modal.innerHTML = (html.includes('id="muop"')?closeButton:'<div class="dialogBar">'+closeButton+'</div>') + html;
+  const auth = modal.querySelector('#login,#join,#recover');
+  if(auth){
+    const brand=document.createElement('span');
+    brand.className='authBrand';
+    brand.textContent=auth.id==='join'?'Tạo tài khoản':'RoommateMatch';
+    modal.querySelector('.dialogBar').prepend(brand);
+    modal.setAttribute('aria-label',auth.id==='join'?'Tạo tài khoản':auth.querySelector('h2').textContent);
+    modal.scrollTop=0;
+  }else modal.removeAttribute('aria-label');
   if (!modal.open) modal.showModal();
   stashInputs();
   if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto)}

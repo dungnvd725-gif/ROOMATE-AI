@@ -3016,3 +3016,50 @@ body header .tabs button.active{border-radius:15px;background:#e4f5ec;color:#005
  .rmShortcuts button:hover,.hub .hubFoot button:hover{transform:translateY(-2px)}}
  .rmShortcuts button:active,.mailbox #chat button:active,.hub .hubFoot button:active{transform:scale(.97)}
 }
+
+/* Account dialogs */
+body dialog:has(> :is(#login,#join,#recover)){
+ --pad:clamp(17px,4vw,30px);
+ padding:0 var(--pad) var(--pad);border-radius:24px;max-height:94dvh;
+ box-shadow:0 26px 85px #032f2d42;background:white;scroll-padding-block:74px 90px
+}
+body dialog:has(> :is(#login,#recover)){width:min(474px,95vw)}
+dialog:has(> :is(#login,#join,#recover))::backdrop{background:#052f32a6}
+dialog .dialogBar:has(.authBrand){margin:0 calc(-1 * var(--pad)) 16px;padding:10px var(--pad);align-items:center;justify-content:space-between;gap:4px;border-color:#e1eee7}
+.authBrand{display:flex;gap:8px;align-items:center;color:#064f47;font-size:16px;font-weight:800;letter-spacing:-.035em}
+.authBrand:before{content:"";width:30px;height:30px;background:url(/logo.svg) no-repeat center/contain}
+#login .welcome,#join .stage h2,#recover h2{background:radial-gradient(ellipse at top right,#ffebce,transparent 53%),linear-gradient(120deg,#d9f2e8,#f2faee);border-radius:19px;padding:16px 18px;margin:0 0 18px}
+#login .welcome{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#login .welcome .rmDrawing{width:30%;height:auto;max-width:114px}
+#login .welcome h2,#join .stage h2,#recover h2{font-size:clamp(22px,5.4vw,29px);letter-spacing:-.025em;color:#123f38;line-height:1.28}
+#login .welcome h2{margin:0}
+#login .welcome p{font-size:14px;line-height:1.45;margin:4px 0 0;color:#365d53}
+#login h2:after,#join h2:after,#recover h2:after{content:"";display:inline-block;border-radius:50%;background:#f58250;width:.21em;height:.21em;margin-left:3px}
+dialog :is(#login,#join,#recover) :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,textarea){border-radius:13px;font-size:16px;scroll-margin-block:8px}
+dialog :is(#login,#join,#recover) :is(input,textarea,select,button):focus-visible{outline:3px solid #008570;outline-offset:2px}
+dialog :is(#login,#join,#recover) :is(.primary,.alt){border-radius:28px;min-height:48px}
+#login .spread{gap:4px;justify-content:space-between}
+#login .spread button{padding:8px 3px;min-height:44px;font-size:14px}
+#join .progress{gap:7px;margin:0 0 14px}
+#join .progress button{border-radius:15px;min-height:44px;background:#eef6f2;color:#446259}
+#join .progress .current{background:#d6f2e5;color:#05574c}
+#join .progress [aria-current=step]{background:#00665a;color:white;box-shadow:0 4px 10px #00665a26}
+#join .stage>small:first-child{display:block;margin:0 0 6px;color:#006457;font-weight:750}
+#join .controls{z-index:3;padding:10px 0 max(10px,env(safe-area-inset-bottom));border-color:#dcece5}
+#join .controls button{min-height:46px}
+@media(max-width:540px){
+ body dialog:has(> :is(#login,#recover,#join)){width:calc(100vw - 16px);max-width:none;border-radius:20px;max-height:calc(100dvh - 16px);--pad:16px}
+ .authBrand{font-size:15px;gap:5px}
+ .authBrand:before{width:24px}
+ .authBrand+.close{font-size:14px;padding:7px 11px}
+ #login .welcome,#join .stage h2,#recover h2{padding:13px}
+ #join .pairs{grid-template-columns:minmax(0,1fr)}
+ #join .controls [data-a=prev]{white-space:nowrap}
+}
+@media(max-height:500px){dialog .dialogBar:has(.authBrand),#join .controls{position:static}}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]:has(.authBrand),#join .stage:not([hidden]){animation:rmIn .22s ease-out}
+ #join .progress button,dialog:has(.authBrand) :is(.primary,.alt,.close){transition:transform .16s ease,background-color .2s ease,box-shadow .2s ease}
+ dialog:has(.authBrand) button:active{transform:scale(.98)}
+}
+@media(prefers-reduced-motion:reduce){dialog:has(.authBrand),dialog:has(.authBrand) *{animation:none!important;transition:none!important;scroll-behavior:auto}}

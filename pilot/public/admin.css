@@ -94,3 +94,59 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 #workspace aside{overflow:auto}
 .trafficLink{margin-top:18px;background:#07544e;color:#fff;font-weight:700}
 @media(max-width:600px){#workspace #view .kpis{gap:9px}#workspace #view .kpis section{padding:13px;min-width:0;font-size:14px}}
+
+@media screen{
+ body:has(#workspace){background:linear-gradient(160deg,#eef8f2,#fafcf9 780px);color:#133f38;min-height:100dvh;display:flow-root}
+ #gate{margin:clamp(24px,15vh,150px) auto;padding:34px 22px;width:min(440px,94%);border:1px solid #daebe4;border-radius:26px;background:radial-gradient(ellipse at top right,#ffedcf,transparent 42%),linear-gradient(#def6ed,white 74%);box-shadow:0 14px 50px #0c443813}
+ #gate h2{font-size:clamp(21px,5vw,26px);line-height:1.4;margin:16px auto 24px;max-width:21ch}
+ #gate a{display:inline-flex;justify-content:center;align-items:center;background:#006457;color:white;border-radius:32px;text-decoration:none;padding:13px 21px;font-weight:750}
+ #workspace aside{background:linear-gradient(155deg,#073e39,#092e32);scrollbar-width:thin}
+ #workspace .logo img{background:white;padding:3px;border-radius:10px}
+ #workspace nav button{border-radius:14px;min-height:46px}
+ #workspace nav button[aria-pressed=true]{background:#d9f4e7;color:#054c41;box-shadow:none;font-weight:800}
+ #workspace nav button[aria-pressed=true]::after{content:"";width:7px;height:7px;border-radius:50%;margin-left:auto;background:#ee7748}
+ #workspace .top{background:radial-gradient(ellipse at right top,#ffe7c6,transparent 50%),linear-gradient(115deg,#d6f3e7,#f5faef);padding:clamp(16px,2vw,26px);border-radius:23px;gap:16px}
+ #workspace .top>div:first-child{display:flex;flex-direction:column-reverse;gap:6px}
+ #workspace h1{color:#103e37;margin:0;font-size:clamp(25px,3vw,38px)}
+ #workspace h1:after{content:"";display:inline-block;background:#f58250;width:.2em;height:.2em;margin-left:3px;border-radius:50%}
+ #stamp{color:#396158;letter-spacing:0;line-height:1.5}
+ #workspace :is(input,select,button){min-height:44px;border-radius:13px}
+ #workspace .buttons button,#workspace #backup{border-radius:25px;font-size:14px;padding:9px 14px}
+ #workspace #range{background:white;padding:12px;border:1px solid #dfebe5;border-radius:19px;margin:16px 0 10px}
+ #workspace #range :is(select,input){min-width:0;flex:auto;font-size:16px}
+ #workspace :is(.scroll,.columns){overscroll-behavior-inline:contain}
+ #workspace #view section{border-radius:19px;border-color:#dbeae3;box-shadow:0 5px 20px #123b3407}
+ #workspace #view .kpis section{border-top-color:#007765}
+ #workspace #view .kpis section:nth-child(3){border-top-color:#f58250;background:linear-gradient(150deg,#fff6eb,white)}
+ #workspace #view h3{line-height:1.4;color:#123f38}
+ #workspace :focus-visible,#gate a:focus-visible{outline:3px solid #dc642f;outline-offset:2px}
+}
+@media screen and (max-width:900px){
+ #workspace aside{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 12px 5px;border-radius:0 0 20px 20px}
+ #workspace .logo{font-size:clamp(14px,4vw,19px);gap:6px;padding:0}
+ #workspace .home{position:static;min-height:44px;padding:6px}
+ #workspace nav{grid-column:1/-1;gap:6px;margin-top:8px;scrollbar-width:thin;scrollbar-color:#8bbab0 transparent}
+ #workspace nav button{padding:10px 13px;font-size:14px}
+ #workspace main{padding:14px 12px}
+ #workspace .controlsA :is(input,select){font-size:16px;max-width:100%;min-width:0}
+}
+@media screen and (max-width:600px){
+ #workspace .buttons,#workspace #range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+ #workspace .buttons button{padding:8px 4px}
+ #workspace #range :is(select,input,button){width:100%;max-width:100%;padding:7px 4px;font-size:16px}
+ #workspace #range :is(select,button){grid-column:1/-1}
+ #workspace #range{padding:9px}
+ #workspace #backup{width:100%;white-space:normal}
+ #workspace .controlsA :is(input,select){width:100%}
+ #workspace .kpis section{overflow-wrap:anywhere}
+ #workspace .kpis small{font-size:13px}
+ #workspace .top{gap:12px}
+}
+@media screen and (max-width:365px){#workspace #range input{grid-column:1/-1}}
+@media screen and (prefers-reduced-motion:no-preference){
+ #gate,#workspace .top,body:has(#workspace) dialog[open]{animation:rmIn .24s ease-out}
+ #workspace button,#gate a{transition:background-color .2s ease,transform .18s ease,box-shadow .2s ease}
+ #workspace button:active,#gate a:active{transform:scale(.98)}
+ @media(hover:hover){#workspace .buttons button:hover,#gate a:hover{transform:translateY(-2px);box-shadow:0 6px 12px #10423317}}
+}
+@media(prefers-reduced-motion:reduce){#workspace *,#gate,body:has(#workspace) dialog{animation:none!important;transition:none!important;scroll-behavior:auto}}
