@@ -3174,3 +3174,85 @@ body .resultsList .noResults{padding:clamp(20px,4vw,36px);border-radius:22px;bac
  .districts .areaGrid,.districts .moreHanoi .areaGrid{grid-template-columns:minmax(0,1fr)}
  .districts .moreHanoi .areaGrid button:last-child:nth-child(odd){width:100%}
 }
+
+/* Keep the auth header independent of the legacy landing banner. */
+#login .welcome{flex-direction:row;gap:12px}
+#login .welcome>div{min-width:0;padding:0;flex:1}
+#login .welcome>div:after{content:none}
+#login .welcome h2{font-size:clamp(21px,5vw,28px);text-wrap:balance}
+#login .welcome .rmDrawing{width:28%;flex:none}
+#login .welcome p{line-height:1.55;text-wrap:pretty}
+body .rmArt{min-width:0;overflow:hidden}
+body .rmArt h2{overflow-wrap:anywhere;text-wrap:balance}
+body .rmGuide .rmArt svg{max-width:100%;margin-inline:0}
+body .rmSteps,body .rmSteps details,body .rmSteps summary{min-width:0;overflow-wrap:anywhere}
+body .perk{padding-bottom:54px}
+body .perk i{width:58px;bottom:0;right:5px}
+body .perk small{line-height:1.5;margin-top:4px}
+body .rmChoice{
+ position:relative;display:flex;align-items:center;box-sizing:border-box;
+ width:100%;min-width:0;min-height:46px;padding:10px 32px 10px 12px;
+ margin-top:6px;border-radius:12px;border:1px solid #b9d3c9;
+ background:#fff;color:#183f38;font-size:16px;line-height:1.45;font-weight:550;
+ text-align:left;white-space:normal;overflow-wrap:anywhere
+}
+.rmChoice:after{content:"";position:absolute;right:13px;top:calc(50% - 6px);width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.rmChoice.isDisabled{color:#536a63;background:#eef4f1}
+.rmChoice:focus-within{outline:2px solid #087965;outline-offset:2px}
+body .wizard .stage .rmChoice select,body #filters fieldset .rmChoice select,body .toolsRow .rmChoice #sortBy{
+ position:absolute;inset:0;width:100%;height:100%;max-width:100%;min-height:0;opacity:0;
+ padding:0;margin:0;cursor:pointer;font-size:16px
+}
+body .toolsRow>label .rmChoice{margin:0;min-height:48px;font-weight:700;color:#07594f}
+body .toolsRow>label{min-width:0}
+body .wizard .stage details>summary,.profileSheet details>summary,dialog.faq summary,dialog details>summary{
+ min-height:44px;line-height:1.5;padding-block:10px;overflow-wrap:anywhere
+}
+body .wizard .controls{gap:10px;align-items:stretch}
+body .wizard .controls button{min-height:46px;white-space:normal;line-height:1.4}
+body .wizard :is(input,textarea,select){scroll-margin-block:92px}
+body .wizard :is(input,textarea,select):focus-visible{scroll-margin-bottom:100px}
+body :is(.hubInfo,.peerName,.passport,.entry,.sheetActions,.mailGrid,.profilePage,.settings,.legalBar,.legal article) :is(h2,h3,strong,p,a,button){overflow-wrap:anywhere}
+#mailList button>span:not(.pic){min-width:0;overflow:hidden}
+#mailList button .counter{flex:none}
+body .mailTop .peerName span{min-width:0;white-space:nowrap}
+body .mailTools #mailStatus{line-height:1.45;overflow-wrap:anywhere}
+body .mailbox #msgs p{white-space:pre-wrap;overflow-wrap:anywhere}
+body .mailbox #msgs p time{display:block;margin-top:4px;line-height:1.4}
+body [role="alert"]{pointer-events:none;overflow-wrap:anywhere;line-height:1.5;z-index:45;bottom:calc(18px + env(safe-area-inset-bottom))}
+body:has(.wizard,.mailbox) [role="alert"]{bottom:calc(90px + env(safe-area-inset-bottom))}
+body:has([role="alert"]:not([hidden])) .miuDock{visibility:hidden}
+body.legal main article{min-width:0;overflow-wrap:anywhere}
+.legal main h1,.legal main h2{line-height:1.35;text-wrap:balance}
+@media(max-width:1100px){
+ .miuDock .launcher span{display:none}
+ .miuDock .launcher,.miuDock .launcher:hover{padding:3px}
+ .miuDock .launcher img{width:42px}
+}
+@media(max-width:760px){
+ .legal aside{gap:5px}
+ .legal aside a,.legal nav>a,footer .legalBar a,footer .legalBar button[data-a=analyticsPrefs]{display:inline-flex;align-items:center;min-height:42px;line-height:1.45}
+ footer .legalBar{gap:4px 18px}
+ .legal main h1{font-size:clamp(26px,7vw,32px)}
+ .legal main h2{font-size:23px}
+ body .discoveryWorkspace .matches .toolsRow>label{grid-column:1/-1;width:100%}
+ body .discoveryWorkspace .matches .toolsRow .filterBox:not([open]){grid-column:1/-1}
+ body .discoveryWorkspace .matches .toolsRow .filterBox summary{width:100%;justify-content:center}
+ body .discoveryWorkspace .matches .toolsRow .viewSwitch{grid-column:1/-1}
+ body .discoveryWorkspace .matches .toolsRow{grid-template-columns:minmax(0,1fr)}
+ body .mailTools #mailStatus{font-size:12px}
+ body .hubInfo h3,body .identityDetails h3{line-height:1.4}
+ body .wizard .stage .rmChoice{font-size:15px}
+ body .wizard .stage .rmChoice select{font-size:16px}
+ body .dialogBar{gap:6px}
+}
+@media(max-width:359px){
+ #login .welcome .rmDrawing{display:none}
+ body .wizard .controls button{font-size:14px;padding-inline:8px}
+}
+@media(forced-colors:active){
+ body .rmChoice{border-color:ButtonText}
+}
+.profileSheet>details{margin-block:16px;line-height:1.65}
+.profileSheet>details p{margin:6px 0 14px}
+.profileSheet>details+.primary{margin-top:6px}

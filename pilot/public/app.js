@@ -1320,6 +1320,7 @@ function discover(list,score,model){
  <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
 }
 
@@ -1597,6 +1598,21 @@ function form(type) {
  ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2>${html}</section>`).join("")}
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
+// Preserve native selection, validation, keyboard and form serialization.
+function wrapChoice(select){
+  let box=select.closest('.rmChoice');
+  if(!box){
+    box=document.createElement('span');
+    box.className='rmChoice';
+    const caption=document.createElement('span');
+    caption.setAttribute('aria-hidden','true');
+    select.before(box);
+    box.append(caption,select);
+    select.addEventListener('change',()=>wrapChoice(select));
+  }
+  box.firstElementChild.textContent=select.selectedOptions[0]?.textContent||'Chọn mục';
+  box.classList.toggle('isDisabled',select.disabled);
+}
 function advance(f, next) {
  if(next===1 && f.dataset.step==='0'){
  for(const el of f.querySelectorAll('.lookupField input')){
@@ -1672,6 +1688,7 @@ function advance(f, next) {
   f.dataset.step = next;
   stages[i].hidden = true;
   stages[next].hidden = false;
+  stages[next].querySelectorAll('select[name^="q_"]').forEach(wrapChoice);
   if (f.id === "join" && (i === 4 || next === 4)) mountChallenge(next === 4 && !f.googleToken ? f : null);
   f.querySelectorAll(".progress button").forEach((el, j) => {
     el.classList.toggle("current", j <= next);
@@ -1959,7 +1976,7 @@ function detail(id,trackView=true) {
        "."
      : "Hãy trao đổi thêm về chi phí chung và ngày chuyển đến."
  }</p>
- ${me ? "" : `<details><summary>Cách tính điểm</summary>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</details>`}
+ ${me ? "" : `<details><summary>Cách tính điểm</summary><p>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</p></details>`}
  ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}</div>`);
  const bar=modal.querySelector('.dialogBar');
  bar.classList.add('rmSheetBar');
