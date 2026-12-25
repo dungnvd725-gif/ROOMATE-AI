@@ -1,7 +1,7 @@
 import { SCORE_WEIGHTS, roundEven } from './match-score.js'
 import { scenarios } from './cohabitation.js'
 
-const rounds=[
+export const rounds=[
  ['rhythm','23:30','Giấc ngủ','Mai bạn thi sớm. Người cùng phòng còn một cuộc họp nhóm kéo dài 40 phút.',
  ['Ra ngoài gọi','Đeo tai nghe, nói nhỏ','Dời cuộc họp'],
  ['Sau 23h, gọi thoại ở nơi riêng an toàn ngoài phòng.','Sau 23h, dùng tai nghe và chỉ nói nhỏ khi cả hai đồng ý.','Hẹn nhóm trước 22h vào những hôm có người thi sớm.'],

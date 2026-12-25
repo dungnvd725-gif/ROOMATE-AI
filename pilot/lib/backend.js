@@ -9,7 +9,7 @@ export function withTestStore(sql,fn){return tests.run(sql,fn)}
 const writes=new AsyncLocalStorage();
 const queues=new Map();
 const single=new Set(['update','save','saveSearch','removeSearch','privacy','room','signal']);
-const pair=new Set(['message','invite','withdraw','decline','block','agreement','agree','house','flag']);
+const pair=new Set(['message','invite','withdraw','decline','block','agreement','agree','house','flag','duo']);
 const exclusive=Symbol('exclusive');
 export async function withMemberWrite(path,fn,scope){
  const sql=await client(path);

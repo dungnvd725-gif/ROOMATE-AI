@@ -1,3 +1,4 @@
+import {changeDuo,duoView,sweepDuos} from '../lib/duo.js'
 import {withMemberWrite,avatarMembers} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
@@ -591,6 +592,7 @@ export async function run(req, res, path) {
               if(u.audit)u.audit=u.audit.filter(a=>a.actor!==me.id);
               if (u.activity) delete u.activity[me.id];
               if (u.notes) delete u.notes[me.id];
+              if(u.duos)delete u.duos[me.id];
               u.saved = u.saved?.filter((i) => i !== me.id);
               u.sent = u.sent.filter((i) => i !== me.id);
               u.blocked = u.blocked.filter((i) => i !== me.id);
@@ -609,7 +611,8 @@ export async function run(req, res, path) {
           );
           const owner = me.id < u.id ? me : u,
             peer = owner === me ? u : me;
-          if(action==="flag") flag(me,u,b,now,check);
+          if(action==="duo")changeDuo(me,u,b,now,check);
+          else if(action==="flag") flag(me,u,b,now,check);
           else if (action === "agreement" || action === "agree" || action === "house") {
             check(
               me.sent.includes(u.id) && u.sent.includes(me.id),
@@ -671,6 +674,7 @@ export async function run(req, res, path) {
           } else if (action === "block") {
             me.blocked.push(u.id);
             if (owner.notes) delete owner.notes[peer.id];
+            if(owner.duos)delete owner.duos[peer.id];
           } else if (action === "invite") {
             check(!me.inviteLimited||u.sent.includes(me.id),"Quản trị viên đã tạm giới hạn gửi lời mời mới.",403);
             check(
@@ -687,6 +691,7 @@ export async function run(req, res, path) {
             me.sent = me.sent.filter((x) => x !== u.id);
             u.sent = u.sent.filter((x) => x !== me.id);
             if (owner.notes) delete owner.notes[peer.id];
+            if(owner.duos)delete owner.duos[peer.id];
           } else if (action === "decline") {
             check(!me.sent.includes(u.id));
             if(u.sent.includes(me.id)) track(u,me,"declines",now);
@@ -707,6 +712,7 @@ export async function run(req, res, path) {
       let due=false;
       if (action !== "read") {
         if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
+        sweepDuos(me,now);
         prune(old?.scoped?[me]:users,now);
         due=!old?.scoped&&!path.startsWith("checks/")&&archiveDue(users);
         if(due)users[0].archiveAttempt=now;
@@ -785,7 +791,7 @@ export async function run(req, res, path) {
               ...u.p,
               ...(b.pagedPhotos===true&&u.p.photo?{photo:true,avatarTag:avatarTag(u,token)}:{}),
               room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
-              note,
+              note, duo:sent&&received?duoView(me,u,now):undefined,
               saved: !!me.saved?.includes(u.id),
               id: u.id,
               sent,
@@ -794,7 +800,7 @@ export async function run(req, res, path) {
             };
           });
         if(action==="read"&&typeof b.pulse==="string"){
-          const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both]));
+          const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]));
           if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         }
         return res.json({

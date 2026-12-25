@@ -1222,19 +1222,20 @@ function turnStory(step){
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
 }
 function labCard(){
- return '<section class="labCard"><div><small>TRẢI NGHIỆM · 4 TÌNH HUỐNG</small><h3>Nếu mình ở cùng nhau?</h3><p>Thử đổi ưu tiên khi chấm điểm, nhập vai hai người và soạn thỏa thuận từ lựa chọn của bạn.</p>'+btn('livingLab','Thử sống chung →')+'</div><div class="llWindow" aria-hidden="true"><i></i><i></i><i></i></div></section>'
+ return '<section class="labCard"><div><small>TRẢI NGHIỆM · 4 TÌNH HUỐNG</small><h3>Nếu mình ở cùng nhau?</h3><p>Thử đổi ưu tiên khi chấm điểm, nhập vai hai người và soạn thỏa thuận từ lựa chọn của bạn.</p>'+'<div class="duoActions">'+btn('livingDuo','Chơi trên hai máy'+countBadge(duoCount()))+btn('livingLab','Thử trên một máy')+'</div>'+'</div><div class="llWindow" aria-hidden="true"><i></i><i></i><i></i></div></section>'
 }
-async function launchLab(id){
+function duoCount(){return people.filter(p=>paired(p)&&p.duo&&!p.duo.done&&p.duo.until>Date.now()+clockOffset).length}
+async function launchLab(id,remote=false){
  if(!me||paused)return note('Cần hồ sơ đang hoạt động để thử sống chung.')
  const owner=me.id
  open('<section class="livingLab"><p>Đang mở mô phỏng…</p></section>',false)
  const root=modal.querySelector('.livingLab')
  modal.addEventListener('close',()=>root.remove(),{once:true})
  try{
-  const {startLab}=await import('./living-lab.js')
+  const mode=remote?await import('./living-duo.js'):await import('./living-lab.js')
   if(!modal.open||!root.isConnected||me?.id!==owner)return
   const peers=people.filter(paired).sort((a,b)=>Number(b.id===id)-Number(a.id===id))
-  startLab({root,peers,score:match,escape:esc,save(person,lines){
+  function save(person,lines){
    const p=people.find(x=>x.id===person.id&&paired(x))
    if(!p||me?.id!==owner||paused)return 'Kết nối đã thay đổi. Hãy kiểm tra lại trước khi thêm nháp.'
    if((p.note?.version||0)!==(person.note?.version||0))return 'Có thỏa thuận mới. Hãy xem lại trước khi thêm nội dung.'
@@ -1245,7 +1246,18 @@ async function launchLab(id){
    drafts.set(key,next)
    room(p.id,true)
    $('#agreement textarea')?.focus()
-  }})
+  }
+  if(remote){
+   const send=async payload=>{
+    if(!me||me.id!==owner||paused)throw Error('Phiên đăng nhập đã đổi.')
+    await request('duo',payload)
+    counters()
+   }
+   mode.duoPanel({root,peers:()=>people.filter(paired),escape:esc,stamp,now:()=>Date.now()+clockOffset,send,draft:save,refresh:async()=>{
+    if(!await pollMail(false,true))throw Error('Chưa cập nhật được.')
+   }})
+  }else mode.startLab({root,peers,score:match,escape:esc,save})
+
  }catch{if(root.isConnected)root.textContent='Chưa mở được mô phỏng. Hãy đóng và thử lại khi mạng ổn định.'}
 }
 function livingTools(){
@@ -2069,8 +2081,11 @@ function unread(p,mark=false){
 }
 const countBadge=n=>n?'<b class="counter">'+n+'</b>':''
 function counters(){
+ const duo=$('.duoActions [data-a=livingDuo]')
+ if(duo)duo.innerHTML='Chơi trên hai máy'+countBadge(duoCount())
+ $('.livingLab')?.dispatchEvent(new Event('pairupdate'))
  const n=threads().reduce((n,p)=>n+unread(p),0), invites=people.filter(p=>p.received&&!p.sent).length
- for(const [a,t,count] of [['inbox','Tin nhắn',n],['connections','Kết nối',invites]]){
+ for(const [a,t,count] of [['inbox','Tin nhắn',n],['connections','Kết nối',invites],['living','Sống chung',duoCount()]]){
  const button=header.querySelector('[data-a="'+a+'"]')
  if(button)button.innerHTML=t+countBadge(count)
  }
@@ -2138,7 +2153,7 @@ function messages(p){
  el.onscroll=mark;mark()
 }
 function signature(list){
- return JSON.stringify(list.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both]))
+ return JSON.stringify(list.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]))
 }
 async function pollMail(force=false,full=false){
  if(!me||document.hidden||pollBusy||checking||paused)return
@@ -2151,6 +2166,7 @@ async function pollMail(force=false,full=false){
  if(!res.ok||data.draftKey!==key){if(res.status===401||res.ok&&data.draftKey!==key)location.reload();return}
  if(!data.unchanged){
  const old=new Map(people.map(p=>[p.id,p]))
+ if(data.paused&&$('.livingLab'))modal.close()
  if(full&&page==='connections'&&data.paused!==undefined)paused=!!data.paused
  const restricted=hiddenByAdmin!==!!data.hiddenByAdmin||limited!==!!data.limited
  hiddenByAdmin=!!data.hiddenByAdmin;limited=!!data.limited
@@ -2181,6 +2197,7 @@ async function pollMail(force=false,full=false){
  counters()
  if($('#mailStatus'))$('#mailStatus').textContent='Đã cập nhật '+stamp(Date.now())
  if(force)note('Đã cập nhật hộp thư.')
+ return true
  }catch{if($('#mailStatus'))$('#mailStatus').textContent='Đang kết nối lại…'}
  finally{pollBusy=false}
 }
@@ -2453,6 +2470,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='livingDuo')return launchLab('',true)
   if(a==='livingLab')return launchLab(b.dataset.id)
   if(a==='goMatches'){
     filtersOpen=false;
