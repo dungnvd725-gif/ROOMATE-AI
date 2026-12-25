@@ -3063,3 +3063,83 @@ dialog :is(#login,#join,#recover) :is(.primary,.alt){border-radius:28px;min-heig
  dialog:has(.authBrand) button:active{transform:scale(.98)}
 }
 @media(prefers-reduced-motion:reduce){dialog:has(.authBrand),dialog:has(.authBrand) *{animation:none!important;transition:none!important;scroll-behavior:auto}}
+
+/* Discovery, advanced criteria and profile navigation */
+main:has(.discoveryWorkspace){background:linear-gradient(#edf8f2 420px,#fff 1150px)}
+.discoveryWorkspace .finder .findTop h2,.resultsList h2,.rmCompare{color:#103f38;letter-spacing:-.024em}
+.discoveryWorkspace .finder .findTop h2:after,.rmCompare:after{content:"";display:inline-block;width:.21em;height:.21em;margin-left:3px;border-radius:50%;background:#f58250}
+.discoveryWorkspace .finder .toSaved,.discoveryWorkspace .tags button,.discoveryWorkspace .presets button{border-radius:99px;min-height:40px}
+.discoveryWorkspace .matches .toolsRow{border-block:1px solid #d9e9e2;padding:14px 0;align-items:start}
+.discoveryWorkspace .matches .filterBox summary{border-radius:16px;max-width:100%;height:auto;min-height:46px;cursor:pointer}
+.discoveryWorkspace .filterBox summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 4px 4px 6px}
+.discoveryWorkspace .filterBox[open] summary:after{transform:rotate(225deg);margin-block:4px 0}
+.discoveryWorkspace .toolsRow .filterBox[open] #filters{display:flex;flex-direction:column;gap:18px;padding:clamp(12px,2vw,24px);background:linear-gradient(120deg,#f0faf5,#fffcf5);border:1px solid #d4e6de;border-radius:21px;box-shadow:none}
+#filters fieldset{min-width:0;width:100%;padding:0;border:0;margin:0}
+#filters legend{display:flex;align-items:center;gap:8px;padding:0;margin-bottom:10px;font-size:16px;font-weight:800;color:#123f38}
+#filters legend svg{width:19px;height:19px;color:#007563}
+#filters fieldset>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#filters fieldset label{display:block;font-weight:650;color:#375750;margin:0;line-height:1.45}
+#filters fieldset select{display:block;width:100%;max-width:100%;font-size:16px;border-radius:12px;min-height:46px;background-color:white;margin:5px 0 0;border-color:#c6ded5}
+#filters fieldset select:disabled{opacity:.75;background-color:#edf2ed}
+#filters .rmChecks label{display:flex;align-items:center;gap:9px;cursor:pointer;padding:10px 12px;min-height:46px;border:1px solid #cfdfd7;background:white;border-radius:14px}
+#filters .rmChecks label:has(:checked){background:#ddf5ea;color:#004f43;border-color:#318b76}
+#filters .rmChecks input{width:18px;height:18px;min-height:0;accent-color:#006457;margin:0;flex:none}
+.rmFilterEnd{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #d3e8df;padding-top:12px}
+#filters .rmFilterEnd button{min-height:46px;padding:10px 18px;border-radius:28px}
+#filters .rmFilterEnd .primary{color:white;background:#006457}
+.discoveryWorkspace .resultsList h2{line-height:1.4;scroll-margin-top:100px;text-wrap:balance}
+.rmTotal{display:inline-block;border-radius:14px;background:#dcf4e9;padding:3px 12px;color:#006454;font-variant-numeric:tabular-nums}
+.resultsList .rankNote{color:#47665d;font-size:15px;max-width:68ch}
+body :is(.resultsList,.browse,#examples) .entry{border-radius:23px;border-color:#d9e9e2;box-shadow:0 5px 18px #123f380c}
+body .entry .card h3{color:#103f38;overflow-wrap:anywhere}
+body .entry .card .facts .price{color:#006457;font-weight:750}
+body .entry .card .habitsList span{border-radius:22px;background:#f1f6f4;color:#30574d}
+body .entry .card .cardActions button{border-radius:24px;min-height:46px}
+body .entry .fav{min-width:44px;min-height:44px}
+body .resultsList .noResults{padding:clamp(20px,4vw,36px);border-radius:22px;background:radial-gradient(ellipse at right top,#ffedcf,transparent 54%),linear-gradient(110deg,#dff6ed,#f9fcf7)}
+.dialogBar.rmSheetBar{align-items:center;justify-content:space-between;gap:6px;padding:8px 0;margin-bottom:14px;flex-wrap:wrap}
+.rmSheetBar [role=group]{display:flex;gap:2px;border-radius:24px;background:#eff7f3;padding:3px}
+.rmSheetBar button[data-a=sheetJump]{color:#064e45;min-height:44px;border-radius:24px;padding:8px 13px;font-size:14px;font-weight:750}
+.rmSheetBar button[data-a=sheetJump]:is(:focus,:hover){background:white;box-shadow:0 2px 6px #103f3817}
+.profileSheet .rmDemo{background:linear-gradient(120deg,#dbf3e8,#fff0db);padding:16px;border-radius:20px}
+.profileSheet :is(.passport,.matchReport){border:1px solid #dbe9e2;border-radius:20px;overflow:hidden}
+.profileSheet .rmHabits{margin:20px 0 8px;font-size:17px;color:#123f38}
+.profileSheet .passport .traits{background:#f3f9f6;padding:14px;border-radius:16px;margin-top:8px}
+.profileSheet .traits>div{min-width:0;overflow-wrap:anywhere}
+.profileSheet .sheetActions button,.profileSheet .pairButton{border-radius:24px;min-height:46px}
+.profileSheet .rmCompare{margin:24px 0 12px;font-size:20px}
+.profileSheet .rmCompare+table th{background:#104b43;color:white}
+.profileSheet .rmCompare+table tr.yes td{background:#e8f7ef;color:#11554a}
+.profileSheet .rmCompare+table td:first-child{font-weight:700}
+:is(.discoveryWorkspace,.rmSheetBar,.profileSheet) :is(button,summary,select,input):focus-visible{outline:3px solid #008570;outline-offset:2px}
+@media(max-width:760px){
+ #filters fieldset>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #filters fieldset:first-child label:last-child,#filters .rmChecks label:nth-child(2){grid-column:1/-1}
+ #filters .rmChecks label:nth-child(2){grid-row:2}
+ .discoveryWorkspace .matches .toolsRow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+ .discoveryWorkspace .matches .toolsRow>label{min-width:0;width:100%}
+ .discoveryWorkspace .matches .toolsRow>label select{width:100%;font-size:16px}
+ .discoveryWorkspace .filterBox summary{font-size:14px;gap:4px;padding:8px}
+ .discoveryWorkspace .filterBox summary:after{margin-inline:2px}
+ #filters .rmFilterEnd button{font-size:14px;padding:8px 10px}
+ .discoveryWorkspace .finder .presets button,.discoveryWorkspace .tags button{min-height:44px}
+}
+@media(max-width:520px){
+ .rmSheetBar button[data-a=sheetJump],.rmSheetBar .close{font-size:13px;padding:6px 8px}
+ .profileSheet .passport .traits{padding:10px}
+}
+@media(max-width:375px){
+ #filters fieldset>div{grid-template-columns:1fr}
+ #filters .rmChecks label:nth-child(2){grid-row:auto}
+ .rmSheetBar button[data-a=sheetJump],.rmSheetBar .close{font-size:12px;padding:6px 5px}
+ .discoveryWorkspace .matches .toolsRow{grid-template-columns:1fr}
+ .discoveryWorkspace .matches .toolsRow .viewSwitch{grid-column:1}
+ .discoveryWorkspace .matches .filterBox summary{width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:no-preference){
+ .filterBox[open] #filters fieldset,.profileSheet>.passport,.profileSheet>.rmDemo,.resultsList .noResults{animation:rmIn .22s ease-out}
+ .rmSheetBar button,#filters .rmChecks label,.rmFilterEnd button,.discoveryWorkspace .filterBox summary{transition:background-color .18s ease,transform .18s ease,box-shadow .18s ease}
+ .rmSheetBar button:active,.rmFilterEnd button:active{transform:scale(.97)}
+ @media(hover:hover){body .resultsList .entry:hover{box-shadow:0 14px 30px #123f381a;border-color:#94c2b1}}
+}
+@media(prefers-reduced-motion:reduce){:is(.discoveryWorkspace,.profileSheet,.rmSheetBar) *{animation:none!important;transition:none!important}}
