@@ -211,8 +211,27 @@ async function saveRoom(f,remove=false){
  }catch(err){status.textContent=err.message}
  finally{f.sending=false}
 }
+// Local illustrations only. No profile data is passed to third-party services.
+function memberDrawing(kind){
+ const scenes={
+  profile:'<g transform="rotate(-7 78 50)"><rect x="31" y="12" width="95" height="76" rx="10" fill="#fffdf6"/><circle cx="60" cy="45" r="16" fill="#ffbc84"/><path d="M36 82q5-21 24-21t24 21" fill="#60bd9c"/><path d="M87 34h26M87 46h20M87 58h15"/></g><g transform="rotate(32 134 50)"><path d="M126 18h16v61l-8 14-8-14z" fill="#ffbe5b"/><path d="M126 18q0-9 8-9t8 9v9h-16z" fill="#ff8d74"/><path d="M126 79h16"/></g>',
+  people:'<path d="M15 85q7-35 38-35t39 35Z" fill="#66ba99"/><circle cx="53" cy="34" r="18" fill="#ffe3a0"/><path d="M80 85q6-35 38-35t38 35Z" fill="#ff9e72"/><circle cx="118" cy="34" r="18" fill="#fffdf6"/><path d="M46 33v2m13-2v2m51-2v2m13-2v2m-75 6q5 6 10 0m54 0q5 6 10 0"/><path d="M85 32C59 14 83 3 85 17c6-14 25 0 0 15Z" fill="#ff8862"/>',
+  chat:'<path d="M34 12h67q11 0 11 12v30q0 9-11 9H65L42 79V63h-8q-12 0-12-11V24q0-12 12-12Z" fill="#fffdf6"/><path d="M40 30h49M40 43h23"/><path d="M90 38h50q12 0 12 11v19q0 10-12 10h-5v13l-20-13H90q-11 0-11-10V49q0-11 11-11Z" fill="#ffb778"/><path d="M101 58h1m13 0h1m13 0h1" stroke-width="6"/>'
+ };
+ return '<svg class="rmDrawing" viewBox="0 0 172 102" aria-hidden="true" fill="none" stroke="#154d42" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22v14M7 29h14m132-18v12m-6-6h12" stroke="#dd773c"/>'+scenes[kind]+'</svg>';
+}
+function memberTitle(kind,title,info,actions){
+ return '<div class="rmTitle rmTitle-'+kind+'"><div><h1>'+title+'</h1><p>'+info+'</p></div><div class="rmShortcuts">'+actions+'</div>'+memberDrawing(kind)+'</div>';
+}
+function jumpProfile(target){
+ const el=$(target==='security'?'.profilePage .settings':'.profilePage #edit');
+ if(!el)return;
+ el.tabIndex=-1;
+ el.focus({preventScroll:true});
+ el.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});
+}
 function ownerSummary(){
- return '<h1>Hồ sơ của bạn</h1>'+btn('editRoom',me.room?'Quản lý phòng':'+ Thêm phòng của tôi','primary')+passport(me,true)+btn('preview','Xem hồ sơ','outline')
+ return btn('editRoom',me.room?'Quản lý phòng':'+ Thêm phòng của tôi','primary')+passport(me,true)+btn('preview','Xem hồ sơ','outline')
 }
 function spotlight(index=0){
  const stories=[
@@ -1045,7 +1064,7 @@ function hubRow(p){
  return '<article class="hubRow">'+btn('detail',portrait(p),'hubPhoto',p.id).replace('<button ','<button aria-label="Xem '+esc(p.name)+'" ')+
  '<div class="hubInfo"><h3>'+esc(p.name)+', '+p.age+'</h3><div class="hubMeta">'+zoneLabel(p)+fields.area[1][p.area]+'</div><strong>'+moneyRange(p)+'</strong>'+roomLine(p)+why+
  (m.reasons.length&&!linked?'<small>'+esc(m.reasons[0])+'</small>':'')+'</div>'+
- '<div class="hubScore" data-band="'+scoreBand(m.score)+'"><b>'+m.score+'%</b><span>tương thích</span></div>'+
+ '<div class="hubScore" style="--fit:'+Math.min(100,Math.max(0,m.score))+'%" data-band="'+scoreBand(m.score)+'"><b>'+m.score+'%</b><span>tương thích</span></div>'+
  '<div class="hubFoot"><span>'+status+'</span>'+btn('detail',p.received&&!linked?'Xem lời mời':p.sent&&!linked?'Quản lý lời mời':'Xem hồ sơ','outline',p.id)+action+'</div></article>'
 }
 function hubResults(){
@@ -1060,7 +1079,7 @@ function hubPanel(){
  const preview=hubTab==='new'?[]:groups.suggested.filter(p=>hubTab!=='saved'||!p.saved).slice(0,3)
  const sidebar=hubTab==='suggested'||!preview.length?'':'<aside class="hubSide"><h2>Gợi ý cho bạn</h2><p>'+(model?'AI học từ phản hồi trong phiên này':'Dựa trên tiêu chí của hai bạn')+'</p>'+
  preview.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+esc(reasonsFor(me,p,scores.get(p.id)))+'</small></span><b data-band="'+scoreBand(scores.get(p.id).score)+'">'+scores.get(p.id).score+'%</b>','hubPick',p.id)).join('')+btn('hubTab','Xem gợi ý','outline','suggested')+'</aside>'
- return '<div class="hubTop"><h1>Kết nối</h1>'+btn('browse','Khám phá hồ sơ','outline')+'</div><div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
+ return memberTitle('people','Kết nối',groups.linked.length+' bạn đã kết nối · '+groups.incoming.length+' lời mời đến',btn('browse','Khám phá hồ sơ','primary'))+'<div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
  Object.keys(hubNames).map(k=>'<button type="button" data-a="hubTab" data-id="'+k+'" aria-pressed="'+(hubTab===k)+'">'+hubNames[k]+' <b>'+groups[k].length+'</b></button>').join('')+'</div>'+
  '<div class="hubLayout'+(sidebar?' hasSide':'')+'"><section class="hubMain"><div class="hubSearch">'+lens+'<input id="hubSearch" type="search" aria-label="Tìm trong nhóm" maxlength="90" placeholder="Tìm tên, khu vực hoặc trường" value="'+esc(hubQuery)+'"></div>'+
  (hubTab==='saved'&&groups.saved.length>=2?btn('versus','So sánh hồ sơ đã lưu','outline'):'')+'<div id="hubResults">'+hubResults()+'</div></section>'+sidebar+'</div>'
@@ -1084,11 +1103,11 @@ function dashboard() {
  return
  }
  if(page==="inbox"&&!paused)return inbox()
- if(page==='places'){main.innerHTML='<div class="wrap panel">'+districts()+'</div>';return}
- if(page==='living'){main.innerHTML='<div class="wrap panel">'+livingTools()+toolbox()+stories()+'</div>';return}
+ if(page==='places'){main.innerHTML='<div class="wrap panel rmPlaces">'+districts()+'</div>';return}
+ if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
     main.innerHTML =
-      '<div class="wrap profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div>";
+      '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
     $("#edit").dataset.version=String(profileVersion);
     bindDraft($("#edit"),draftKey,changePhoto);
     return;
@@ -1945,8 +1964,11 @@ function counters(){
  document.title=(n+invites?'('+ (n+invites)+') ':'')+'RoommateMatch – Tìm bạn ở ghép tại Hà Nội'
 }
 const stamp=at=>new Date(at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
-function threadList(){
- return threads().map(p=>{
+function threadList(value=$('#rmThreadFind')?.value||''){
+ const query=normalize(value.trim());
+ const list=threads().filter(p=>!query||normalize(p.name).includes(query));
+ if(!list.length&&query)return '<p class="rmNoThread" role="status">Không tìm thấy tên này.</p>';
+ return list.map(p=>{
   const last=p.messages.at(-1)
   return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+(last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small></span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
  }).join('')
@@ -1955,9 +1977,9 @@ function inbox(){
  clearTimeout(mailTimer);mailTimer=setTimeout(watchMail,4500)
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
- main.innerHTML='<section class="wrap mailbox"><div class="heading"><h1>Tin nhắn</h1>'+btn("checkMail","Làm mới","outline")+'</div><div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3><div id="mailList">'+threadList()+'</div></aside>'+
+ main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
  (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn("nest","Sống chung","",p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
- '<article class="mailEmpty">'+glyph.chat+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
+ '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p)messages(p)
  counters()
 }
@@ -1965,8 +1987,19 @@ function messages(p){
  const el=$("#msgs")
  if(!el||!p||p.id!==activePeer)return
  const end=el.scrollHeight-el.scrollTop-el.clientHeight<72||!el.children.length
- el.innerHTML=p.messages.map(m=>'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+stamp(m.at)+'</time></p>').join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối. Hãy chào nhau nhé!</div>'
- if(end||p.messages.at(-1)?.to===p.id)el.scrollTop=el.scrollHeight
+ const lastSeen=Number(el.dataset.lastAt||0)
+ const latest=p.messages.at(-1)?.at||0
+ const previousCount=el.children.length
+ let day=''
+ el.innerHTML=p.messages.map(m=>{
+  const date=new Date(m.at).toLocaleDateString('vi-VN')
+  const divider=date===day?'':'<div class="rmDay">'+date+'</div>'
+  day=date
+  return divider+'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</time></p>'
+ }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối. Hãy chào nhau nhé!</div>'
+ el.dataset.lastAt=String(latest)
+ if(previousCount&&latest>lastSeen)el.lastElementChild?.classList.add('rmArrived')
+ if(end||(latest>lastSeen&&p.messages.at(-1)?.to===p.id))el.scrollTop=el.scrollHeight
  const mark=()=>{if(!document.hidden&&!modal.open&&el.scrollHeight-el.clientHeight-el.scrollTop<72){unread(p,true);counters();$('#mailList').innerHTML=threadList()}}
  el.onscroll=mark;mark()
 }
@@ -2256,7 +2289,7 @@ document.addEventListener("submit", async (e) => {
     if (s) s.disabled = waiting(f);
   }
 });
-document.oninput=e=>{if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
+document.oninput=e=>{if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
  if(e.target.name==='area'&&e.target.closest('.wizard')){
   const f=e.target.form;f.elements.zone.innerHTML=zoneOptions(e.target.value,'');f.saveDraft?.()
@@ -2284,6 +2317,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='jumpProfile')return jumpProfile(b.dataset.id);
   if(a==='browsePage')return showBrowse(browsePage+Number(b.dataset.id));
   if(a==='resultPage'||a==='jumpAreas'){
    if(a==='resultPage'){resultPage+=Number(b.dataset.id);dashboard()}

@@ -2906,3 +2906,113 @@ body .entry{box-shadow:0 4px 18px #103c3409}
 @media(max-width:650px){
  body #fast button[type=submit]{margin-right:36px;margin-left:0;width:auto}
 }
+
+/* Shared member pages */
+main:has(.rmTitle,.rmPlaces,.rmLiving){background:linear-gradient(#f3f9f5,#fff 870px);display:flow-root}
+body :is(.rmProfile,.hub,.mailbox){padding-top:22px;color:#133f38}
+.rmTitle{display:flex;align-items:center;gap:22px;padding:23px 3%;border-radius:24px;overflow:hidden;margin:0 0 22px;background:radial-gradient(ellipse at right top,#ffedcf,transparent 50%),linear-gradient(105deg,#d9f2e8,#f3f8e9)}
+.rmTitle>div:first-child{flex:1;min-width:0}
+body .rmTitle h1{margin:0;color:#113e37;line-height:1.22;font-size:clamp(27px,2.65vw,39px);letter-spacing:-.028em}
+.rmTitle h1:after{content:"";display:inline-block;width:.2em;height:.2em;border-radius:50%;margin-left:.08em;background:#f58250}
+.rmTitle p{margin:6px 0 0;color:#345e54;font-size:15px;line-height:1.5;font-weight:550}
+.rmTitle .rmDrawing{width:clamp(112px,12vw,164px);height:auto;flex:none;margin:-10px 0}
+.rmShortcuts{display:flex;gap:9px;flex-wrap:wrap}
+.rmShortcuts button,body .hubFoot button:is(.primary,.outline),.profilePage aside>button{border-radius:28px;min-height:44px}
+.rmShortcuts .outline{background:#ffffffbd;color:#005e50;border:1px solid #9abfb1}
+.rmShortcuts button{font-size:15px;padding:11px 18px}
+.rmProfile .profilePage{gap:24px;padding:0 0 56px}
+.rmProfile .profilePage>div,.hub .hubRow,.hub .hubSide,.hub .hubBlank,.mailbox .mailGrid,body .passport{background:white;border:1px solid #d7e6df;border-radius:22px;box-shadow:0 7px 24px #103d3510;min-width:0}
+.rmProfile :is(.settings,#edit){scroll-margin-top:132px}
+.rmProfile .profilePage>div>h2{font-size:23px;padding-bottom:17px;border-bottom:1px solid #e0ece7;color:#143e38}
+.rmProfile .wizard .progress button{border-radius:14px;min-height:44px;background:#eff6f3;color:#365b52}
+.rmProfile .wizard .progress button.current{color:white;background:#006753;box-shadow:0 4px 9px #00675326}
+.rmProfile .wizard .controls{background:#fff;border-top:1px solid #d9ebe2}
+.rmProfile .avatarBox{background:#f2f9f5;border-radius:18px;padding:16px}
+.rmProfile .settings{background:#fff9ef;border:1px solid #f1e2c7;padding:18px;border-radius:18px}
+.rmProfile .settings h3{margin-top:0}
+body .passport .identity{border-top:0;background:radial-gradient(ellipse at 94% 0,#ffebcb,transparent 46%),linear-gradient(124deg,#d9f2e7,#f6faf5)}
+body .passport .identity .pic{box-shadow:0 4px 14px #22513c25}
+.passport .traits>div{border-radius:14px}
+.rmProfile #edit :is(input,select,textarea):focus-visible,.hubSearch input:focus-visible,.mailbox input:focus-visible{outline:3px solid #16856438;outline-offset:1px;border-color:#00705a}
+.hub .hubNav{background:white;border:1px solid #d6e7df;border-radius:22px;padding:6px;gap:4px;box-shadow:0 3px 16px #16433508}
+.hub .hubNav button{min-height:44px;border-radius:16px}
+.hub .hubNav [aria-pressed=true]{background:#006653;color:white}
+.hubSearch input{border-radius:24px;border-color:#c8dcd2}
+.hub .hubSide{background:linear-gradient(155deg,#edf9f1,white 65%)}
+.hub .hubRow .hubScore{align-self:center;text-align:center;display:grid;justify-items:center;gap:4px}
+.hub .hubScore b{font-size:19px;display:grid;place-items:center;border-radius:100%;width:70px;height:70px;background:radial-gradient(circle closest-side,white 84%,transparent 87%),conic-gradient(currentColor var(--fit),#e6f0ed 0)}
+.hub .hubFoot>span{background:#ecf7ef;color:#215b4c;padding:5px 11px;border-radius:20px;width:auto}
+.hub .hubBlank{padding-block:38px}
+.mailbox .rmTitle{padding-block:15px;margin-bottom:16px}
+.mailbox .rmTitle h1{font-size:29px}
+.mailbox .rmTitle .rmDrawing{width:103px}
+.mailbox .mailGrid{height:clamp(410px,calc(100dvh - 251px),810px)}
+.mailbox .mailGrid aside{padding:12px;background:#fff}
+.mailGrid .rmThreadSearch{position:relative;display:block;margin:8px 0 12px}
+.rmThreadSearch svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:#486a61}
+.rmThreadSearch input{margin:0;width:100%;background:#f2f8f5;padding:11px 10px 11px 40px;border-radius:25px;border:1px solid #d7e6de;font-size:16px}
+.rmNoThread{font-size:15px;text-align:center;padding:20px 4px;color:#47665d}
+.mailbox #mailList button{min-height:72px;border-radius:16px;margin-bottom:4px}
+.mailbox #mailList button.chosen{background:#e3f5ec;box-shadow:inset 3px 0 #037460}
+.mailbox .mailGrid .mailTop{background:#f8fcf8}
+.mailbox .mailTop [data-a=nest]{color:#065949;border-radius:25px;background:#e0f2e9;padding:10px 14px;min-height:44px}
+.mailbox .mailGrid #msgs{background:radial-gradient(ellipse at 95% 4%,#fff4df8a,transparent 40%),linear-gradient(#edf7f1,#f7faf8)}
+.mailbox #msgs p{padding:11px 16px;border-radius:20px;box-shadow:0 2px 5px #16392f0a;margin-block:9px;line-height:1.55}
+.mailbox #msgs p.mine{background:#006652;border-radius:19px 19px 4px 19px}
+.mailbox #msgs time{font-size:12px;opacity:.93;margin-top:3px}
+.rmDay{font-size:12px;font-weight:700;margin:12px auto 15px;color:#426258;width:fit-content;padding:4px 12px;background:#ffffffcc;border-radius:18px}
+.mailbox #chat input{border:1px solid #bed8cb;border-radius:25px;min-height:46px;background:#f5f9f6;padding-inline:17px}
+.mailbox #chat .primary{border-radius:26px;min-height:46px}
+.mailbox .mailTools{padding-top:6px}
+.mailbox .mailEmpty .rmDrawing{width:155px;height:96px}
+body:has(.mailGrid.reading) .miuDock{display:none}
+.rmLiving .homeWelcome,.rmPlaces .cityHead{border-radius:22px}
+.rmPlaces .cityHead{background:linear-gradient(112deg,#ddf5ea,#fff1d9);padding:24px;gap:14px;margin-bottom:24px}
+.rmPlaces .cityHead h2{font-size:clamp(24px,2.55vw,36px);line-height:1.25}
+.rmLiving .livingTools button{border-radius:20px}
+body header .tabs button.active{border-radius:15px;background:#e4f5ec;color:#005949;box-shadow:inset 0 -3px #087b62}
+@media(max-width:920px){.rmTitle .rmDrawing{width:100px}.rmTitle{gap:12px}.rmProfile .profilePage{margin-inline:auto}}
+@media(max-width:760px){
+ body :is(.rmProfile,.hub,.mailbox){padding-top:12px}
+ .rmTitle{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 6px;padding:16px;margin-bottom:14px;border-radius:19px}
+ .rmTitle .rmDrawing{width:clamp(67px,20vw,104px);grid-area:1/2;margin:0}
+ .rmTitle p{font-size:13px;line-height:1.45}
+ .rmShortcuts{grid-column:1/-1;gap:8px}
+ .rmShortcuts button{flex:1;font-size:14px;padding:9px 12px}
+ .rmProfile .profilePage{gap:16px}
+ .rmProfile .avatarBox,.rmProfile .settings{padding:12px}
+ .rmProfile .profilePage>div>h2{font-size:20px}
+ .rmProfile .profilePage aside>.outline{display:block}
+ .hub .hubNav{border-radius:18px;margin-bottom:15px}
+ .hub .hubNav button{font-size:13px;padding-inline:3px;min-width:0;gap:4px;border-radius:14px}
+ .hub .hubScore b{height:58px;width:58px;font-size:16px}
+ .hub .hubFoot>span{width:100%;background:none;padding:0}
+ .hub .hubRow{border-radius:19px}
+ .mailbox .rmTitle{display:flex;gap:8px;padding:12px 14px;margin:0 0 10px}
+ .mailbox .rmTitle .rmDrawing{display:none}
+ .mailbox .rmTitle h1{font-size:23px}
+ .mailbox .rmTitle p{font-size:13px;margin-top:3px}
+ .mailbox .mailGrid.reading{height:calc(100dvh - 170px - env(safe-area-inset-bottom));min-height:314px;border-radius:16px}
+ .mailbox:has(.reading) .rmTitle{padding:0;background:none}
+ .mailbox:has(.reading) .rmTitle p{display:none}
+ .mailbox .mailGrid:not(.reading):has(.rmNoThread){min-height:0;height:auto}
+ .mailbox .mailGrid:not(.reading):has(.rmNoThread) article{display:none}
+ .mailbox .mailGrid:not(.reading):has(.rmThreadSearch){height:auto;max-height:calc(100dvh - 215px);min-height:165px}
+ .mailbox .mailTop [data-a=nest]{font-size:13px;padding:8px}
+ .mailbox .mailTop .peerName{overflow:hidden}
+ .mailbox .mailTools{padding:4px 8px;justify-content:space-between}
+ .mailbox .mailTools #mailStatus{font-size:11px;line-height:1.2}
+ .mailbox #msgs p{max-width:88%;font-size:15px;padding:9px 12px}
+ .mailbox #chat{gap:8px;padding:6px 9px max(10px,env(safe-area-inset-bottom))}
+ .mailbox #chat .primary{padding:10px 15px}
+ .rmPlaces .cityHead{padding:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes rmBubble{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+ .rmProfile,.mailbox,.rmLiving,.rmPlaces,.hubLayout,.rmProfile .stage:not([hidden]){animation:rmIn .25s ease-out}
+ .rmArrived{animation:rmBubble .23s ease-out}
+ .hub .hubRow,.rmShortcuts button,.mailbox #chat button,.hub .hubFoot button,.rmLiving .livingTools button{transition:box-shadow .23s ease,transform .23s ease,background-color .23s ease}
+ @media(hover:hover){.hub .hubRow:hover,.rmLiving .livingTools button:hover{transform:translateY(-2px);box-shadow:0 9px 22px #123c301a}
+ .rmShortcuts button:hover,.hub .hubFoot button:hover{transform:translateY(-2px)}}
+ .rmShortcuts button:active,.mailbox #chat button:active,.hub .hubFoot button:active{transform:scale(.97)}
+}
