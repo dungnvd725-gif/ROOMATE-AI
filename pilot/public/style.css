@@ -3278,3 +3278,16 @@ body.legal main article{min-width:0;overflow-wrap:anywhere}
  body .mailbox .mailGrid.reading :is(#chat input,#rmThreadFind){font-size:16px}
  body .mailbox .mailGrid.reading :is(.mailTop,#chat,.mailTools){flex-shrink:0}
 }
+
+/* Home gallery: keep faces clear and captions readable across crops. */
+.rmDeck .rmPicture:after{inset:0;background:linear-gradient(to top,rgba(5,32,29,.83),rgba(5,32,29,.43) 15%,transparent 43%);pointer-events:none}
+.rmDeck .rmCaption{line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
+.rmDeck .rmCaption small{padding:5px 10px;background:#052f2fb8;color:white;border:1px solid #ffffff63;border-radius:24px;letter-spacing:.06em}
+.rmDeck .rmArrows button{box-shadow:0 2px 10px #092b2952}
+.rmDeck .rmArrows button:focus-visible{outline:3px solid #ffbb78;outline-offset:3px}
+@media(max-width:760px){
+ .rmIntro .rmDeck{aspect-ratio:1.68}
+ .rmDeck .rmCaption{bottom:12px;min-height:42px;align-items:center;font-size:14px}
+ .rmDeck .rmPicture:after{background:linear-gradient(to top,#052c29eb,transparent 48%)}
+}
+@media(max-width:370px){.rmDeck .rmCaption{font-size:13px;left:12px}}

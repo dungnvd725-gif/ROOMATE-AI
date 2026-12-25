@@ -821,7 +821,10 @@ function benefitInfo(index){
  open('<h2>'+label+'</h2><p>'+info+'</p>'+btn(action,text,'primary'))
 }
 // Keep the search and account flows independent of the optional photo deck.
+const moveSizes='(max-width: 760px) 86vw, (max-width: 1250px) 43vw, 570px';
+const moveSources='/first-day-640.webp 640w, /first-day-1200.webp 1200w';
 const homeScenes=[
+ ['first-day-1200','Hai bạn sinh viên cùng mở đồ và sắp xếp cây xanh trong phòng mới','Ngày đầu về nhà mới','50% 36%'],
  ['hanoi-move','Hai người bạn trò chuyện bên cửa sổ','Góc chung cho cả hai','50% 43%'],
  ['editorial-room','Phòng hai giường đón ánh sáng tự nhiên','Mỗi người một góc riêng','50% 55%'],
  ['editorial-evening','Góc học tập bên cửa sổ lúc tối','Một khoảng lặng để học','50% 52%'],
@@ -830,7 +833,7 @@ const homeScenes=[
 let sceneIndex=0;
 function sceneImage(i){
  const [file,alt,,position]=homeScenes[i];
- return '<img alt="'+alt+'" src="/'+file+'.webp" draggable="false" fetchpriority="high" style="object-position:'+position+'">';
+ return '<img alt="'+alt+'" '+(i===0?'sizes="'+moveSizes+'" srcset="'+moveSources+'" ':'')+'src="/'+file+'.webp" draggable="false" fetchpriority="high" style="object-position:'+position+'">';
 }
 function mast(){
  const [,,caption]=homeScenes[sceneIndex];
@@ -845,7 +848,7 @@ function mast(){
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
  <div class="rmPicture">${sceneImage(sceneIndex)}</div>
  <svg class="rmSun" viewBox="0 0 90 90" aria-hidden="true"><path d="M43 15V4M65 23L73 13M74 43L86 42M67 64L77 72M45 75L46 86M24 67L15 76M15 46L4 47M22 24L12 16" stroke="#ffac50" stroke-width="6" stroke-linecap="round"/><circle cx="44" cy="45" r="24" fill="#ffbf5a"/><path d="M35 43v-4m17 4v-4m-16 11q8 10 16-1" stroke="#56381a" fill="none" stroke-width="3" stroke-linecap="round"/></svg>
- <div class="rmCaption" aria-live="polite" aria-atomic="true"><small>0${sceneIndex+1} / 04</small> ${caption}</div>
+ <div class="rmCaption" aria-live="polite" aria-atomic="true"><small>0${sceneIndex+1} / 0${homeScenes.length}</small> ${caption}</div>
  <div class="rmArrows"><button type="button" data-scene="-1" aria-label="Ảnh trước">${icon('M15 5L8 12L15 19')}</button><button type="button" data-scene="1" aria-label="Ảnh tiếp theo">${icon('M9 5L16 12L9 19')}</button></div>
  </div></div></section>`
 }
@@ -858,6 +861,7 @@ async function turnScene(deck,step){
  img.alt=homeScenes[next][1];
  img.draggable=false;
  img.style.objectPosition=homeScenes[next][3];
+ if(next===0){img.sizes=moveSizes;img.srcset=moveSources}
  img.src='/'+homeScenes[next][0]+'.webp';
  try{
   if(img.decode)await img.decode();
@@ -870,7 +874,7 @@ async function turnScene(deck,step){
  const old=box.lastElementChild;
  sceneIndex=next;
  box.replaceChildren(old,img);
- deck.querySelector('.rmCaption').innerHTML='<small>0'+(next+1)+' / 04</small> '+homeScenes[next][2];
+ deck.querySelector('.rmCaption').innerHTML='<small>0'+(next+1)+' / 0'+homeScenes.length+'</small> '+homeScenes[next][2];
  if(!reduceMotion()&&img.animate){
   const fx=img.animate([{opacity:0,transform:'translateX('+step*5+'%) scale(1.05)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.72,.18,1)'});
   fx.finished.then(()=>old.remove(),()=>old.remove());
