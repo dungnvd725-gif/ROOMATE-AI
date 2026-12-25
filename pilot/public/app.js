@@ -236,11 +236,11 @@ function ownerSummary(){
 function spotlight(index=0){
  const stories=[
  ['Tìm người hợp nếp sống','So sánh giờ giấc, ngân sách và thói quen để tìm người phù hợp trước khi quyết định ở chung.','editorial-match',me?'Khám phá hồ sơ':'Thử ghép đôi',me?'exploreNow':'startTrial'],
- ['Chia sẻ phòng của bạn','Giới thiệu không gian bằng ảnh và video, cùng thông tin chi phí, tiện ích và số chỗ còn trống.','editorial-room',me?'Phòng của tôi':'Tạo hồ sơ',me?'editRoom':'join'],
+ ['Chia sẻ phòng của bạn','Giới thiệu không gian bằng ảnh và video, cùng thông tin chi phí, tiện ích và số chỗ còn trống.','places-v2/19',me?'Phòng của tôi':'Tạo hồ sơ',me?'editRoom':'join'],
  ['Quản lý chi phí và việc nhà','Cùng xác nhận các khoản chi, phân công việc nhà và thống nhất thỏa thuận sống chung.','editorial-budget','Thử chia chi phí','bill']
  ]
  const [heading,copy,photo,label,action]=stories[index]
- return '<section class="spotlight" id="how"><div class="spotImage"><img loading="lazy" src="/'+photo+'.webp" alt=""></div><div class="spotCopy"><div class="spotTabs">'+['Ghép đôi','Có phòng','Sống chung'].map((t,i)=>'<button data-a="spot" data-id="'+i+'" aria-pressed="'+(index===i)+'">'+t+'</button>').join('')+'</div><h2>'+heading+'</h2><p>'+copy+'</p>'+btn(action,label,'primary')+'</div></section>'
+ return '<section class="spotlight" id="how"><div class="spotImage"><img loading="lazy" decoding="async" src="/'+photo+'.webp" alt="'+(index===1?'Minh họa phòng ở ghép có ba giường và góc học tập':'')+'"></div><div class="spotCopy"><div class="spotTabs">'+['Ghép đôi','Có phòng','Sống chung'].map((t,i)=>'<button data-a="spot" data-id="'+i+'" aria-pressed="'+(index===i)+'">'+t+'</button>').join('')+'</div><h2>'+heading+'</h2><p>'+copy+'</p>'+btn(action,label,'primary')+'</div></section>'
 }
 import {train,vector,compareFit} from './fit.js'
 let clockOffset=0
@@ -708,7 +708,7 @@ function showExamples() {
    .join("")}</div>`;
 }
 const placeIds=[0,1,7,11,2,3,4,5,8,10,6,9,12,13,14,15,16,17,18]
-const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Phố cổ Hà Nội','Nguyễn Trãi','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng']
+const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Hồ Hoàn Kiếm','Royal City','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng','Công viên Hòa Bình','Công viên Yên Sở','Làng gốm Bát Tràng','An Khánh','Chợ Văn Điển','Cổ Loa','Khu vực Hòa Lạc','Thành cổ Sơn Tây','Hồ Đồng Quan']
 function areaCount(id){
  return people.filter(p=>p.area===id).length
 }
@@ -716,12 +716,40 @@ import {campus} from './campus.js'
 import {guidesByArea,dayIdeas} from './places.js'
 const mapsBase="https://www.google.com/maps/"
 const mapLink=(q,t)=>'<a target="_blank" rel="noopener noreferrer" href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+', Hà Nội')+'">'+esc(t)+'</a>'
-function localPhoto(i){
+function fallbackScene(i){
  if(i>=10){
   const n=i-10
   return '<span class="outerScene" role="img" aria-label="Minh họa '+esc(fields.area[1][placeIds[i]])+'" style="background-position:'+n%3*50+'% '+Math.floor(n/3)*50+'%"></span>'
  }
  return '<span class="scene d'+i+'" role="img" aria-label="'+esc(landmarks[i])+'"></span>'
+}
+const placeObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting)entry.target.loadPhoto()
+},{rootMargin:'260px'}):null
+customElements.define('rm-place',class extends HTMLElement{
+ connectedCallback(){
+  if(this.childElementCount)return
+  if(placeObserver&&!this.hasAttribute('data-guide'))placeObserver.observe(this)
+  else this.loadPhoto()
+ }
+ disconnectedCallback(){placeObserver?.unobserve(this)}
+ loadPhoto(){
+  placeObserver?.unobserve(this)
+  if(!this.isConnected||this.childElementCount)return
+  const i=Number(this.dataset.scene)
+  if(!Number.isInteger(i)||!landmarks[i])return
+  const img=new Image(576,324)
+  img.className='localPhoto'
+  img.alt=this.hasAttribute('data-guide')?'':'Minh họa '+landmarks[i]
+  img.decoding='async'
+  if(!this.hasAttribute('data-guide')){img.loading='lazy';img.fetchPriority='low'}
+  img.onerror=()=>{this.innerHTML=fallbackScene(i)}
+  this.append(img)
+  img.src='/places-v2/'+i+'.webp'
+ }
+})
+function localPhoto(i,guide=false){
+ return '<rm-place data-scene="'+i+'"'+(guide?' data-guide':'')+'></rm-place>'
 }
 function areaFacts(id){
  if(!me)return ''
@@ -744,7 +772,7 @@ function areaGuide(id){
    const position=(n%4)*100/3+'% '+Math.floor(n/4)*50+'%'
    return '<a href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+' gần '+place+', '+area+', Hà Nội')+'" target="_blank" rel="noopener noreferrer"><span class="momentPic" style="background-position:'+position+'"></span><span><strong>'+title+'</strong><small>'+description+'</small></span></a>'
  }).join('')
- open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i)+'</figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
+ open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>Minh họa AI · '+esc(landmarks[i])+'</figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
  <h3>${mapLink(place,place)}</h3><p>${info}</p>${areaFacts(id)}</div></div>
  <h3>Một ngày ở ${area}</h3><div class="dayIdeas">${ideas}</div>
  <small class="ideaNote">Ảnh minh họa. Chọn hoạt động để tìm địa điểm trên Google Maps.</small>
@@ -777,7 +805,7 @@ function districtButton(id,i){
 function districts(){
  return `<section class="districts" id="areas" aria-labelledby="areaTitle">
  <div class="cityHead"><div><h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
- <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p>
+ <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p><small class="sceneNote">Ảnh khu vực được minh họa bằng AI.</small>
  </div>${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}</div>
  <div class="areaGrid">${placeIds.slice(0,10).map(districtButton).join('')}</div>
  <details class="moreHanoi"><summary>Khám phá thêm 9 khu vực</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
