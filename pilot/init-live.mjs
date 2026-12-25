@@ -1,3 +1,4 @@
+import {capacity} from './lib/capacity.js'
 import {backupRows,snapshot,seal,openBackup} from './lib/daily.js';
 import {isDeepStrictEqual} from 'node:util';
 import {installMembers,migrateMembers,readMembers,writeMembers} from './lib/members.js';
@@ -52,5 +53,5 @@ if(process.env.VERCEL_ENV==='production'){
  }catch(e){
   console.error('CHECK_ERROR',String(e.code??e.name).slice(0,24),/^Failed [a-z]+ [0-9]+$/.test(e.message)?e.message:'');
   throw Error('Supabase verification failed')
- }finally{await db.end()}
+ }finally{if(db){await capacity(db);await db.end()}}
 }

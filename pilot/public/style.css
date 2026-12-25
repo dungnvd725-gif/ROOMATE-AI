@@ -3307,3 +3307,45 @@ rm-place,rm-place .localPhoto{display:block;width:100%;height:100%;object-fit:co
 .placeLead figure{position:relative}
 .placeLead figcaption{position:absolute;inset:auto 0 0;color:white;background:linear-gradient(transparent,rgba(5,28,25,.86));padding:36px 14px 11px;font-size:13px;line-height:1.45;text-align:left}
 @media(prefers-reduced-motion:reduce),(hover:none){.district:hover .localPhoto{transform:none}}
+
+.labCard,.llScene{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(115deg,#053c3a,#145854 65%,#417871);border-radius:22px;color:#fff;padding:clamp(20px,3vw,38px);margin:22px 0}
+.labCard>div:first-child{max-width:min(64%,560px)}
+.labCard small,.llScene small{color:#bde8d7;font-weight:700;letter-spacing:.08em}
+.labCard h3,.llScene h3{color:white;margin:9px 0;line-height:1.33}
+.labCard h3{font-size:clamp(23px,3vw,35px)}
+.labCard p{line-height:1.55;color:#e2f3ec;margin:8px 0 18px}
+.labCard button{background:#ffdfaa;color:#123632;border:0;border-radius:40px;padding:13px 21px;font-weight:750}
+.llWindow{position:absolute;right:8%;width:24%;height:90%;bottom:0;border-radius:300px 300px 0 0;border:8px solid #ffffff29;border-bottom:0;overflow:hidden;background:radial-gradient(circle at 63% 26%,#fff4bf 0 9%,transparent 9.6%),linear-gradient(#365481,#d4978a 65%,#ffdc9e);box-shadow:0 0 0 8px #ffffff0a;z-index:-1}
+.llWindow i{position:absolute;bottom:0;left:-3%;width:41%;height:56%;background:repeating-linear-gradient(90deg,transparent 0 9px,#19494b 9px 19px),repeating-linear-gradient(#19494b 0 16px,#ffd893 16px 24px)}
+.llWindow i:nth-child(2){left:38%;height:35%;filter:brightness(.84)}
+.llWindow i:nth-child(3){left:73%;height:46%}
+.livingLab{line-height:1.5;overflow-wrap:anywhere;padding:4px 2px 16px}
+.livingLab h2{margin:0 0 18px;outline:none;font-size:clamp(22px,4vw,30px)}
+.livingLab h3{font-size:19px;line-height:1.42}
+.livingLab p{margin:8px 0 14px}
+.livingLab small{display:block;margin:6px 0;line-height:1.5}
+.livingLab select,.livingLab button{max-width:100%;min-height:45px;font-size:16px}
+.livingLab>button{display:block;width:100%;margin-top:10px;border-radius:14px;text-align:left;padding:13px 16px;white-space:normal}
+.livingLab>button.primary{text-align:center}
+.livingLab>button:not(.primary),.llChips button{background:#f5faf8;color:#124741;border:1px solid #c6dfda}
+.llGauge{display:flex;align-items:center;flex-wrap:wrap;gap:15px;background:#e6f6ed;color:#074f48;padding:16px;border-radius:16px;margin:14px 0}
+.llGauge div{flex:1;min-width:min(145px,100%)}
+.llGauge strong{font-size:32px;font-variant-numeric:tabular-nums}
+.llChips{display:flex;gap:7px;flex-wrap:wrap}
+.llChips button{border-radius:25px;padding:8px 13px;font-size:14px}
+.llChips button[aria-pressed=true]{background:#00665b;color:white}
+.llChips button:disabled{opacity:.52}
+.llRead,.llClause,.llWarn{padding:12px 14px;background:#f1f8f6;border-radius:14px;font-size:15px}
+.llClause,.llWarn{margin-top:10px}
+.llWarn{background:#fff0d7}
+.llClause p{margin-bottom:0}
+.livingLab progress{width:100%;height:9px;accent-color:#06776a}
+.llScene{padding:18px;margin:12px 0}
+@media(max-width:620px){.labCard>div:first-child{max-width:none}.llWindow{width:68px;height:88px;right:15px;opacity:.75}.labCard p{font-size:15px;padding-bottom:14px}.labCard button{max-width:calc(100% - 63px);font-size:14px;padding:12px}}
+@media(prefers-reduced-motion:no-preference){
+ .livingLab>*,.llWindow{animation:labEnter .24s ease-out both}
+ .livingLab button,.labCard button{transition:transform .17s,background-color .17s}
+ .livingLab button:active,.labCard button:active{transform:scale(.98)}
+ @keyframes labEnter{from{opacity:0;translate:0 5px}to{translate:0 0}}
+}
+@media(hover:hover){.livingLab>button:not(.primary):hover{background:#dfefe9}.labCard button:hover{background:#ffeac6}}

@@ -1,0 +1,98 @@
+import { SCORE_WEIGHTS, roundEven } from './match-score.js'
+import { scenarios } from './cohabitation.js'
+
+const rounds=[
+ ['rhythm','23:30','Giấc ngủ','Mai bạn thi sớm. Người cùng phòng còn một cuộc họp nhóm kéo dài 40 phút.',
+ ['Ra ngoài gọi','Đeo tai nghe, nói nhỏ','Dời cuộc họp'],
+ ['Sau 23h, gọi thoại ở nơi riêng an toàn ngoài phòng.','Sau 23h, dùng tai nghe và chỉ nói nhỏ khi cả hai đồng ý.','Hẹn nhóm trước 22h vào những hôm có người thi sớm.'],
+ 'Cả hai cần ngủ đủ. Nếu khó ra ngoài, thử chuyển sang nhắn tin hoặc hẹn lại.'],
+ ['space','07:15','Bếp chung','Bồn rửa đầy bát từ tối qua. Cả hai chỉ còn 15 phút trước khi đi học.',
+ ['Ai dùng người ấy rửa','Chia ca theo ngày','Rửa cùng sau giờ học'],
+ ['Ai dùng bát đĩa thì rửa ngay sau bữa ăn.','Luân phiên dọn bếp theo ngày và báo trước khi cần đổi ca.','Gạt sạch thức ăn ngay, cùng rửa bát trước 19h nếu sáng bận.'],
+ 'Chốt một thời hạn thay vì chỉ nói “lát nữa”. Thống nhất cả cách đổi ca vào tuần thi.'],
+ ['boundaries','18:20','Khách đến','Một người bạn vừa nhắn muốn ghé chơi tối nay. Người cùng phòng đang ôn bài.',
+ ['Hẹn ở quán gần nhà','Ghé tối đa 30 phút','Hẹn một hôm khác'],
+ ['Khi có người ôn thi, gặp khách ở ngoài phòng.','Chỉ đón khách khi cả hai đồng ý và giới hạn 30 phút trong tuần thi.','Hẹn lại sau kỳ thi và hỏi ý nhau trước khi mời khách.'],
+ 'Đừng xem im lặng là đồng ý. Hãy chốt cả giờ về và quyền từ chối.'],
+ ['money_conflict','Cuối tháng','Tiền điện','Hóa đơn tăng 240.000 đ. Một người ở nhà nhiều hơn và dùng điều hòa ban ngày.',
+ ['Chia đều 120.000 đ','Chia phần tăng theo giờ dùng','Xem lại số điện trước'],
+ ['Chia đều tiền điện khi cả hai thống nhất mức sử dụng.','Ghi giờ dùng điều hòa riêng và thống nhất cách chia phần phát sinh trước kỳ tới.','Đối chiếu công tơ và hóa đơn trước khi chốt phần mỗi người.'],
+ 'Chưa rõ nguyên nhân tăng thì nên kiểm tra hóa đơn. Cách chia mới chỉ áp dụng khi cả hai đồng ý.']
+]
+const labels={acceptance:'Hai chiều',habits:'Thói quen',budget:'Ngân sách',move:'Lịch chuyển',lifestyle:'Tình huống'}
+export function trial(m,key){
+ if(!Object.hasOwn(SCORE_WEIGHTS,key)||m.parts[key]==null)return m.score
+ const w=SCORE_WEIGHTS[key]
+ const sum=Object.entries(SCORE_WEIGHTS).reduce((n,[k,v])=>n+(m.parts[k]??50)*v/100,0)
+ const raw=roundEven(sum+(m.parts.school??0)+(m.parts.hometown??0)+m.parts[key]*w/100)
+ return Math.max(0,Math.min(100,Math.round(raw*100/(m.max+w))))
+}
+export function sequence(disagree=[]){
+ const groups=new Set(scenarios.filter(q=>disagree.includes(q.id)).map(q=>q.group))
+ return rounds.slice().sort((a,b)=>Number(groups.has(b[0]))-Number(groups.has(a[0])))
+}
+export function startLab({root,peers,score,escape,save}){
+ let person=peers[0],m=person?score(person):null,order=[],answers=[],step=0,first,second
+ const button=(action,label,i='',cls='')=>'<button type="button" class="'+cls+'" data-lab="'+action+'" data-index="'+i+'">'+label+'</button>'
+ const options=(action,items)=>items.map((t,i)=>button(action,t,i)).join('')
+ const show=(title,body)=>{
+  root.innerHTML='<h2 tabindex="-1">'+title+'</h2>'+body
+  root.querySelector('h2').focus({preventScroll:true})
+  root.closest('dialog').scrollTop=0
+ }
+ function intro(){
+  show('Thử sống chung', (m?'<label>So sánh với<select data-partner>'+peers.map((p,i)=>'<option value="'+i+'" '+(p===person?'selected':'')+'>'+escape(p.name)+'</option>').join('')+'</select></label>'+
+   '<div class="llGauge"><strong>'+m.score+'%</strong><div>Điểm ghép hiện tại<br><small>'+m.lifestyle.compared+' tình huống cùng trả lời · '+m.lifestyle.aligned+' tương đồng</small></div></div>'+
+   (!m.canInvite?'<p class="llWarn">Có điều kiện bắt buộc chưa phù hợp. Điểm thử không thay đổi điều kiện này.</p>':'')+
+   '<h3>Điều gì quan trọng nhất?</h3><p>Thử nhân đôi trọng số một tiêu chí. Điểm chính và thứ tự gợi ý vẫn giữ nguyên.</p>'+
+   '<div class="llChips">'+[['','Mặc định'],...Object.entries(labels)].map(([k,v])=>'<button type="button" data-lab="weight" data-index="'+k+'" aria-pressed="'+(!k)+'" '+(k&&m.parts[k]==null?'disabled':'')+'>'+v+'</button>').join('')+'</div>'+
+   '<p class="llRead" aria-live="polite"></p>':'<p>Bạn có thể thử một mình hoặc cùng một người bạn. Khi đã kết nối, bạn còn có thể thử thay đổi trọng số điểm ghép.</p>')+
+   '<h3>4 tình huống trong một tháng</h3><p>Chọn cách xử lý cho hai vai trên cùng thiết bị. Lượt đầu được ẩn khi chọn lượt hai. Nếu chơi một mình, lượt hai chỉ là giả định.</p>'+
+   (m?.lifestyle.discuss.length?'<p>Ưu tiên chủ đề hai bạn đã trả lời khác nhau.</p>':'')+
+   button('start','Bắt đầu mô phỏng','','primary')+'<small>Đóng cửa sổ sẽ xóa lượt thử. Không gửi câu trả lời cho người khác.</small>')
+  if(m)reweight('')
+ }
+ function reweight(k){
+  const n=trial(m,k),diff=n-m.score
+  root.querySelectorAll('[data-lab="weight"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.index===k)))
+  root.querySelector('.llRead').textContent='Điểm thử '+n+'% · '+(diff>0?'+':'')+diff+' điểm phần trăm'+(k?' · '+labels[k]+' đạt '+m.parts[k]+'%, trọng số '+SCORE_WEIGHTS[k]+' → '+2*SCORE_WEIGHTS[k]:'')+'. Mục thiếu dữ liệu được giữ ở mức trung tính.'
+ }
+ function play(phase){
+  const [,time,topic,prompt,choices,,tip]=order[step]
+  let body='<progress max="4" value="'+(step+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+prompt+'</h3></div>'
+  if(phase==='resolve'){
+   body+='<h3>'+(first===second?'Cùng lựa chọn':'Hai hướng khác nhau')+'</h3><p>Vai 1 · '+choices[first]+'<br>Vai 2 · '+choices[second]+'</p><p>'+tip+'</p><b>Chọn phương án để bàn tiếp</b>'+options('pick',choices)+button('skip','Để sau')+button('redo','Chọn lại hai vai')
+  }else body+='<h3>'+(phase==='one'?'Vai 1 · Bạn sẽ làm gì?':'Vai 2 · Bạn cùng phòng chọn gì?')+'</h3>'+options(phase,choices)+(phase==='two'?button('redo','Quay lại vai 1'):'')
+  show((step+1)+'/4 · '+topic,body)
+ }
+ function finish(){
+  const same=answers.filter(a=>a.same).length,kept=answers.filter(a=>a.text)
+  show('Kế hoạch ở chung','<div class="llGauge"><strong>'+same+'/4</strong><div>Lựa chọn ban đầu trùng nhau<br><small>Chỉ tính trong lượt mô phỏng này.</small></div></div>'+
+   answers.map(a=>'<div class="llClause"><b>'+a.topic+' · '+(a.same?'Trùng ý':'Khác ý')+'</b><p>'+(a.text||'Để hai bạn trao đổi sau.')+'</p></div>').join('')+
+   (person&&kept.length?button('draft','Thêm vào nháp với '+escape(person.name),'','primary')+'<small>Chưa gửi. Bạn có thể sửa và kiểm tra trước khi gửi.</small>':'')+
+   button('restart','Thử lại')+'<p role="status"></p>')
+ }
+ root.onchange=e=>{if(e.target.matches('[data-partner]')){person=peers[+e.target.value];m=score(person);intro();root.querySelector('select').focus()}}
+ root.onclick=e=>{
+  const b=e.target.closest('[data-lab]')
+  if(!b)return
+  const k=b.dataset.index,i=+k
+  switch(b.dataset.lab){
+   case 'weight':reweight(k);break
+   case 'restart':intro();break
+   case 'start':order=sequence(m?.lifestyle.discuss);answers=[];step=0;play('one');break
+   case 'redo':play('one');break
+   case 'one':first=i;play('two');break
+   case 'two':second=i;play('resolve');break
+   case 'skip':case 'pick':
+    answers.push({topic:order[step][2],same:first===second,text:k===''?'':order[step][5][i]})
+    if(++step===order.length)finish();else play('one')
+    break
+   case 'draft':{
+    const error=save(person,answers.map(a=>a.text).filter(Boolean))
+    if(error)root.querySelector('[role=status]').textContent=error
+   }
+  }
+ }
+ intro()
+}

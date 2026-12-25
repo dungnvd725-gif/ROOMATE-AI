@@ -1147,7 +1147,7 @@ function dashboard() {
  }
  if(page==="inbox"&&!paused)return inbox()
  if(page==='places'){main.innerHTML='<div class="wrap panel rmPlaces">'+districts()+'</div>';return}
- if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+toolbox()+stories()+'</div>';return}
+ if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+labCard()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
     main.innerHTML =
       '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
@@ -1220,6 +1220,33 @@ function turnStory(step){
  storyIndex=(storyIndex+step+storyData.length)%storyData.length
  $('.editorial').innerHTML=storyContent()
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
+}
+function labCard(){
+ return '<section class="labCard"><div><small>TRẢI NGHIỆM · 4 TÌNH HUỐNG</small><h3>Nếu mình ở cùng nhau?</h3><p>Thử đổi ưu tiên khi chấm điểm, nhập vai hai người và soạn thỏa thuận từ lựa chọn của bạn.</p>'+btn('livingLab','Thử sống chung →')+'</div><div class="llWindow" aria-hidden="true"><i></i><i></i><i></i></div></section>'
+}
+async function launchLab(id){
+ if(!me||paused)return note('Cần hồ sơ đang hoạt động để thử sống chung.')
+ const owner=me.id
+ open('<section class="livingLab"><p>Đang mở mô phỏng…</p></section>',false)
+ const root=modal.querySelector('.livingLab')
+ modal.addEventListener('close',()=>root.remove(),{once:true})
+ try{
+  const {startLab}=await import('./living-lab.js')
+  if(!modal.open||!root.isConnected||me?.id!==owner)return
+  const peers=people.filter(paired).sort((a,b)=>Number(b.id===id)-Number(a.id===id))
+  startLab({root,peers,score:match,escape:esc,save(person,lines){
+   const p=people.find(x=>x.id===person.id&&paired(x))
+   if(!p||me?.id!==owner||paused)return 'Kết nối đã thay đổi. Hãy kiểm tra lại trước khi thêm nháp.'
+   if((p.note?.version||0)!==(person.note?.version||0))return 'Có thỏa thuận mới. Hãy xem lại trước khi thêm nội dung.'
+   const key=p.id+':'+(p.note?.version||0)
+   const old=drafts.get(key)??p.note?.text??''
+   const next=[old,...lines.filter(s=>!old.includes(s))].filter(Boolean).join('\n')
+   if(next.length>1800)return 'Nháp vượt 1.800 ký tự. Bản cũ vẫn được giữ nguyên.'
+   drafts.set(key,next)
+   room(p.id,true)
+   $('#agreement textarea')?.focus()
+  }})
+ }catch{if(root.isConnected)root.textContent='Chưa mở được mô phỏng. Hãy đóng và thử lại khi mạng ổn định.'}
 }
 function livingTools(){
  const peers=people.filter(paired)
@@ -1765,6 +1792,9 @@ function breakdown(m, p) {
   <p>Chấp nhận nếp sống của nhau</p>
   <div class="mutualFit"><span>Bạn <b>${m.you_accept}%</b></span><span>Đối phương <b>${m.other_accept}%</b></span></div>
   ${bars}
+  <p>Hai chiều · ${m.you_accept===m.other_accept?'Hai bên có cùng mức chấp nhận.':'Chênh '+Math.abs(m.you_accept-m.other_accept)+' điểm phần trăm. Hãy trao đổi về nhu cầu của bên có mức chấp nhận thấp hơn.'}</p>
+  <p>Đã có dữ liệu cho ${Object.keys(SCORE_WEIGHTS).filter(k=>t[k]!=null).length}/5 tiêu chí chính. ${l.compared?'':'Chưa thể so sánh tình huống.'}</p>
+  ${paired(p)?btn('livingLab','Thử đổi ưu tiên và nhập vai','outline',p.id):''}
   ${l.compared?'<p>Cùng quan điểm trong '+l.aligned+'/'+l.compared+' tình huống.</p>':''}
   ${t.school!=null?'<p>Trường học '+t.school+' / 4 điểm</p>':''}
   ${t.hometown!=null?'<p>Quê quán '+t.hometown+' / 2 điểm</p>':''}
@@ -2127,7 +2157,7 @@ async function pollMail(force=false,full=false){
  avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
  const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
-  if(modal.querySelector('.profileSheet,.roomTour,.mapGroup,.browse,.nest,#shared,.areaGuide'))modal.close()
+  if(modal.querySelector('.profileSheet,.roomTour,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
   dashboard()
   if(hiddenByAdmin)return
  }
@@ -2423,6 +2453,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='livingLab')return launchLab(b.dataset.id)
   if(a==='goMatches'){
     filtersOpen=false;
     $('.filterBox').open=false;
