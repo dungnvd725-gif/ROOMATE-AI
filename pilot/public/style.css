@@ -3143,3 +3143,34 @@ body .resultsList .noResults{padding:clamp(20px,4vw,36px);border-radius:22px;bac
  @media(hover:hover){body .resultsList .entry:hover{box-shadow:0 14px 30px #123f381a;border-color:#94c2b1}}
 }
 @media(prefers-reduced-motion:reduce){:is(.discoveryWorkspace,.profileSheet,.rmSheetBar) *{animation:none!important;transition:none!important}}
+
+/* Both the primary and expanded Hanoi lists need their own grid context. */
+.districts .areaGrid{display:grid;align-items:start;row-gap:24px;column-gap:18px}
+.districts .moreHanoi .areaGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.districts .areaGrid button[data-a="district"]{
+ display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;
+ white-space:normal;text-align:left;overflow-wrap:anywhere;padding:0;
+}
+.districts .areaGrid button .district{width:100%;aspect-ratio:16/9;flex:none;margin:0 0 10px}
+.districts .areaGrid .district>:is(.localPhoto,.outerScene){position:absolute;inset:0;width:100%;height:100%}
+.districts .areaGrid button :is(strong,small,.zoneLine){display:block;min-width:0;max-width:100%;line-height:1.48;white-space:normal;text-wrap:pretty}
+.districts .areaGrid button small{margin-top:4px}
+.districts .areaGrid button .zoneLine{margin-top:3px}
+.districts .moreHanoi summary{max-width:100%;line-height:1.45;white-space:normal}
+.districts .moreHanoi[open] summary{margin-bottom:24px}
+.districts .areaGrid button:focus-visible{outline:3px solid #006457;outline-offset:5px;border-radius:12px}
+.areaList button{flex-wrap:wrap;row-gap:4px;line-height:1.45}
+.areaList button small{white-space:nowrap}
+@media(max-width:760px){
+ .districts .areaGrid,.districts .moreHanoi .areaGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px;margin-bottom:26px}
+ .districts .areaGrid button .district{margin-bottom:8px;border-radius:14px}
+ .districts .areaGrid button strong{font-size:16px}
+ .districts .areaGrid button small{font-size:14px}
+ .districts .moreHanoi summary{font-size:15px;padding:11px 14px}
+ .districts .moreHanoi .areaGrid button:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 8px)}
+ body:has(.districts .moreHanoi[open]) .miuNote{display:none}
+}
+@media(max-width:359px){
+ .districts .areaGrid,.districts .moreHanoi .areaGrid{grid-template-columns:minmax(0,1fr)}
+ .districts .moreHanoi .areaGrid button:last-child:nth-child(odd){width:100%}
+}
