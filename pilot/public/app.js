@@ -783,7 +783,7 @@ function areaGuide(id){
    const position=(n%4)*100/3+'% '+Math.floor(n/4)*50+'%'
    return '<a href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+' gần '+place+', '+area+', Hà Nội')+'" target="_blank" rel="noopener noreferrer"><span class="momentPic'+(photo?'':' legacyMoment')+'" style="background-position:'+position+'">'+photo+'</span><span><strong>'+activity+'</strong><small>'+hint+'</small></span></a>'
  }).join('')
- open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>Minh họa AI · '+esc(landmarks[i])+'</figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
+ open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>'+esc(landmarks[i])+' <span class="llLabel">Minh họa AI</span></figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
  <h3>${mapLink(place,place)}</h3><p>${info}</p>${areaFacts(id)}</div></div>
  <h3>Một ngày ở ${area}</h3><div class="dayIdeas">${ideas}</div>
  <small class="ideaNote">Ảnh AI minh họa hoạt động. Chọn một gợi ý để tìm địa điểm trên Google Maps.</small>
@@ -1122,7 +1122,7 @@ function hubPanel(){
  const preview=hubTab==='new'?[]:groups.suggested.filter(p=>hubTab!=='saved'||!p.saved).slice(0,3)
  const sidebar=hubTab==='suggested'||!preview.length?'':'<aside class="hubSide"><h2>Gợi ý cho bạn</h2><p>'+(model?'AI học từ phản hồi trong phiên này':'Dựa trên tiêu chí của hai bạn')+'</p>'+
  preview.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+esc(reasonsFor(me,p,scores.get(p.id)))+'</small></span><b data-band="'+scoreBand(scores.get(p.id).score)+'">'+scores.get(p.id).score+'%</b>','hubPick',p.id)).join('')+btn('hubTab','Xem gợi ý','outline','suggested')+'</aside>'
- return memberTitle('people','Kết nối',groups.linked.length+' bạn đã kết nối · '+groups.incoming.length+' lời mời đến',btn('browse','Khám phá hồ sơ','primary'))+'<div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
+ return memberTitle('people','Kết nối',groups.linked.length+' bạn đã kết nối, '+groups.incoming.length+' lời mời đến',btn('browse','Khám phá hồ sơ','primary'))+'<div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
  Object.keys(hubNames).map(k=>'<button type="button" data-a="hubTab" data-id="'+k+'" aria-pressed="'+(hubTab===k)+'">'+hubNames[k]+' <b>'+groups[k].length+'</b></button>').join('')+'</div>'+
  '<div class="hubLayout'+(sidebar?' hasSide':'')+'"><section class="hubMain"><div class="hubSearch">'+lens+'<input id="hubSearch" type="search" aria-label="Tìm trong nhóm" maxlength="90" placeholder="Tìm tên, khu vực hoặc trường" value="'+esc(hubQuery)+'"></div>'+
  (hubTab==='saved'&&groups.saved.length>=2?btn('versus','So sánh hồ sơ đã lưu','outline'):'')+'<div id="hubResults">'+hubResults()+'</div></section>'+sidebar+'</div>'
@@ -1222,7 +1222,7 @@ function turnStory(step){
  $('.turn span').textContent=(storyIndex+1)+' / '+storyData.length
 }
 function labCard(){
- return '<section class="labCard"><div><small>TRẢI NGHIỆM · 4 TÌNH HUỐNG</small><h3>Nếu mình ở cùng nhau?</h3><p>Thử đổi ưu tiên khi chấm điểm, nhập vai hai người và soạn thỏa thuận từ lựa chọn của bạn.</p>'+'<div class="duoActions">'+btn('livingDuo','Chơi trên hai máy'+countBadge(duoCount()))+btn('livingLab','Thử trên một máy')+'</div>'+'</div><div class="llWindow" aria-hidden="true"><i></i><i></i><i></i></div></section>'
+ return '<section class="labCard"><div><small>THỬ SỨC VỚI 4 TÌNH HUỐNG</small><h3>Nếu mình ở cùng nhau?</h3><p>Thử đổi ưu tiên khi chấm điểm, nhập vai hai người và soạn thỏa thuận từ lựa chọn của bạn.</p>'+'<div class="duoActions">'+btn('livingDuo','Chơi trên hai máy'+countBadge(duoCount()))+btn('livingLab','Thử trên một máy')+'</div>'+'</div><div class="llWindow" aria-hidden="true"><i></i><i></i><i></i></div></section>'
 }
 function duoCount(){return people.filter(p=>paired(p)&&p.duo&&!p.duo.done&&p.duo.until>Date.now()+clockOffset).length}
 async function launchLab(id,remote=false){
@@ -1804,7 +1804,7 @@ function breakdown(m, p) {
   <p>Chấp nhận nếp sống của nhau</p>
   <div class="mutualFit"><span>Bạn <b>${m.you_accept}%</b></span><span>Đối phương <b>${m.other_accept}%</b></span></div>
   ${bars}
-  <p>Hai chiều · ${m.you_accept===m.other_accept?'Hai bên có cùng mức chấp nhận.':'Chênh '+Math.abs(m.you_accept-m.other_accept)+' điểm phần trăm. Hãy trao đổi về nhu cầu của bên có mức chấp nhận thấp hơn.'}</p>
+  <p>${m.you_accept===m.other_accept?'Hai bên có cùng mức chấp nhận.':'Chênh '+Math.abs(m.you_accept-m.other_accept)+' điểm phần trăm. Hãy trao đổi về nhu cầu của bên có mức chấp nhận thấp hơn.'}</p>
   <p>Đã có dữ liệu cho ${Object.keys(SCORE_WEIGHTS).filter(k=>t[k]!=null).length}/5 tiêu chí chính. ${l.compared?'':'Chưa thể so sánh tình huống.'}</p>
   ${paired(p)?btn('livingLab','Thử đổi ưu tiên và nhập vai','outline',p.id):''}
   ${l.compared?'<p>Cùng quan điểm trong '+l.aligned+'/'+l.compared+' tình huống.</p>':''}

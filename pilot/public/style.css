@@ -3355,3 +3355,9 @@ rm-place,rm-place .localPhoto{display:block;width:100%;height:100%;object-fit:co
 .livingLab [data-pair=confirm],.livingLab [data-pair=end]{color:#8a392b}
 .livingLab [role=status]{color:#834124}
 @media(max-width:620px){.labCard .duoActions{flex-direction:column;align-items:stretch;padding-right:54px}.labCard .duoActions button{max-width:100%;white-space:normal;padding:12px 6px}.labCard .llWindow{right:6px;width:54px}}
+
+.livingLab .llStep{display:block;color:#126b60;font-size:14px;line-height:1.5;font-weight:650;margin-bottom:4px}
+.livingLab .llLabel,.placeLead figcaption .llLabel{display:inline-block;max-width:100%;border-radius:9px;background:#dcf2e9;color:#12544d;font-size:13px;font-weight:700;line-height:1.5;padding:3px 9px;vertical-align:middle;overflow-wrap:anywhere}
+.livingLab h3 .llLabel,.livingLab p .llLabel{margin:3px 6px 3px 0}
+.livingLab .llClause .llLabel,.placeLead figcaption .llLabel{margin:3px 0 3px 6px}
+.livingLab .llClause p b{font-size:14px;color:#17665c}

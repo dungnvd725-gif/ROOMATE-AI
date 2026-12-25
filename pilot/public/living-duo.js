@@ -27,11 +27,11 @@ export function duoPanel({root,peers,send,draft,refresh,escape,stamp,now}){
   const d=active(p),name=escape(p.name)
   choices='';session=d?.id||''
   if(!d)return show('detail','Mời '+name+'?', '<p>Lời mời sẽ hiện ở mục Sống chung trên thiết bị của bạn ấy. Phiên kéo dài 48 giờ. Một trong hai người có thể kết thúc sớm.</p>'+button('start','Gửi lời mời','',true)+button('list','Quay lại'))
-  const footer='<small>Hết hạn lúc '+stamp(d.until)+' · Theo giờ thiết bị</small>'+button('list','Danh sách phiên')+button('confirm',!d.host&&!d.done?'Từ chối lời mời':'Kết thúc phiên')
+  const footer='<small>Hết hạn lúc '+stamp(d.until)+' theo giờ thiết bị</small>'+button('list','Danh sách phiên')+button('confirm',!d.host&&!d.done?'Từ chối lời mời':'Kết thúc phiên')
   if(d.done&&d.ready){
    const same=rounds.filter((_,i)=>d.mine[i]===d.theirs[i]).length
    show('result','Bạn và '+name,'<div class="llGauge"><strong>'+same+'/4</strong><div>Lựa chọn giống nhau<small>Đây là kết quả mô phỏng, không thay đổi điểm hồ sơ.</small></div></div>'+
-    rounds.map(([,time,topic,,opts,terms,tip],i)=>'<div class="llClause"><b>'+topic+' · '+(d.mine[i]===d.theirs[i]?'Trùng ý':'Cần bàn thêm')+'</b><p>Bạn · '+opts[d.mine[i]]+'<br>'+name+' · '+opts[d.theirs[i]]+'</p><small>'+(d.mine[i]===d.theirs[i]?terms[d.mine[i]]:tip)+'</small></div>').join('')+
+    rounds.map(([,time,topic,,opts,terms,tip],i)=>'<div class="llClause"><b>'+topic+'</b> <span class="llLabel">'+(d.mine[i]===d.theirs[i]?'Trùng ý':'Cần bàn thêm')+'</span><p><b>Bạn</b><br>'+opts[d.mine[i]]+'<br><b>'+name+'</b><br>'+opts[d.theirs[i]]+'</p><small>'+(d.mine[i]===d.theirs[i]?terms[d.mine[i]]:tip)+'</small></div>').join('')+
     button('draft','Soạn nháp thỏa thuận','',true)+'<small>Thêm điều đã trùng ý và câu hỏi còn mở. Chưa gửi cho người kia.</small>'+footer)
    return
   }
@@ -43,7 +43,7 @@ export function duoPanel({root,peers,send,draft,refresh,escape,stamp,now}){
   const i=choices.length
   if(i===4)return show('play','Kiểm tra trước khi chốt',rounds.map((r,j)=>'<p><b>'+r[2]+'</b><br>'+r[4][choices[j]]+'</p>').join('')+'<small>Chốt xong sẽ không thể sửa. Chỉ chia sẻ với '+escape(peer().name)+' sau khi cả hai hoàn tất.</small>'+button('vote','Chốt 4 lựa chọn','',true)+button('back','Sửa lựa chọn')+button('detail','Bỏ lượt trả lời'))
   const [,time,topic,prompt,opts]=rounds[i]
-  show('play',(i+1)+'/4 · '+topic,'<progress max="4" value="'+(i+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+prompt+'</h3></div>'+opts.map((o,j)=>button('choose',o,j)).join('')+button(i?'back':'detail','Quay lại'))
+  show('play','<span class="llStep">Tình huống '+(i+1)+' trên 4</span>'+topic,'<progress max="4" value="'+(i+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+prompt+'</h3></div>'+opts.map((o,j)=>button('choose',o,j)).join('')+button(i?'back':'detail','Quay lại'))
  }
  function sync(){
   if(busy||!root.isConnected||last===stampKey())return

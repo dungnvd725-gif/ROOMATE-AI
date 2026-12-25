@@ -42,7 +42,7 @@ export function startLab({root,peers,score,escape,save}){
  }
  function intro(){
   show('Thử sống chung', (m?'<label>So sánh với<select data-partner>'+peers.map((p,i)=>'<option value="'+i+'" '+(p===person?'selected':'')+'>'+escape(p.name)+'</option>').join('')+'</select></label>'+
-   '<div class="llGauge"><strong>'+m.score+'%</strong><div>Điểm ghép hiện tại<br><small>'+m.lifestyle.compared+' tình huống cùng trả lời · '+m.lifestyle.aligned+' tương đồng</small></div></div>'+
+   '<div class="llGauge"><strong>'+m.score+'%</strong><div>Điểm ghép hiện tại<br><small>'+m.lifestyle.aligned+' câu trả lời tương đồng trong '+m.lifestyle.compared+' tình huống</small></div></div>'+
    (!m.canInvite?'<p class="llWarn">Có điều kiện bắt buộc chưa phù hợp. Điểm thử không thay đổi điều kiện này.</p>':'')+
    '<h3>Điều gì quan trọng nhất?</h3><p>Thử nhân đôi trọng số một tiêu chí. Điểm chính và thứ tự gợi ý vẫn giữ nguyên.</p>'+
    '<div class="llChips">'+[['','Mặc định'],...Object.entries(labels)].map(([k,v])=>'<button type="button" data-lab="weight" data-index="'+k+'" aria-pressed="'+(!k)+'" '+(k&&m.parts[k]==null?'disabled':'')+'>'+v+'</button>').join('')+'</div>'+
@@ -55,20 +55,20 @@ export function startLab({root,peers,score,escape,save}){
  function reweight(k){
   const n=trial(m,k),diff=n-m.score
   root.querySelectorAll('[data-lab="weight"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.index===k)))
-  root.querySelector('.llRead').textContent='Điểm thử '+n+'% · '+(diff>0?'+':'')+diff+' điểm phần trăm'+(k?' · '+labels[k]+' đạt '+m.parts[k]+'%, trọng số '+SCORE_WEIGHTS[k]+' → '+2*SCORE_WEIGHTS[k]:'')+'. Mục thiếu dữ liệu được giữ ở mức trung tính.'
+  root.querySelector('.llRead').textContent='Điểm thử '+n+'%'+(diff?', '+(diff>0?'tăng ':'giảm ')+Math.abs(diff)+' điểm phần trăm':'')+(k?'. '+labels[k]+' đạt '+m.parts[k]+'%, trọng số tăng từ '+SCORE_WEIGHTS[k]+' lên '+2*SCORE_WEIGHTS[k]:'')+'. Mục thiếu dữ liệu được giữ ở mức trung tính.'
  }
  function play(phase){
   const [,time,topic,prompt,choices,,tip]=order[step]
   let body='<progress max="4" value="'+(step+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+prompt+'</h3></div>'
   if(phase==='resolve'){
-   body+='<h3>'+(first===second?'Cùng lựa chọn':'Hai hướng khác nhau')+'</h3><p>Vai 1 · '+choices[first]+'<br>Vai 2 · '+choices[second]+'</p><p>'+tip+'</p><b>Chọn phương án để bàn tiếp</b>'+options('pick',choices)+button('skip','Để sau')+button('redo','Chọn lại hai vai')
-  }else body+='<h3>'+(phase==='one'?'Vai 1 · Bạn sẽ làm gì?':'Vai 2 · Bạn cùng phòng chọn gì?')+'</h3>'+options(phase,choices)+(phase==='two'?button('redo','Quay lại vai 1'):'')
-  show((step+1)+'/4 · '+topic,body)
+   body+='<h3>'+(first===second?'Cùng lựa chọn':'Hai hướng khác nhau')+'</h3><p><span class="llLabel">Vai 1</span> '+choices[first]+'<br><span class="llLabel">Vai 2</span> '+choices[second]+'</p><p>'+tip+'</p><b>Chọn phương án để bàn tiếp</b>'+options('pick',choices)+button('skip','Để sau')+button('redo','Chọn lại hai vai')
+  }else body+='<h3>'+(phase==='one'?'<span class="llLabel">Vai 1</span> Bạn sẽ làm gì?':'<span class="llLabel">Vai 2</span> Bạn cùng phòng chọn gì?')+'</h3>'+options(phase,choices)+(phase==='two'?button('redo','Quay lại vai 1'):'')
+  show('<span class="llStep">Tình huống '+(step+1)+' trên 4</span>'+topic,body)
  }
  function finish(){
   const same=answers.filter(a=>a.same).length,kept=answers.filter(a=>a.text)
   show('Kế hoạch ở chung','<div class="llGauge"><strong>'+same+'/4</strong><div>Lựa chọn ban đầu trùng nhau<br><small>Chỉ tính trong lượt mô phỏng này.</small></div></div>'+
-   answers.map(a=>'<div class="llClause"><b>'+a.topic+' · '+(a.same?'Trùng ý':'Khác ý')+'</b><p>'+(a.text||'Để hai bạn trao đổi sau.')+'</p></div>').join('')+
+   answers.map(a=>'<div class="llClause"><b>'+a.topic+'</b> <span class="llLabel">'+(a.same?'Trùng ý':'Khác ý')+'</span><p>'+(a.text||'Để hai bạn trao đổi sau.')+'</p></div>').join('')+
    (person&&kept.length?button('draft','Thêm vào nháp với '+escape(person.name),'','primary')+'<small>Chưa gửi. Bạn có thể sửa và kiểm tra trước khi gửi.</small>':'')+
    button('restart','Thử lại')+'<p role="status"></p>')
  }
