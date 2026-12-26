@@ -1,3 +1,4 @@
+import {setupCard} from './gu-card.js'
 import {rounds,decorate} from './living-lab.js'
 
 // V1 codes follow the four original rounds in fixed order, independent of profile scores.
@@ -21,13 +22,18 @@ export function startPreview(root,member){
  }
  const summary=()=>rounds.map((r,i)=>'<div class="previewRow"><b>'+r[2]+'</b><div>'+r[4]['ABC'.indexOf(picks[i])]+'</div></div>').join('')
  function result(){
-  show('Gu ở ghép của bạn','<div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
+  show('Gu ở ghép của bạn','<button type="button" class="guSkip">Có mã? So sánh ngay</button><div class="guCard"></div><h3>So sánh cùng bạn bè</h3><div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
    '<p>Gửi mã này để bạn bè trả lời bốn câu rồi so sánh. Người có mã có thể xem các lựa chọn của bạn.</p>'+
-   action('share','Mời bạn thử cùng','primary')+
+   action('share','Gửi lời mời kèm mã','primary')+
    '<p role="status"></p><form class="codeForm"><label>Mã của bạn cùng phòng<input name="code" placeholder="Ví dụ ABCA" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><button type="submit">So sánh</button></form>'+
    '<div aria-live="polite" class="codeError"></div>'+
    '<div class="previewList">'+summary()+'</div><p>Muốn tìm người cùng khu vực, vừa ngân sách và hợp nếp sống? Xem mức độ phù hợp từ cả hai phía.</p>'+cta+
    action('back','Sửa lựa chọn')+action('reset','Thử lại từ đầu')+'<small>Đóng cửa sổ sẽ xóa lượt thử trên trang này.</small>')
+  setupCard(root.querySelector('.guCard'),picks)
+  root.querySelector('.guSkip').onclick=()=>{
+   const input=root.querySelector('[name=code]')
+   input.focus();input.scrollIntoView({block:'center'})
+  }
   root.querySelector('form').onsubmit=e=>{
    e.preventDefault();e.stopPropagation()
    const code=e.target.elements.code.value.toUpperCase().replace(/\s/g,'')
@@ -48,7 +54,7 @@ export function startPreview(root,member){
    }).join('')+'<p>Khi đã kết nối, hai bạn có thể cùng soạn thỏa thuận, chia việc và theo dõi chi phí.</p>'+cta+action('result','So sánh với mã khác'))
  }
  async function share(){
-  const status=root.querySelector('[role=status]')
+  const status=root.querySelector(':scope > [role=status]')
   const message='Nếu ở chung, hai đứa mình sẽ hợp nhau ở đâu? Thử 4 tình huống rồi nhập mã '+picks+' để so sánh nhé! '+location.origin+'/#hop-gu'
   try{
    if(navigator.share)await navigator.share({text:message})
