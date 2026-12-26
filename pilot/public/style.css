@@ -3509,3 +3509,47 @@ body :is(input:not([type=radio],[type=checkbox],[type=range]),select,textarea):f
   #areas button:hover .district rm-place{transform:scale(1.045)}
  }
 }
+
+.rmSteps button.rmLink{display:inline-flex;align-items:center;gap:6px}
+.rmSteps button.rmLink svg{width:17px;height:17px;flex:none;stroke-width:2.25}
+body dialog:has(.roomTour){width:min(680px,calc(100vw - 24px));max-width:680px;padding:0 clamp(14px,4vw,26px);max-height:90vh;max-height:90dvh;border-radius:24px;overscroll-behavior:contain}
+dialog:has(.roomTour) .dialogBar{align-items:center;justify-content:space-between;margin-bottom:14px}
+dialog:has(.roomTour) .dialogBar:before{content:"Thông tin phòng";font-weight:700;color:#006556}
+.roomTour{overflow-wrap:anywhere;color:#123834;text-align:left}
+.roomTour .rtHeader h2{margin:0 0 5px;line-height:1.3;font-size:clamp(23px,4vw,29px)}
+.rtHeader span,.roomTour small,.rtCalc p{font-size:14px;color:#49665f;line-height:1.5}
+.rtScene{position:relative;margin-top:15px;height:clamp(126px,35vw,198px);overflow:hidden;border-radius:18px;background:#15554d}
+.rtScene span{position:absolute;bottom:9px;left:10px;color:white;background:#092d2bdf;border-radius:12px;font-size:12px;padding:4px 9px}
+.rtNote{display:block;margin:6px 0}
+.rtPrice{background:linear-gradient(118deg,#e2f7ef,#f7f6e7);border:1px solid #cee9de;padding:15px;margin:14px 0 0;border-radius:17px}
+.rtPrice strong{display:block;color:#006254;font-size:clamp(23px,5vw,30px);line-height:1.3}
+.rtFacts,.rtPerks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rtFacts{border-top:1px solid #c5e0d6;margin-top:12px;padding-top:12px}
+.rtFacts span,.rtPerks span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.roomTour svg{width:21px;height:21px;color:#006a59;flex:none}
+.roomTour section{margin:20px 0}
+.roomTour section h3{font-size:18px;margin:0 0 12px}
+.roomTour .roomText{margin:0;color:#3f5c56;line-height:1.65}
+.roomTour details{border:1px solid #dbe7e2;background:white;padding:0 14px;margin:10px 0;border-radius:15px}
+.roomTour details[open]{padding-bottom:14px}
+.roomTour summary{cursor:pointer;padding:15px 0;font-weight:700;font-size:16px;color:#084e46;line-height:1.45}
+.roomTour details label{font-size:15px;line-height:1.5;margin:10px 0;display:block}
+.roomTour .rtAsk label{display:flex;gap:10px;align-items:flex-start;font-weight:500}
+.rtAsk input[type=checkbox]{flex:none;width:19px;height:19px;margin:2px 0;accent-color:#006758}
+.rtCalc input{width:100%;font-size:16px}
+.rtTotals{padding:12px;background:#ecf8f2;color:#00594a;border-radius:12px;margin:10px 0}
+.rtTotals span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:15px}
+.rtAsk [role=status]:not(:empty){margin:10px 0;font-size:14px}
+.roomTour .rtSafety{font-size:14px;color:#734117;background:#fff6e8;border-radius:14px;padding:12px;line-height:1.5}
+.rtActions{position:sticky;bottom:0;display:flex;gap:10px;z-index:2;background:white;border-top:1px solid #e0ebe6;padding:12px 0 max(12px,env(safe-area-inset-bottom))}
+.rtActions button{flex:1;min-height:46px;padding:10px 6px;font-size:16px}
+.roomTour .gallery:not(:empty){display:block;min-width:0}
+.rtRail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;border-radius:16px;background:#f1f6f4}
+.rtRail::-webkit-scrollbar{display:none}
+.roomTour .rtRail>*{min-width:0;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.roomTour .gallery .rtRail :is(img:not(.expanded),video){height:clamp(168px,54vw,340px);max-height:45vh;object-fit:contain}
+.rtControls{display:flex;align-items:center;justify-content:center;gap:18px;font-size:14px;font-weight:600;margin-top:6px}
+.rtControls button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;padding:0;background:#edf7f4}
+.rtControls button:disabled{opacity:.35}
+@media(max-width:360px){.roomTour .rtPerks,.roomTour .rtFacts{gap:10px 5px}.roomTour :is(.rtFacts,.rtPerks) span{font-size:14px;gap:5px}}
+@media(prefers-reduced-motion:no-preference){.rmSteps .rmLink svg{transition:transform .2s}.rmSteps .rmLink:hover svg{transform:translate(2px,-2px)}.roomTour details[open]>:not(summary){animation:rmSettle .2s ease-out}}

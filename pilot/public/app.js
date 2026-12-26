@@ -26,16 +26,90 @@ function roomLine(p,own=false){
  const ready=r||p.extra?.housing==='ready'
  const title=ready?'Đã có phòng':p.extra?.housing==='seeking'?'Chưa có phòng':'Chưa cập nhật tình trạng phòng'
  const price=r?.price?vnd(r.price)+'/người':'Thỏa thuận'
- const meta=r?'<small>'+esc(fields.area[1][r.area])+', '+price+'</small>':''
+ const meta=r?'<small>'+esc(fields.area[1][r.area])+'<br>'+price+'</small>':''
  const action=r&&!own?btn('roomTour','Xem phòng','tourLink',p.id):''
  return '<div class="housingLine '+(ready?'available':p.extra?.housing==='seeking'?'seeking':'unknown')+'">'+icon('M3 10L12 3L21 10V21H14V14H10V21H3Z')+'<div>'+title+meta+'</div>'+action+'</div>'
 }
+const facilityPaths=[
+ 'M2 5H22V13H2ZM5 10H19M7 16Q7 20 4 20M12 16V21M17 16Q17 20 20 20',
+ 'M4 2H20V22H4ZM7 5H9M17 14A5 5 0 1 1 7 14A5 5 0 1 1 17 14M8 14Q10 12 12 14T16 14',
+ 'M5 2H19V22H5ZM5 10H19M8 6V8M8 13V16',
+ 'M2 10H22M4 10V16Q4 20 9 20H15Q20 20 20 16V10M8 7Q6 5 8 3M13 7Q11 5 13 3',
+ 'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20V19',
+ 'M3 3H21V21H3ZM10 17V7H13A3 3 0 1 1 13 13H10',
+ 'M2 12H22M3 21H21M5 21V5H19V21M9 12V21M15 12V21M12 5V12',
+ 'M3 2H21V22H3ZM8 16V8M5.5 11L8 8L10.5 11M16 8V16M13.5 13L16 16L18.5 13'
+]
 function roomTour(id){
  const p=people.find(x=>x.id===id)
  if(!me||paused||!p?.room)return note('Phòng hiện không còn hiển thị.')
- open('<div class="roomTour"><h2>Phòng của '+esc(p.name)+'</h2>'+btn('detail','Xem hồ sơ','outline',id)+roomSummary(p,false)+'</div>',false)
- const box=modal.querySelector('.roomTour .gallery')
- if(box)showAlbum(box,id,p.room.version)
+ const r=p.room, area=esc(fields.area[1][r.area]),scene=placeIds.indexOf(+r.area)
+ const media=r.count||r.video
+ const perks=(r.amenities||[]).filter(i=>amenityLabels[i]).map(i=>'<span>'+icon(facilityPaths[i])+amenityLabels[i]+'</span>').join('')
+ const prompts=['Tiền điện, nước và dịch vụ tính thế nào?','Cọc bao nhiêu và khi nào được hoàn lại?','Mình có thể chuyển vào từ ngày nào?','Giờ giấc, khách đến chơi và việc dọn phòng có quy định gì?']
+ if(!media)prompts.unshift('Bạn có thể gửi ảnh phòng hiện tại được không?')
+ const cost=(name,title,value='')=>'<label>'+title+'<input type="text" inputmode="numeric" maxlength="13" placeholder="Chưa nhập" data-cost="'+name+'" value="'+value+'"></label>'
+ open(`<article class="roomTour">
+ <div class="rtHeader"><h2>Phòng ở ${area}</h2><span>Người đăng <b>${esc(p.name)}</b></span></div>
+ ${media?'<div class="gallery" aria-label="Ảnh và video phòng"></div>':'<div class="rtScene">'+(scene>=0?localPhoto(scene):'')+'<span>Minh họa khu vực bằng AI</span></div><small class="rtNote">Người đăng chưa thêm ảnh phòng.</small>'}
+ <div class="rtPrice"><div><strong>${r.price?vnd(r.price):'Thỏa thuận'}</strong><small>Tiền thuê mỗi người mỗi tháng</small></div>
+ <div class="rtFacts"><span>${icon('M3 3H21V21H3ZM7 3V7M12 3V6M17 3V7M3 12H7M3 17H6')}${r.size?r.size+' m²':'Chưa rõ diện tích'}</span><span>${icon(tabPaths.connections)}Còn ${r.slots} chỗ</span></div></div>
+ <section><h3>Tiện nghi</h3><div class="rtPerks">${perks||'Chưa có thông tin tiện nghi.'}</div></section>
+ <section><h3>Lời người đăng</h3><p class="roomText">${esc(r.description||'Chưa có mô tả.')}</p></section>
+ <details class="rtCalc"><summary>Dự tính chi phí của bạn</summary>
+ <p>Nhập phần bạn trả bằng đồng. Chỉ cộng các khoản chưa nằm trong giá thuê.</p>
+ ${r.price?'':cost('rent','Tiền thuê mỗi tháng')}
+ ${cost('extra','Điện, nước và phí khác mỗi tháng')}${cost('deposit','Tiền cọc một lần')}
+ <div aria-live="polite" class="rtTotals"></div><small>Khoản bỏ trống chưa được tính. Ước tính này chỉ hiện trong lần xem phòng.</small></details>
+ <details class="rtAsk"><summary>Câu hỏi trước khi xem phòng</summary>
+ ${prompts.map(q=>'<label><input type="checkbox" checked>'+q+'</label>').join('')}
+ <button type="button" class="outline">Sao chép câu đã chọn</button><div role="status"></div></details>
+ <p class="rtSafety">Hãy xem phòng trực tiếp và kiểm tra hợp đồng trước khi đặt cọc.</p>
+ <div class="rtActions">${btn('detail','Xem hồ sơ',paired(p)?'outline':'primary',id)}${paired(p)?btn('talk','Nhắn tin','primary',id):''}</div></article>`,false)
+ const root=modal.querySelector('.roomTour'),calc=root.querySelector('.rtCalc'),ask=root.querySelector('.rtAsk')
+ function update(){
+  const values={rent:r.price}
+  for(const input of calc.querySelectorAll('input')){
+   const digits=input.value.replace(/\D/g,'').slice(0,10)
+   values[input.dataset.cost]=digits?Number(digits):null
+  }
+  const total=values.rent+(values.extra||0)
+  calc.querySelector('.rtTotals').innerHTML=!values.rent?'Nhập tiền thuê để tính tổng.':'<span>Mỗi tháng <b>'+vnd(total)+'</b></span>'+(values.deposit!=null?'<span>Tháng đầu gồm cọc <b>'+vnd(total+values.deposit)+'</b></span>':'')
+ }
+ calc.oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);update()};update()
+ ask.querySelector('button').onclick=async()=>{
+  const selected=Array.from(ask.querySelectorAll('input:checked'),el=>el.parentElement.textContent)
+  const msg=ask.querySelector('[role=status]')
+  if(!selected.length){msg.textContent='Hãy chọn ít nhất một câu.';return}
+  const body=['Chào bạn, mình muốn hỏi thêm về phòng ở '+fields.area[1][r.area]+'.',...selected].join('\n')
+  try{await navigator.clipboard.writeText(body);msg.textContent='Đã sao chép. Bạn có thể dán vào tin nhắn.'}
+  catch{const field=document.createElement('textarea');field.value=body;field.readOnly=true;msg.replaceChildren('Sao chép thủ công bên dưới.',field);field.select()}
+ }
+ if(media)showAlbum(root.querySelector('.gallery'),id,r.version)
+}
+function tourSlides(box){
+ const nodes=Array.from(box.children)
+ if(!nodes.length){box.textContent='Chưa có ảnh phòng.';return}
+ const rail=document.createElement('div')
+ rail.className='rtRail'
+ rail.append(...nodes);box.append(rail)
+ if(nodes.length===1)return
+ const bar=document.createElement('div')
+ bar.className='rtControls'
+ bar.innerHTML='<button type="button" aria-label="Ảnh trước">'+icon('M15 5L8 12L15 19')+'</button><span aria-live="polite"></span><button type="button" aria-label="Ảnh sau">'+icon('M9 5L16 12L9 19')+'</button>'
+ box.append(bar)
+ const [prev,next]=bar.querySelectorAll('button')
+ let index=-1
+ function sync(){
+  const i=Math.round(rail.scrollLeft/(rail.clientWidth||1))
+  if(i===index||!nodes[i])return
+  nodes[index]?.pause?.();index=i
+  prev.disabled=!i;next.disabled=i===nodes.length-1
+  bar.querySelector('span').textContent=(nodes[i].tagName==='VIDEO'?'Video ':'Ảnh ')+(i+1)+' / '+nodes.length
+ }
+ const go=step=>rail.scrollTo({left:rail.clientWidth*(index+step),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+ prev.onclick=()=>go(-1);next.onclick=()=>go(1)
+ rail.onscroll=sync;sync()
 }
 function roomSummary(p,own){
  const r=p.room
@@ -80,7 +154,7 @@ async function showAlbum(box,to,version,f){
   if(!r.ok)throw Error(data.error)
   if(box.isConnected&&box.textContent==='Đang tải album…'){
    if(f){f.filesNow=data.files;tilesFor(f);f.querySelector('#roomFiles').disabled=false}
-   else paintAlbum(box,data.files)
+   else {paintAlbum(box,data.files);if(box.closest(".roomTour"))tourSlides(box)}
   }
  }catch(e){if(box.isConnected&&box.textContent==='Đang tải album…')box.innerHTML='Chưa tải được album. '+(f?'Mở lại phòng để thử lại.':btn('viewRoom','Thử lại','outline',to))}
 }
@@ -973,7 +1047,7 @@ function moveGuide(){
  <path fill="#216659" d="M345 129q-44 3-25-33-4-22 15-28 10-37 35-9 23-1 19 29 32 39-8 46z"/>
  <path d="M355 160V90m0 27 17-17m-17 29-18-18M18 160h447M260 26q7-3 14 6 2-10 12-10M300 12q8-2 11 5 4-8 11-7" stroke-linecap="round"/>
  </g></svg></div>
- <div class="rmSteps">${steps.map(([when,title,copy,action,label],i)=>`<details ${i===0?'open':''}><summary><span>0${i+1}</span><div><small>${when}</small><strong>${title}</strong></div></summary><div><p>${copy}</p>${btn(action,label+' ↗','rmLink')}</div></details>`).join('')}</div></section>`;
+ <div class="rmSteps">${steps.map(([when,title,copy,action,label],i)=>`<details ${i===0?'open':''}><summary><span>0${i+1}</span><div><small>${when}</small><strong>${title}</strong></div></summary><div><p>${copy}</p>${btn(action,label+icon('M5 19L19 5M6 5H19V18'),'rmLink')}</div></details>`).join('')}</div></section>`;
 }
 function homeTools(){
  const options=[
