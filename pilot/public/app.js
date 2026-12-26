@@ -1145,17 +1145,91 @@ function districts(){
  <section class="cityFind" aria-label="Tìm khu vực">
  <label>${icon('M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5')}<input type="search" aria-label="Tìm theo quận, địa danh hoặc khu dân cư" placeholder="Tìm quận, địa danh, khu dân cư" autocomplete="off" maxlength="70"></label>
  <span role="status" class="cityCount"></span></section>
+ ${btn('allAreas',icon('M3 4H9V10H3ZM15 4H21V10H15ZM3 14H9V20H3ZM15 14H21V20H15Z')+'<span><strong>Xem tất cả khu vực</strong><small>'+(me&&!paused&&!hiddenByAdmin?'Xem số lượng và hồ sơ từng khu vực':'Khám phá '+placeIds.length+' khu vực Hà Nội')+'</small></span>'+icon('M4 12H20M13 5L20 12L13 19'),'hnLaunch')}
  <div class="areaGrid cityHits"></div>
  <div class="areaGrid">${placeIds.slice(0,10).map(districtButton).join('')}</div>
- <details class="moreHanoi"><summary><span class="areaExpand">Xem thêm ${placeIds.length-10} khu vực</span><span class="areaFold">Thu gọn danh sách</span>${icon('M6 9L12 15L18 9')}</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
- <small class="sceneNote">Ảnh minh họa khu vực được tạo bằng AI.</small>
+ <details class="moreHanoi"><summary><span class="areaExpand">Hiện thêm ${placeIds.length-10} thẻ khu vực</span><span class="areaFold">Thu gọn danh sách</span>${icon('M6 9L12 15L18 9')}</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
 </section>`
 }
 function allAreas(){
- open('<h2>Chọn khu vực ở Hà Nội</h2><p>'+ (me?'Giữ các tiêu chí khác khi đổi khu vực.':'Ghép thử bằng hồ sơ minh họa.')+'</p><div class="areaList">'+fields.area[1].map((area,i)=>{
- const count=areaCount(i)
- return btn('district',area+(me&&count?'<small>'+count+' hồ sơ</small>':''),'',i)
- }).join('')+'</div>')
+ const owner=me?.id
+ const allowed=()=>!!me&&me.id===owner&&!paused&&!hiddenByAdmin
+ const arrow=icon('M9 5L16 12L9 19')
+ const back=icon('M15 5L8 12L15 19')
+ const names=fields.area[1]
+ const regions=()=>placeIds.map((id,i)=>({id,i,name:names[id],count:0}))
+ const counts=()=>{
+  const rows=regions()
+  if(allowed()){
+   const byId=new Map(rows.map(r=>[r.id,r]))
+   for(const p of people)if(byId.has(p.area)&&p.id!==owner)byId.get(p.area).count++
+  }
+  return rows
+ }
+ let query='',alpha=!allowed(),scroll=0
+ function directory(focusId){
+  const rows=counts()
+  open('<section class="hnIndex"><h2>Tất cả khu vực</h2><p>'+(allowed()?'Chọn khu vực để xem những người đang tìm bạn ở ghép.':'Chọn khu vực để mở cẩm nang.'+(!me?' Đăng nhập để xem hồ sơ thành viên.':''))+'</p>'+
+   '<label class="hnSearch">'+lens+'<input type="search" aria-label="Tìm khu vực" maxlength="70" placeholder="Tên khu vực hoặc địa danh" autocomplete="off"></label>'+
+   '<div class="hnTools"><span role="status"></span>'+(allowed()?'<button type="button" class="hnSort"></button>':'')+'</div><div class="hnRows"></div></section>',false)
+  const root=modal.querySelector('.hnIndex'),input=root.querySelector('input'),sort=root.querySelector('.hnSort'),list=root.querySelector('.hnRows')
+  input.value=query
+  function paint(){
+   const term=normalize(query.trim()).replace(/\s+/g,' ')
+   const visible=rows.filter(r=>[r.name,landmarks[r.i],...zones[r.id]].some(t=>t&&normalize(t).includes(term)))
+   visible.sort((a,b)=>(alpha?0:b.count-a.count)||a.name.localeCompare(b.name,'vi'))
+   root.querySelector('[role=status]').textContent=visible.length+' khu vực'
+   if(sort)sort.textContent=alpha?'Ưu tiên nhiều hồ sơ':'Xếp theo tên'
+   list.innerHTML=visible.map(r=>'<button type="button" class="hnRow" data-region="'+r.id+'"><span class="hnThumb">'+localPhoto(r.i)+'</span><span><strong>'+esc(r.name)+'</strong><small>'+esc(zones[r.id].slice(0,2).join(', '))+'</small></span>'+(allowed()?'<b class="'+(r.count?'':'hnZero')+'">'+r.count+' hồ sơ</b>':'')+arrow+'</button>').join('')||'<p>Không tìm thấy khu vực. Hãy thử tên khác.</p>'
+  }
+  input.oninput=()=>{query=input.value;paint()}
+  if(sort)sort.onclick=()=>{alpha=!alpha;paint()}
+  list.onclick=e=>{
+   const b=e.target.closest('[data-region]')
+   if(!b)return
+   scroll=modal.scrollTop
+   const id=+b.dataset.region
+   if(allowed())members(id)
+   else guide(id,()=>directory(id))
+  }
+  paint()
+  if(focusId!=null){
+   modal.scrollTop=scroll
+   list.querySelector('[data-region="'+focusId+'"]')?.focus({preventScroll:true})
+  }
+ }
+ function returnTo(root,label,fn){
+  if(!root)return
+  const b=document.createElement('button')
+  b.type='button';b.className='hnBack';b.innerHTML=back+esc(label)
+  b.onclick=fn;root.prepend(b)
+ }
+ function guide(id,fn){
+  areaGuide(id)
+  returnTo(modal.querySelector('.areaGuide'),'Quay lại',fn)
+ }
+ function members(id,index=0){
+  if(!allowed())return modal.close()
+  const group=people.filter(p=>p.area===id&&p.id!==owner)
+  const size=8,pages=Math.max(1,Math.ceil(group.length/size))
+  index=Math.max(0,Math.min(index,pages-1))
+  const slice=group.slice(index*size,index*size+size)
+  open('<section class="hnIndex"><h2>'+esc(names[id])+'</h2><div class="hnTools"><strong>'+group.length+' hồ sơ</strong><button type="button" class="hnGuide">Cẩm nang khu vực</button></div>'+
+   (group.length?slice.map((p,i)=>'<button type="button" class="hnRow" data-person="'+i+'">'+portrait(p)+'<span><strong>'+esc(p.name)+', '+esc(String(p.age))+'</strong><small>'+esc(moneyRange(p))+'</small></span>'+arrow+'</button>').join(''):'<p>Chưa có hồ sơ hiển thị ở đây. Bạn có thể xem cẩm nang hoặc chọn khu vực khác.</p>')+
+   (pages>1?'<div class="hnPager"><button type="button" '+(!index?'disabled':'')+'>Trước</button><span>'+(index+1)+' / '+pages+'</span><button type="button" '+(index===pages-1?'disabled':'')+'>Sau</button></div>':'')+'</section>',false)
+  const root=modal.querySelector('.hnIndex')
+  returnTo(root,'Tất cả khu vực',()=>directory(id))
+  root.querySelector('.hnGuide').onclick=()=>guide(id,()=>members(id,index))
+  root.querySelectorAll('.hnPager button').forEach((b,i)=>b.onclick=()=>members(id,index+(i?1:-1)))
+  root.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{
+   const p=slice[+b.dataset.person]
+   if(!allowed()||!people.some(x=>x.id===p.id&&x.area===id))return members(id,index)
+   const y=modal.scrollTop
+   detail(p.id)
+   returnTo(modal.querySelector('.profileSheet'),names[id],()=>{members(id,index);modal.scrollTop=y})
+  })
+ }
+ directory()
 }
 function chooseDistrict(id){
  if(modal.open)modal.close()
@@ -2660,7 +2734,7 @@ async function pollMail(force=false,full=false){
  avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
  const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
-  if(modal.querySelector('.profileSheet,.roomTour,.rcBoard,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
+  if(modal.querySelector('.profileSheet,.roomTour,.rcBoard,.hnIndex,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
   dashboard()
   if(hiddenByAdmin)return
  }
