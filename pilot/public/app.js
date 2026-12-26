@@ -456,6 +456,8 @@ async function saveRoom(f,remove=false){
   else{
    const aside=$('.profilePage aside')
    aside.innerHTML=ownerSummary()
+   $('.rmProfile .pfSteps,.rmProfile .pfReady')?.remove()
+   $('.profilePage').insertAdjacentHTML('beforebegin',profileProgress(true))
    const housing=$('#edit [name="housing"]')
    if(housing){housing.disabled=!!me.room;housing.value=me.room?'ready':me.extra?.housing||''}
   }
@@ -481,6 +483,82 @@ function jumpProfile(target){
  el.tabIndex=-1;
  el.focus({preventScroll:true});
  el.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});
+}
+// Use only saved fields for prompts and milestones, never the edit draft.
+function profileSteps(p){
+ const answers=p?.extra?.answers||{}
+ const answered=prompts.filter(q=>Number.isInteger(+answers[q.id])&&+answers[q.id]>0&&+answers[q.id]<=q.options.length).length
+ const left=Math.max(0,3-answered)
+ const steps=[
+  {done:!!p?.room||['ready','seeking'].includes(p?.extra?.housing),name:'Tình trạng phòng',field:'housing',title:'Bạn đã có phòng chưa?',hint:'Cho mọi người biết bạn muốn cùng tìm phòng hay đang tìm người ở cùng phòng có sẵn.',action:'Chọn tình trạng phòng'},
+  {done:!!p?.bio?.trim(),name:'Giới thiệu ngắn',field:'bio',title:'Một chút về bạn',hint:'Bạn thích căn phòng yên tĩnh hay những bữa cơm chung? Một câu ngắn sẽ giúp người khác dễ bắt chuyện.',action:'Viết giới thiệu'},
+  {done:!left,name:'Ba tình huống sống chung',field:'answers',title:'Bạn thích sống chung thế nào?',hint:'Trả lời thêm '+left+' tình huống để hai bạn dễ so sánh thói quen hằng ngày.',action:'Chọn câu trả lời'}
+ ]
+ const next=steps.find(x=>!x.done)
+ return {steps,next,done:steps.filter(x=>x.done).length,complete:!next}
+}
+const profileQuiet=new Map()
+const profileQuietKey=()=>draftKey?'rm:profile-tip:v1:'+draftKey:null
+function profileQuietUntil(key){
+ let date=profileQuiet.get(key)||0
+ try{date=Math.max(date,Number(localStorage.getItem(key))||0)}catch{}
+ return date
+}
+function quietProfile(){
+ const key=profileQuietKey()
+ if(!key)return
+ const date=Date.now()+7*86400000
+ profileQuiet.set(key,date)
+ try{localStorage.setItem(key,String(date))}catch{}
+}
+window.addEventListener('storage',e=>{
+ if(e.key&&e.key===profileQuietKey()&&Number(e.newValue)>Date.now())$('.pfTip')?.remove()
+})
+function profileProgress(edit=false){
+ if(!me||hiddenByAdmin||paused||me.extra?.hidden)return ''
+ const {steps,next,done,complete}=profileSteps(me)
+ if(!edit){
+  const key=profileQuietKey()
+  if(complete||!key||profileQuietUntil(key)>Date.now())return ''
+ }
+ const check=icon('M5 12L10 17L20 6')
+ if(complete)return '<section class="pfReady">'+check+'<div><strong>Hồ sơ cơ bản đã hoàn thiện</strong><p>Cảm ơn bạn đã chia sẻ. Giờ đây mọi người có thể hiểu hơn về bạn trước khi kết nối.</p></div></section>'
+ const meter='<div class="pfMeter"><strong>'+done+'/3 mục đã lưu</strong><progress aria-label="Tiến độ hồ sơ cơ bản" max="3" value="'+done+'"></progress></div>'
+ if(edit)return '<section class="pfSteps">'+meter+'<ul>'+steps.map(x=>'<li class="'+(x.done?'pfDone':'')+'">'+(x.done?check:icon('M12 3A9 9 0 1 1 11.99 3Z'))+x.name+(x.done?' đã lưu':' còn thiếu')+'</li>').join('')+'</ul><p>Ảnh đại diện là tùy chọn. Tiến độ cập nhật khi bạn lưu thay đổi ở bước cuối.</p></section>'
+ return '<section class="pfTip" aria-label="Gợi ý riêng cho bạn"><div>'+meter+'<h3>'+next.title+'</h3><p>'+next.hint+'</p></div><div class="pfButtons">'+btn('pfGo',next.action,'primary')+btn('pfLater','Để sau 7 ngày')+'</div></section>'
+}
+let tipObserver
+function watchProfileTip(){
+ tipObserver?.disconnect()
+ const tip=main.querySelector('.pfTip')
+ if(!tip)return
+ const key=profileQuietKey()
+ if(!window.IntersectionObserver){quietProfile();return}
+ tipObserver=new IntersectionObserver(([entry],observer)=>{
+  if(!tip.isConnected||profileQuietKey()!==key){observer.disconnect();return}
+  if(entry.isIntersecting&&entry.intersectionRatio>=.35){quietProfile();observer.disconnect()}
+ },{threshold:.35})
+ tipObserver.observe(tip)
+}
+function profileJump(){
+ const next=profileSteps(me).next
+ if(!next||paused||hiddenByAdmin||me.extra?.hidden){$('.pfTip')?.remove();return}
+ quietProfile()
+ page='edit';render()
+ const f=$('#edit')
+ if(!f)return
+ const target=next.field==='answers'?[...f.querySelectorAll('select[name^="q_"]')].find(el=>!Number(el.value)):f.elements.namedItem(next.field)
+ if(!target)return jumpProfile('edit')
+ const stage=target.closest('.stage'),index=[...f.querySelectorAll('.stage')].indexOf(stage)
+ for(let i=1;i<=index;i++){
+  advance(f,i)
+  if(+f.dataset.step!==i)return
+ }
+ const details=target.closest('details')
+ if(details)details.open=true
+ target.focus({preventScroll:true})
+ const anchor=target.closest('label')||target
+ anchor.scrollIntoView({block:'center',behavior:reduceMotion()?'instant':'smooth'})
 }
 function ownerSummary(){
  return btn('editRoom',me.room?'Quản lý phòng':'+ Thêm phòng của tôi','primary')+passport(me,true)+btn('preview','Xem hồ sơ','outline')
@@ -1704,7 +1782,7 @@ function dashboard() {
  if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+weekBanner()+labCard()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
     main.innerHTML =
-      '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
+      '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+profileProgress(true)+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
     $("#edit").dataset.version=String(profileVersion);
     bindDraft($("#edit"),draftKey,changePhoto);
     return;
@@ -1940,8 +2018,7 @@ function discover(list,score,model){
  const {visible,controls}=resultWindow(list)
  const active=Object.keys(cleanCriteria(filter)).length
  const filterFields=keys=>keys.map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')
- const addRoom=!me.room&&me.extra?.housing==='ready'?'<div class="shareRoomPrompt">Bạn đã có phòng'+btn('editRoom','Thêm thông tin và ảnh','outline')+'</div>':''
- const warning=me.extra?.hidden?'<div class="warn">Bạn đã tạm ẩn hồ sơ '+btn('edit','Bật lại trong Hồ sơ')+'</div>':!me.extra?'<div class="warn">Bổ sung nếp sống để nhận điểm chính xác hơn '+btn('edit','Cập nhật hồ sơ')+'</div>':''
+ const warning=me.extra?.hidden?'<div class="warn">Bạn đã tạm ẩn hồ sơ '+btn('edit','Bật lại trong Hồ sơ')+'</div>':profileProgress()
  const mapList=filter.room?list.map(p=>({area:p.room?.area})):list
  const filters=`<details class="filterBox" ${filtersOpen?'open':''}><summary>${glyph.adjust} Bộ lọc ${active?'('+active+')':''}</summary>
  <form id="filters">
@@ -1956,7 +2033,8 @@ function discover(list,score,model){
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
- main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ watchProfileTip()
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
 }
@@ -2725,6 +2803,7 @@ async function pollMail(force=false,full=false){
  const data=await res.json()
  if(seq!==latestRequest||!me)return
  if(!res.ok||data.draftKey!==key){if(res.status===401||res.ok&&data.draftKey!==key)location.reload();return}
+ if(data.me&&(profileSteps(data.me).complete||data.me.extra?.hidden||data.paused||data.hiddenByAdmin))$('.pfTip')?.remove()
  if(!data.unchanged){
  const old=new Map(people.map(p=>[p.id,p]))
  if(data.paused&&$('.livingLab'))modal.close()
@@ -2796,6 +2875,7 @@ async function request(action, data = {}) {
   if(!d.me || (draftKey && d.draftKey!==draftKey)){temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);}
   if(d.me)forget("join");
   draftKey=d.draftKey;profileVersion=d.profileVersion;
+  if(d.me&&profileSteps(d.me).complete)$('.pfTip')?.remove()
   canManage = d.admin===true;
   analyticsAdmin(canManage);
   if(action==="invite")analyticsEvent(d.people?.find(p=>p.id===data.to)?.received?"accepted":"invite");
@@ -2971,6 +3051,7 @@ document.addEventListener("submit", async (e) => {
       if(s)s.textContent="Đang xác minh…";
     }
     if(f.id==="edit")b.profileVersion=Number(f.dataset.version);
+    const wasIncomplete=f.id==='edit'&&me&&!profileSteps(me).complete
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
     if(f.dataset.draft){f.dataset.done="true";forget(f.dataset.draft)}
@@ -2978,7 +3059,11 @@ document.addEventListener("submit", async (e) => {
     filter = {};
     render();
     scrollTo(0, 0);
-    if(f.id==="edit")note('Đã lưu hồ sơ')
+    if(f.id==="edit"){
+     const completed=wasIncomplete&&me&&profileSteps(me).complete
+     if(completed)quietProfile()
+     note(completed?'Bạn đã hoàn thiện cả 3 mục cơ bản. Cảm ơn bạn!':'Đã lưu hồ sơ')
+    }
     if (result.recovery) backup(result.recovery);
   } catch (err) {
     if (b.turnstileToken && f.isConnected) {
@@ -3057,6 +3142,8 @@ document.onclick = async (e) => {
     }
     return;
   }
+  if(a==='pfLater'){quietProfile();$('.pfTip')?.remove();return}
+  if(a==='pfGo')return profileJump()
   if(a==='jumpProfile')return jumpProfile(b.dataset.id);
   if(a==='browsePage')return showBrowse(browsePage+Number(b.dataset.id));
   if(a==='resultPage'||a==='jumpAreas'){

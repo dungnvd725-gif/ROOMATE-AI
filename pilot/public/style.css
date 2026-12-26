@@ -3931,3 +3931,30 @@ dialog button.hnRow{display:flex;align-items:center;gap:12px;min-height:68px;tex
 @media(max-width:360px){.hnRow .hnThumb{display:none}.hnRow>svg{width:13px}}
 @media(hover:hover){dialog button.hnRow:hover{background:#f3f9f6}body #areas .hnLaunch:hover{background:#006356}}
 @media(prefers-reduced-motion:no-preference){.hnIndex{animation:rmSettle .2s ease-out}.hnLaunch>svg:last-child{transition:transform .18s}.hnLaunch:hover>svg:last-child{transform:translateX(3px)}}
+
+.pfTip,.pfReady,.pfSteps{box-sizing:border-box;margin:16px 0 22px;padding:18px 20px;border:1px solid #cce3d9;border-radius:16px;background:#f4faf7;color:#123f38;text-align:left;overflow-wrap:anywhere}
+.pfTip,.pfReady,.pfMeter,.pfButtons,.pfSteps li{display:flex;align-items:center;gap:12px}
+.pfTip{justify-content:space-between;gap:20px}
+.pfTip>div,.pfReady>div{min-width:0}
+.pfMeter{font-size:14px;color:#196657;flex-wrap:wrap}
+.pfMeter progress{appearance:none;-webkit-appearance:none;border:0;height:6px;background:#d5e8e0;accent-color:#087663;width:128px;max-width:100%;border-radius:6px;overflow:hidden}
+.pfMeter progress::-webkit-progress-bar{background:#d5e8e0}
+.pfMeter progress::-webkit-progress-value{background:#087663;border-radius:6px}
+.pfTip h3{font-size:19px;line-height:1.4;margin:9px 0 3px;color:#103d36}
+body :is(.pfTip,.pfReady,.pfSteps) p{font-size:15px;line-height:1.55;margin:3px 0 0;color:#416159;max-width:66ch}
+.pfButtons{flex:none;flex-direction:column;gap:2px}
+.pfButtons button{white-space:normal;min-height:44px;font-size:15px;line-height:1.4}
+.pfButtons [data-a=pfLater]{background:none;color:#415f56;font-size:14px}
+.pfSteps ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:9px 24px;margin:12px 0}
+.pfSteps li{font-size:15px;line-height:1.45;gap:6px}
+.pfSteps li svg{width:17px;flex:none}
+.pfDone{color:#006453}
+.pfReady>svg{width:34px;height:34px;flex:none;border-radius:50%;background:#006758;color:white;padding:6px}
+@media(max-width:740px){
+ .pfTip,.pfSteps,.pfReady{padding:15px;margin-block:12px 18px}
+ .pfTip{display:block}
+ .pfButtons{margin-top:12px;flex-flow:row wrap;gap:4px 8px}
+ .pfSteps ul{display:grid;gap:7px}
+ .pfReady{align-items:flex-start}
+}
+@media(prefers-reduced-motion:no-preference){.pfReady>svg{animation:rmSettle .32s ease-out}}
