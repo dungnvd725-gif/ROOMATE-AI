@@ -40,9 +40,76 @@ const facilityPaths=[
  'M2 12H22M3 21H21M5 21V5H19V21M9 12V21M15 12V21M12 5V12',
  'M3 2H21V22H3ZM8 16V8M5.5 11L8 8L10.5 11M16 8V16M13.5 13L16 16L18.5 13'
 ]
+// Only keep room IDs in this tab. Resolve the visible rooms again on every view.
+let rcOwner,rcIds=[],rcDiff=false
+function rcRooms(){
+ if(!me||paused||hiddenByAdmin)return []
+ return people.filter(p=>p.room&&p.id!==me.id)
+}
+function rcSync(){
+ const owner=me&&!paused&&!hiddenByAdmin?(me.id||avatarViewer||me):null
+ if(!owner||owner!==rcOwner){rcIds=[];rcOwner=owner;rcDiff=false}
+ if(rcIds.length){
+  const rooms=rcRooms()
+  rcIds=rcIds.filter(id=>rooms.some(p=>p.id===id))
+ }
+}
+function rcCaption(){return 'So sánh phòng'+(rcIds.length?' ('+rcIds.length+'/3)':'')}
+function rcRefresh(){
+ rcSync()
+ document.querySelectorAll('[data-a=rcOpen]').forEach(el=>el.textContent=rcCaption())
+ const bar=modal.querySelector('.rcBar')
+ if(bar){
+  const id=bar.dataset.room
+  bar.innerHTML=btn('rcToggle',rcIds.includes(id)?'Bỏ khỏi so sánh':'Thêm để so sánh','outline',id)+btn('rcOpen',rcCaption(),'')+'<small role="status"></small>'
+ }
+}
+function rcToggle(id){
+ rcSync()
+ if(!rcRooms().some(p=>p.id===id)){modal.close();return note('Phòng này hiện không còn hiển thị.')}
+ const adding=!rcIds.includes(id)
+ if(adding&&rcIds.length>=3){
+  const msg=modal.querySelector('.rcBar small')
+  if(msg)msg.textContent='Đã chọn đủ 3 phòng. Mở bảng so sánh để bỏ bớt một phòng.'
+  return
+ }
+ rcIds=adding?[...rcIds,id]:rcIds.filter(x=>x!==id)
+ rcDiff=false
+ if(modal.querySelector('.rcBoard'))return rcOpen()
+ rcRefresh()
+ modal.querySelector('.rcBar small').textContent=adding?'Đã thêm. Bạn có thể chọn tiếp trong bảng so sánh.':'Đã bỏ khỏi danh sách.'
+ modal.querySelector('.rcBar [data-a=rcToggle]').focus({preventScroll:true})
+}
+function rcOpen(){
+ rcRefresh()
+ if(!me||paused||hiddenByAdmin)return
+ const rooms=rcRooms(),chosen=rcIds.map(id=>rooms.find(p=>p.id===id)),others=rooms.filter(p=>!rcIds.includes(p.id))
+ const n=chosen.length
+ const prices=chosen.map(p=>p.room.price).filter(x=>x>0)
+ const low=Math.min(...prices),gap=Math.max(...prices)-low
+ const option=p=>esc(fields.area[1][p.room.area])+' / '+(p.room.price?vnd(p.room.price):'Thỏa thuận')+' / '+esc(p.name)
+ const picker=n<3&&others.length?'<label>Chọn thêm phòng<select class="rcPick"><option value="">Chọn theo khu vực, giá và người đăng</option>'+others.map((p,i)=>'<option value="'+i+'">'+option(p)+'</option>').join('')+'</select></label>':''
+ const row=(name,fn)=>'<div class="rcRow"><b>'+name+'</b><div>'+chosen.map(p=>'<span>'+fn(p.room,p)+'</span>').join('')+'</div></div>'
+ const amenity=(r,i)=>(r.amenities||[]).includes(i)
+ const rows=amenityLabels.map((title,i)=>{
+  const values=chosen.map(p=>amenity(p.room,i))
+  if(rcDiff&&values.every(v=>v===values[0]))return ''
+  return row(title,r=>amenity(r,i)?'<strong>Có</strong>':'Chưa rõ')
+ }).join('')
+ const summary=n<2?'Chọn từ 2 đến 3 phòng để so sánh.':prices.length<2?'Chưa đủ giá công bố để tính chênh lệch.':gap?'Giá công bố cao nhất và thấp nhất chênh '+vnd(gap)+' mỗi người mỗi tháng.':'Các mức giá đã công bố bằng nhau.'
+ open('<section class="rcBoard rcN'+n+'"><h2>So sánh phòng</h2><p class="rcLead">'+(rooms.length?summary:'Chưa có phòng nào để so sánh.')+'</p>'+picker+
+ (n?'<div class="rcHeads">'+chosen.map(p=>'<div><b>'+esc(p.name)+'</b><span>'+esc(fields.area[1][p.room.area])+'</span>'+btn('roomTour','Xem phòng','',p.id)+btn('rcToggle','Bỏ chọn','',p.id)+'</div>').join('')+'</div>'+
+ row('Tiền thuê mỗi người mỗi tháng',r=>r.price?'<b>'+vnd(r.price)+'</b>'+(prices.length>=2&&gap>0&&r.price===low?'<small>Thấp nhất</small>':''):'Thỏa thuận')+
+ row('Diện tích phòng',r=>r.size?r.size+' m²':'Chưa rõ')+row('Chỗ còn trống',r=>r.slots??'Chưa rõ')+
+ '<div class="rcHeading"><h3>Tiện nghi</h3>'+(n>1?btn('rcDiff',rcDiff?'Hiện tất cả':'Chỉ xem khác biệt'):'')+'</div><div class="rcAmenities">'+(rows||'<p>Các phòng có cùng danh sách tiện nghi đã đánh dấu.</p>')+'</div>'+
+ '<small>“Chưa rõ” nghĩa là người đăng chưa cung cấp thông tin. Hãy hỏi thêm về tiền cọc và các khoản ngoài tiền thuê.</small>':'')+
+ '<small>Lựa chọn chỉ giữ trong lần mở trang này.</small></section>',false)
+ const select=modal.querySelector('.rcPick')
+ if(select)select.onchange=()=>{if(select.value!==''&&others[+select.value])rcToggle(others[+select.value].id)}
+}
 function roomTour(id){
  const p=people.find(x=>x.id===id)
- if(!me||paused||!p?.room)return note('Phòng hiện không còn hiển thị.')
+ if(!me||paused||hiddenByAdmin||!p?.room)return note('Phòng hiện không còn hiển thị.')
  const r=p.room, area=esc(fields.area[1][r.area]),scene=placeIds.indexOf(+r.area)
  const media=r.count||r.video
  const perks=(r.amenities||[]).filter(i=>amenityLabels[i]).map(i=>'<span>'+icon(facilityPaths[i])+amenityLabels[i]+'</span>').join('')
@@ -54,7 +121,7 @@ function roomTour(id){
  ${media?'<div class="gallery" aria-label="Ảnh và video phòng"></div>':'<div class="rtScene">'+(scene>=0?localPhoto(scene):'')+'<span>Minh họa khu vực bằng AI</span></div><small class="rtNote">Người đăng chưa thêm ảnh phòng.</small>'}
  <div class="rtPrice"><div><strong>${r.price?vnd(r.price):'Thỏa thuận'}</strong><small>Tiền thuê mỗi người mỗi tháng</small></div>
  <div class="rtFacts"><span>${icon('M3 3H21V21H3ZM7 3V7M12 3V6M17 3V7M3 12H7M3 17H6')}${r.size?r.size+' m²':'Chưa rõ diện tích'}</span><span>${icon(tabPaths.connections)}Còn ${r.slots} chỗ</span></div></div>
- <section><h3>Tiện nghi</h3><div class="rtPerks">${perks||'Chưa có thông tin tiện nghi.'}</div></section>
+ <div class="rcBar" data-room="${esc(id)}"></div><section><h3>Tiện nghi</h3><div class="rtPerks">${perks||'Chưa có thông tin tiện nghi.'}</div></section>
  <section><h3>Lời người đăng</h3><p class="roomText">${esc(r.description||'Chưa có mô tả.')}</p></section>
  <details class="rtCalc"><summary>Dự tính chi phí của bạn</summary>
  <p>Nhập phần bạn trả bằng đồng. Chỉ cộng các khoản chưa nằm trong giá thuê.</p>
@@ -66,6 +133,7 @@ function roomTour(id){
  <button type="button" class="outline">Sao chép câu đã chọn</button><div role="status"></div></details>
  <p class="rtSafety">Hãy xem phòng trực tiếp và kiểm tra hợp đồng trước khi đặt cọc.</p>
  <div class="rtActions">${btn('detail','Xem hồ sơ',paired(p)?'outline':'primary',id)}${paired(p)?btn('talk','Nhắn tin','primary',id):''}</div></article>`,false)
+ rcRefresh()
  const root=modal.querySelector('.roomTour'),calc=root.querySelector('.rtCalc'),ask=root.querySelector('.rtAsk')
  function update(){
   const values={rent:r.price}
@@ -506,6 +574,8 @@ function scoreBand(n){
 const avatarCache=new Map(),pendingPhotos=new Set(),loadingPhotos=new Set();
 let photoFrame=0,avatarViewer;
 function syncPhotos(rows){
+ rcSync()
+ if(modal.querySelector('.rcBoard')&&(!me||paused||hiddenByAdmin||modal.querySelectorAll('.rcHeads>div').length!==rcIds.length))modal.close()
  const allowed=new Set(rows.map(p=>p.avatarTag).filter(Boolean));
  for(const key of avatarCache.keys())if(!allowed.has(key))avatarCache.delete(key);
 }
@@ -700,7 +770,7 @@ function signal(kind,c={}){
 }
 function accountPanel(){
  const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+'</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+btn('editRoom',glyph.book+' Phòng của tôi')+btn('poster',glyph.book+' Tạo poster ở ghép')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+btn('editRoom',glyph.book+' Phòng của tôi')+btn('poster',glyph.book+' Tạo poster ở ghép')+(!paused&&!hiddenByAdmin?btn('rcOpen',rcCaption()):'')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -1624,6 +1694,7 @@ function showBrowse(index){
  $('#browseTitle')?.focus({preventScroll:true});
 }
 function discover(list,score,model){
+ rcSync()
  const {visible,controls}=resultWindow(list)
  const active=Object.keys(cleanCriteria(filter)).length
  const filterFields=keys=>keys.map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')
@@ -1641,7 +1712,7 @@ function discover(list,score,model){
  <div class="rmFilterEnd">${btn('reset','Xóa bộ lọc')}<div aria-live="polite">${btn('goMatches',list.length?'Xem '+list.length+' hồ sơ':'Xem gợi ý','primary')}</div></div></form></details>`
  const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
- <div class="searchActions">${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
+ <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
@@ -2421,7 +2492,7 @@ async function pollMail(force=false,full=false){
  avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
  const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
-  if(modal.querySelector('.profileSheet,.roomTour,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
+  if(modal.querySelector('.profileSheet,.roomTour,.rcBoard,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
   dashboard()
   if(hiddenByAdmin)return
  }
@@ -2796,6 +2867,15 @@ document.onclick = async (e) => {
   if(a==='flash')return gemini(b)
   if(a==='editRoom')return editor()
   if(a==='removeRoom')return saveRoom(b.form,true)
+  if(a==='rcOpen')return rcOpen()
+  if(a==='rcToggle')return rcToggle(b.dataset.id)
+  if(a==='rcDiff'){
+   const top=modal.scrollTop
+   rcDiff=!rcDiff;rcOpen()
+   modal.scrollTop=top
+   modal.querySelector('[data-a=rcDiff]')?.focus({preventScroll:true})
+   return
+  }
   if(a==='roomTour')return roomTour(b.dataset.id)
   if(a==='viewRoom'){
    const p=b.dataset.id==='self'?me:people.find(x=>x.id===b.dataset.id)
