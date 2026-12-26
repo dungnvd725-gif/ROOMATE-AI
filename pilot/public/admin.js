@@ -4,7 +4,7 @@ const $=q=>document.querySelector(q),view=$('#view'),dlg=$('dialog'),range=$('#r
 const titles=['Tổng quan','Thành viên','Ghép đôi','Hành vi','Báo cáo vi phạm','Nhật ký','Báo cáo chi tiết'];
 const symbols=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 21v-2a6 6 0 0112 0v2M9 11a4 4 0 100-8 4 4 0 100 8M17 5q6 3 0 6M18 14q4 1 4 6','M10 13a5 5 0 007 0l4-4a5 5 0 00-7-7l-2 2M14 11a5 5 0 00-7 0l-4 4a5 5 0 007 7l2-2','M2 13h5l4-10 4 18 3-8h4','M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM12 7v5M12 16v.1','M4 5v5h5M4 10a9 9 0 119 11M13 7v6l3 2','M4 2h11l5 5v15H4zM8 12h8M8 16h8'];
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const time=t=>t?new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'}):'Chưa ghi nhận';
+const time=t=>t?new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'medium'}):'Chưa ghi nhận';
 const dt=d=>d.split('-').reverse().join('/');
 const pct=(n,d)=>d?(100*n/d).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—';
 const card=(name,body)=>`<section><h3>${name}</h3>${body}</section>`;
@@ -26,21 +26,37 @@ async function api(action,data){
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
  const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tải báo cáo');return d
 }
+let nextQuery=null,interval=60,receivedAt=0,lastTry=0
+const rateSelect=document.createElement('select')
+rateSelect.setAttribute('aria-label','Tần suất cập nhật')
+rateSelect.innerHTML='<option value="30">Mỗi 30 giây</option><option value="60" selected>Mỗi phút</option><option value="120">Mỗi 2 phút</option><option value="0">Thủ công</option>'
+$('#sync').after(rateSelect)
+function ageReport(){
+ if(!D)return
+ const age=Math.floor((performance.now()-receivedAt)/1000)
+ $('#stamp').textContent='Giờ Việt Nam   '+time(D.s.now)+'   Đã qua '+(age<60?age+' giây':Math.floor(age/60)+' phút')+' kể từ lần tải'
+ $('#stamp').classList.toggle('grLate',age>Math.max(90,interval*2))
+}
+rateSelect.onchange=()=>{interval=Number(rateSelect.value);ageReport()}
 async function load(q=query,auto=false){
- if(busy)return;busy=true;
+ if(busy){if(!auto)nextQuery=q;return}busy=true;lastTry=performance.now();
  $('#notice').textContent='Đang cập nhật…';
  try{
  const data=await api('overview',q);
- if(auto&&!idleReport()){$('#notice').textContent='';return}
- D=data;query=q;
+ if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
+ const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
+ const navX=$('nav').scrollLeft
+ D=data;query=q;receivedAt=performance.now()
+ period.value=String(q.period||0);
  const s=D.s;
  start.min=end.min=[s.launch,adminDate(s.now-59*86400000)].sort().pop();
  end.max=start.max=adminDate(s.now);start.value=s.from;end.value=s.today;
  $('#backup').textContent=s && D.archivedAt?'Bản sao báo cáo lúc '+time(D.archivedAt):'Kiểm tra bản sao báo cáo';
- $('#stamp').textContent='HÀ NỘI   /   Cập nhật '+time(s.now)+'   /   Tự cập nhật mỗi phút khi rảnh';
+ ageReport()
  $('#gate').hidden=true;$('#workspace').hidden=false;$('#notice').textContent=D.archiveFailed?'Chưa xác nhận được bản sao. Bấm Làm mới để thử lại.':'';render();
- }catch(e){if(D)$('#notice').textContent=e.message;else if(!$('#gate h2').textContent.includes('Google'))$('#gate h2').textContent='Không tải được báo cáo. Hãy tải lại trang.'}
- finally{busy=false}
+ if(auto){$('nav').scrollLeft=navX;view.querySelectorAll('.scroll,.columns').forEach((el,i)=>el.scrollLeft=positions[i]||0)}
+ }catch(e){if(D){period.value=String(query.period||0);start.value=D.s.from;end.value=D.s.today;$('#notice').textContent='Đang giữ báo cáo cũ. '+e.message;}else if(!$('#gate h2').textContent.includes('Google'))$('#gate h2').textContent='Không tải được báo cáo. Hãy tải lại trang.'}
+ finally{busy=false;if(nextQuery){const next=nextQuery;nextQuery=null;load(next)}}
 }
 titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
@@ -61,15 +77,67 @@ function trafficPanel(compact){
  card('Tương tác',table(['Chỉ số','Trong kỳ'],[['Bấm nút và liên kết',clicks],['Lượt mở có bấm',sum('engaged')],['Số lần bấm / lượt mở',(clicks/opens).toLocaleString('vi-VN',{maximumFractionDigits:1})],['Đã đăng nhập khi mở',opens-guests],['Màn hình đến 760 px',pct(sum('mobile'),opens)]]))+'</div>'+
  card('Theo ngày có dữ liệu',table(head,daily.reverse())+'<p>Khách là lượt mở khi chưa đăng nhập. Đăng ký được tính theo ngày mở trang, khi máy chủ tạo tài khoản thành công trong cùng lượt. Khách đăng nhập tài khoản cũ vẫn thuộc nhóm chưa tạo tài khoản mới. Lượt bấm đo thao tác trong trang, không đo lượt nhấp quảng cáo bên ngoài.</p><p>Không gồm lượt từ chối thống kê. Có thể thiếu lượt khi đóng trang nhanh hoặc mất mạng. Tổng quan hiển thị số tài khoản thực tế theo ngày đăng ký.</p>')
 }
+titles.push('Tăng trưởng')
+symbols.push('M3 18L9 11L13 15L21 5M14 5H21V12')
+function growthPanel(note){
+ const {growth:g,s,areas,hours,usage}=D
+ if(!g){view.innerHTML=card('Chưa có dữ liệu','Hãy tải lại trang quản trị.');exportRows=[];return}
+ const ratio=(a,b)=>b?pct(a,b):'Chưa đủ dữ liệu'
+ const summary=[
+  ['Hoạt động trong 5 phút',g.recent[0],'Tài khoản có thao tác'],
+  ['Hoạt động trong 60 phút',g.recent[1],'Bao gồm 5 phút gần nhất'],
+  ['Hồ sơ hoàn thiện',ratio(g.complete,g.visible),g.complete+' trên '+g.visible+' hồ sơ hiển thị'],
+  ['Chờ từ 72 giờ',g.pending[2],'Lời mời chưa được phản hồi']
+ ]
+ const quality=[['Tình trạng phòng',g.housing],['Lời giới thiệu',g.intro],['Ít nhất 3 tình huống',g.scenarios]]
+ const missing=quality.map(([k,v])=>[k,g.visible-v]).sort((a,b)=>b[1]-a[1])
+ const wait=[['Dưới 24 giờ',g.pending[0]],['24 đến dưới 72 giờ',g.pending[1]],['Từ 72 giờ',g.pending[2]],['Thiếu thời điểm gửi',g.unknownWait]]
+ const cohortHead=['Ngày quay lại','Có hoạt động','Đủ thời gian','Đang chờ','Tỷ lệ']
+ const cohorts=g.cohorts.map(c=>['Ngày '+c.day,c.returned,c.eligible,c.waiting,ratio(c.returned,c.eligible)])
+ const rows=fields.area[1].map((name,i)=>[esc(name),areas[i]||0,s.areas[i]||0,g.byArea[i]||0,usage.rooms.byArea[i]||0])
+ rows.sort((a,b)=>b[1]-a[1]||b[2]-a[2])
+ const areaHead=['Khu vực','Lượt tìm trong kỳ','Hồ sơ hiện có','Đủ 3 mục','Phòng đang đăng']
+ const slots=g.hourPeople.map((n,h)=>[String(h).padStart(2,'0')+'h',n,hours[h]||0])
+ const peak=slots.reduce((a,b)=>b[1]>a[1]?b:a)
+ const max=Math.max(1,peak[1])
+ const chart='<div class="grHours">'+slots.map(([h,n,e])=>'<div title="'+h+', '+n+' tài khoản, '+e+' lượt"><b>'+n+'</b><div><i style="height:'+100*n/max+'%"></i></div><small>'+h+'</small></div>').join('')+'</div>'
+ const priority=rows.find(r=>r[1]>0&&!r[2])
+ const ideas=[]
+ if(missing[0][1])ideas.push(missing[0][1]+' hồ sơ còn thiếu mục “'+missing[0][0]+'”. Thử thay đổi gợi ý cho mục này và so sánh tỷ lệ hoàn thiện sau một tuần.')
+ if(priority)ideas.push(priority[0]+' có '+priority[1]+' lượt tìm trong kỳ nhưng hiện chưa có hồ sơ. Cân nhắc tuyển người dùng thử tại đây.')
+ if(peak[1])ideas.push('Khung '+peak[0]+' có '+peak[1]+' tài khoản hoạt động, thuộc nhóm cao nhất trong kỳ. Có thể thử đăng bài trước giờ này.')
+ const today=adminDate(s.now)
+ const todayRow=usage.days.find(r=>r.date===today)
+ const series=usage.days.map(r=>[dt(r.date),r.people,r.events])
+ const avg=series.length?series.reduce((sum,r)=>sum+r[1],0)/series.length:0
+ const o=usage.outcomes
+ const performanceRows=[
+  ['Hoạt động mỗi ngày',avg.toLocaleString('vi-VN',{maximumFractionDigits:1}),'Trung bình trong kỳ, tính cả ngày chưa đủ'],
+  ['Có hoạt động hôm nay',todayRow?todayRow.people:'Ngoài kỳ','Từ 0 giờ Việt Nam'],
+  ['Cặp trò chuyện hai chiều',ratio(o.chat,o.pairs),o.chat+' trên '+o.pairs+' cặp còn kết nối từ kỳ này'],
+  ['Cùng xác nhận ở ghép',o.moved,'Cặp còn kết nối từ kỳ này']
+ ]
+ const stamp=time(s.now)
+ view.innerHTML='<div class="grDash"><h2>Hiện tại</h2><p class="hint">Số liệu tại lần tải gần nhất, độc lập với kỳ báo cáo. Hoạt động gần đây không đồng nghĩa đang trực tuyến.</p>'+tiles(summary)+
+ '<div class="grid">'+card('Hồ sơ còn thiếu thông tin',bars(missing)+'<p>Chỉ tính hồ sơ hiển thị. Một người có thể thiếu nhiều mục. Ảnh đại diện là tùy chọn.</p>')+
+ card('Thời gian chờ phản hồi',bars(wait)+'<p>Không tính tài khoản bị khóa, bị quản trị ẩn, tạm dừng hoặc cặp đã chặn nhau.</p>')+'</div>'+
+ '<h2>Phân tích theo kỳ</h2>'+note+tiles(performanceRows)+
+ card('Tỷ lệ quay lại sau đăng ký',table(cohortHead,cohorts)+'<p>Chọn người đăng ký trong kỳ và kiểm tra hoạt động đúng ngày thứ 1, 7 hoặc 14 sau ngày đăng ký, kể cả ngoài kỳ. Chỉ tính ngày đã kết thúc theo giờ Việt Nam. Nhóm đang chờ chưa vào mẫu số.</p>')+
+ card('Hoạt động theo giờ Việt Nam',chart+'<p>Mỗi tài khoản được tính một lần trong từng khung giờ của cả kỳ. Ví dụ, 08h gồm các hoạt động từ 08:00 đến trước 09:00.</p>')+
+ (ideas.length?card('Gợi ý thử nghiệm','<ul>'+ideas.map(t=>'<li>'+t+'</li>').join('')+'</ul><p>Đây là gợi ý để kiểm chứng. Mẫu nhỏ và ngày chưa đủ có thể làm thay đổi thứ hạng.</p>'):'')+
+ card('Tìm kiếm và nguồn phòng',table(areaHead,rows)+'<p>Lượt tìm theo khu vực có thể lặp lại. Hồ sơ được nhóm theo nơi muốn ở, phòng theo nơi đăng. Các cột hiện tại không phải số liệu lịch sử.</p>')+
+ '<p class="hint">Tính cả tài khoản quản trị có hoạt động, không gồm tài khoản đã xóa. Kết quả của cặp phản ánh trạng thái hiện tại, kể cả sau kỳ đã chọn.</p></div>'
+ exportRows=[['Giờ Việt Nam',stamp],['Hiện tại'],...summary,['Mục còn thiếu','Hồ sơ'],...missing,['Chờ phản hồi','Lời mời'],...wait,['Kỳ',s.from,s.today],...performanceRows,cohortHead,...cohorts,['Giờ Việt Nam','Tài khoản','Lượt'],...slots,['Ngày','Tài khoản','Lượt'],...series,areaHead,...rows]
+}
 function render(){
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
  const pending=flags.filter(f=>!f.closed).length;
- $('nav').innerHTML=titles.map((t,i)=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${t}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
- $('h1').textContent=titles[tab];range.hidden=![0,3,6,7].includes(tab);
+ $('nav').innerHTML=[0,8,1,2,3,4,5,6,7].map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
+ $('h1').textContent=titles[tab];range.hidden=![0,3,6,7,8].includes(tab);
  const days=[['Ngày',...Object.values(dayLabels)],...s.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])];
  exportRows=days;
  const note='<p class="hint">Kỳ báo cáo '+dt(s.from)+' đến '+dt(s.today)+' theo giờ Việt Nam. Dữ liệu theo ngày bắt đầu 22/12/2026, ngày đầu và hôm nay có thể chưa đủ.</p>';
- if(tab===7){
+ if(tab===8){growthPanel(note)}else if(tab===7){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
  }else if(tab===0){
@@ -183,7 +251,7 @@ function inspect(id,f){
 }
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b||!D)return;
- if(b.dataset.tab!=null){tab=+b.dataset.tab;render();scrollTo(0,0)}
+ if(b.dataset.tab!=null){tab=+b.dataset.tab;render();scrollTo(0,0);$('nav [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.user)inspect(b.dataset.user);
  if(b.dataset.flag!=null){const f=D.flags[b.dataset.flag];inspect(f.to,f)}
 };
@@ -222,8 +290,13 @@ function idleReport(){
  return D&&!document.hidden&&!dlg.open&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
   !getSelection()?.toString()&&(+period.value!==0||(start.value===D.s.from&&end.value===D.s.today))
 }
-setInterval(()=>{if(idleReport())load(query,true)},60000)
-document.addEventListener('visibilitychange',()=>{if(idleReport()&&Date.now()-D.s.now>60000)load(query,true)});
+function refreshDue(){
+ if(!D||document.hidden)return
+ ageReport()
+ if(interval&&performance.now()-Math.max(lastTry,receivedAt)>=interval*1000&&idleReport())load(query,true)
+}
+setInterval(refreshDue,1000)
+document.addEventListener('visibilitychange',refreshDue)
 load();
 
 let backdropDown=false

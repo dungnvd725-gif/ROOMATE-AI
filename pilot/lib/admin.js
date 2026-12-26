@@ -1,5 +1,5 @@
 import {report} from './stats.js';
-import {fields,fullScore} from '../public/model.js';
+import {fields,fullScore,prompts} from '../public/model.js';
 const date=t=>new Date(t+25200000).toISOString().slice(0,10);
 const reasons=['Spam','Nghi lừa đảo','Quấy rối','Mạo danh','Nội dung không phù hợp'];
 export function record(u,action,b,now){
@@ -59,11 +59,45 @@ export function overview(users,me,b,now,check){
   const outcomes={pairs:0,chat:0,agreement:0,chores:0,ledger:0,moved:0};
   const rooms={total:0,photos:0,videos:0,slots:0,withPrice:0,byArea:{}};
   const usage={rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
+  // Aggregate only. Never include answers, bios or photos in the report.
+  const growth={
+    recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
+    byArea:{}, hourPeople:Array(24).fill(0),
+    cohorts:[1,7,14].map(day=>({day,eligible:0,returned:0,waiting:0})),
+    pending:[0,0,0], unknownWait:0
+  };
   const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
   const ids=new Map(users.map(u=>[u.id,u]));
   const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
   for(const u of users){
+    if(u.lastSeen>0&&u.lastSeen<=now){
+      if(now-u.lastSeen<300000)growth.recent[0]++;
+      if(now-u.lastSeen<3600000)growth.recent[1]++;
+    }
+    if(u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))){
+      for(const row of growth.cohorts){
+        const target=date(u.joinedAt+row.day*86400000);
+        if(target>=date(now)){row.waiting++;continue}
+        row.eligible++;
+        if(u.usage?.[target])row.returned++;
+      }
+    }
+    if(!u.adminHidden&&!u.paused&&!u.locked&&!u.p.extra?.hidden){
+      const p=u.p;
+      const housing=!!u.room||['ready','seeking'].includes(p.extra?.housing);
+      const intro=!!p.bio?.trim();
+      const answers=p.extra?.answers||{};
+      const scenarios=prompts.filter(q=>Number.isInteger(+answers[q.id])&&+answers[q.id]>0&&+answers[q.id]<=q.options.length).length>=3;
+      growth.visible++;
+      if(housing)growth.housing++;
+      if(intro)growth.intro++;
+      if(scenarios)growth.scenarios++;
+      if(housing&&intro&&scenarios){
+        growth.complete++;
+        growth.byArea[p.area]=(growth.byArea[p.area]||0)+1;
+      }
+    }
     if(u.room&&!u.adminHidden&&!u.paused&&!u.locked&&!u.p.extra?.hidden){
       const r=u.room;
       rooms.total++;rooms.photos+=r.count;rooms.videos+=Number(r.video);rooms.slots+=r.slots;
@@ -78,10 +112,12 @@ export function overview(users,me,b,now,check){
       else if(history.some(([key])=>key>=since&&key<=s.today)) usage.windows[i]++;
     }
     if(Object.values(u.activity||{}).some(item=>Object.entries(item.days||{}).some(([key,r])=>daily.has(key)&&r.accepted)))usage.sendersMatched++;
+    const activeHours=new Set();
     let count=0;
     for(const [key,d] of history) if(key>=s.from&&key<=s.today){
       const row=daily.get(key);
       row.people++;
+      for(const [h,v] of Object.entries(d.hours))if(v>0&&+h>=0&&+h<24)activeHours.add(+h);
       row.events+=Object.values(d.hours).reduce((sum,v)=>sum+v,0);
       for(const [k,v] of Object.entries({...d.features,search:d.search,assistant:d.assistant})){
         if(!v)continue;
@@ -92,10 +128,17 @@ export function overview(users,me,b,now,check){
       count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
       searches+=d.search||0;assistant+=d.assistant||0;
     }
+    for(const h of activeHours)growth.hourPeople[h]++;
     if(count){active++;usage.frequency[count===1?0:count<=3?1:count<=6?2:3]++}
     if(count>1)returning++;
     let sent=0,received=0,connected=0;
     for(const v of users){
+      if(u.sent.includes(v.id)&&!v.sent.includes(u.id)&&!u.blocked.includes(v.id)&&!v.blocked.includes(u.id)&&
+         !u.paused&&!v.paused&&!u.locked&&!v.locked&&!u.adminHidden&&!v.adminHidden){
+        const t=u.activity?.[v.id]?.started;
+        if(!(t>0&&t<=now))growth.unknownWait++;
+        else growth.pending[now-t<86400000?0:now-t<259200000?1:2]++;
+      }
       sent+=u.activity?.[v.id]?.sent||0;
       received+=v.activity?.[u.id]?.sent||0;
       if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.adminHidden||v.adminHidden||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
@@ -122,5 +165,5 @@ export function overview(users,me,b,now,check){
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
     for(const a of u.audit||[]) audit.push({...a,to:u.id});
   }
-  return {usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+  return {growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }
