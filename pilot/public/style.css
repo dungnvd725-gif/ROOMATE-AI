@@ -3592,3 +3592,40 @@ dialog:has(.pkDemo) .dialogBar{align-items:center;justify-content:space-between;
  .pkOptions button:active,.why .perk:active{transform:scale(.97)}
  .why .perk:hover .pkPlay{animation:pkBounce .38s ease-out}
 }
+
+/* Illustrated scenes in the four interactive previews */
+body dialog:has(.pkDemo){width:min(550px,calc(100vw - 24px));max-width:550px}
+.pkDemo .pkScene{position:relative;isolation:isolate;aspect-ratio:2/1;overflow:hidden;background:#f6e3c8;border-radius:19px;box-shadow:0 6px 16px #10372918}
+.pkScene>.pkView,.pkScene>img{display:block;width:100%;height:100%;object-fit:cover}
+.pkScene:has(img):after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,#0d25284d);pointer-events:none}
+.pkScene .pkTag{position:absolute;bottom:9px;left:10px;display:inline-flex;align-items:center;gap:6px;background:#073936ed;color:white;border:1px solid #ffffff5e;border-radius:25px;padding:5px 10px;font-size:13px;line-height:1.3;font-weight:650;z-index:1}
+.pkTag svg{width:16px;height:16px;color:#ffda89}
+.pkDemo .pkOptions .pkNext{border-color:#00775f;box-shadow:inset 0 0 0 1px #00775f;background:#e9f8f2;color:#004d40}
+.pkMode3 .pkOptions button:last-child{flex:0 0 100%;min-height:32px;padding:3px 10px;border:0;background:transparent;color:#436460;text-decoration:underline;text-underline-offset:3px}
+.pkMode3 .pkOptions button:first-child:nth-last-child(3){flex-basis:40%}
+.pkDemo .pkAnswer{border:none;border-radius:16px;background:linear-gradient(115deg,#e2f6ed,#f3faf4);padding:14px 16px}
+.pkDemo .pkAnswer strong{font-size:17px;color:#005946}
+.pkDemo.pkMode2 .pkAnswer{background:linear-gradient(115deg,#edeaff,#f4f8fe)}
+.pkDemo.pkMode2 .pkAnswer strong{color:#443b7b}
+.pkDemo .pkPrompt{margin:16px 0 12px;font-size:16px}
+.pkFX{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pkFX svg,.pkFX i{display:none}
+@keyframes pkShow{from{opacity:.55}to{opacity:1}}
+@keyframes pkDrift{0%{transform:translate(-70px,22px) rotate(-18deg);opacity:0}25%,70%{opacity:1}100%{transform:translate(65px,20px) rotate(18deg);opacity:0}}
+@keyframes pkFall{from{transform:translateY(-15px) rotate(0)}to{transform:translateY(275px) rotate(420deg);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ .pkScene img{animation:pkShow .29s ease-out}
+ .pkTag{animation:pkIn .28s ease-out}
+ .pkFX svg{display:block;position:absolute;top:12%;left:calc(50% - 18px);background:#fff8e7;padding:7px;color:#10564b;width:36px;height:36px;border-radius:50%;animation:pkDrift .95s ease-in-out both}
+ .pkFX i{display:block;position:absolute;top:0;left:5%;width:7px;height:12px;background:#ffbd3b;animation:pkFall 1.45s ease-in both}
+ .pkFX i:nth-child(2){left:15%;animation-delay:.21s;background:#fff}
+ .pkFX i:nth-child(3){left:31%;animation-delay:.04s;background:#ff8761}
+ .pkFX i:nth-child(4){left:44%;animation-delay:.34s;background:#87eed9}
+ .pkFX i:nth-child(5){left:57%;animation-delay:.12s}
+ .pkFX i:nth-child(6){left:68%;animation-delay:.28s;background:#ff957f}
+ .pkFX i:nth-child(7){left:84%;animation-delay:.16s;background:#9effef}
+ .pkFX i:nth-child(8){left:94%;animation-delay:.35s}
+}
+
+.pkScene[aria-label]::before{content:attr(aria-label);inset:0;position:absolute;display:grid;place-items:center;background:linear-gradient(135deg,#e9f7eb,#ffebcf);color:#31584c;font-size:14px}
+.pkMode3 .pkOptions button:not(:last-child){flex:1 1 40%}

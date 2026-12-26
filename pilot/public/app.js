@@ -977,6 +977,40 @@ function perkScene(k,n){
  ${k===2?'<g class="pkPop" fill="white"><path d="M132 17h67q8 0 8 8v13q0 8-8 8h-42l-12 9v-9h-13q-8 0-8-8V25q0-8 8-8"/><path d="M149 32h1m15 0h1m15 0h1" stroke="#006859" stroke-width="6" stroke-linecap="round"/></g>':''}
  </svg>`
 }
+function showPerkArt(root,k,n){
+ const stage=root.querySelector('.pkScene')
+ const id=[[7,7,7],[8,4,5,6],[9,10,11,3],[1,2,0]][k][n]
+ const caption=[['1/3 tiêu chí','2/3 tiêu chí','3/3 tiêu chí'],['23:00','09:00','16:00','17:00'],['Giảm tiếng ồn','Đổi không gian','Đổi lịch họp','22:30'],['Đã gửi lời mời','Đã kết nối','Chưa kết nối']][k][n]
+ const success=k===3&&n===1||k===0&&n===2
+ const symbol=success?'M12 21L4 13C-3 6 6-1 12 6C18-1 27 6 20 13Z':k===3&&n===0?'M2 6H22V19H2ZM2 6L12 14L22 6':k===3?'M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10':k===0?'M4 12L10 18L21 6':'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 6V12L16 14'
+ const pic=new Image()
+ pic.alt=''
+ pic.decoding='async'
+ stage.pending=pic
+ stage.removeAttribute('aria-label')
+ function draw(){
+  if(!stage.isConnected||stage.pending!==pic)return
+  const label=document.createElement('span')
+  label.className='pkTag'
+  label.innerHTML=icon(symbol)+caption
+  const fx=document.createElement('div')
+  fx.className='pkFX'
+  fx.setAttribute('aria-hidden','true')
+  if(success)fx.innerHTML='<i></i>'.repeat(8)
+  if(k===3&&n===0)fx.innerHTML=icon(symbol)
+  stage.removeAttribute('aria-label');stage.replaceChildren(pic,label,fx)
+ }
+ function fallback(){
+  if(stage.isConnected&&stage.pending===pic){stage.removeAttribute('aria-label');stage.innerHTML=perkScene(k,n)}
+ }
+ pic.onload=draw
+ pic.onerror=fallback
+ pic.src='/perks-v2/'+id+'.webp'
+ if(!stage.firstChild)stage.setAttribute('aria-label','Đang tải minh họa')
+ const current=stage.querySelector('.pkTag')
+ if(current)current.textContent=caption
+ setTimeout(()=>{if(stage.pending===pic&&!pic.complete)fallback()},650)
+}
 function playPerk(root,k){
  const demos=[
   ['Bạn và An cùng tìm phòng ở Hà Đông. An dự tính 2 triệu mỗi tháng và ngủ lúc 23h. Chọn phương án của bạn.',
@@ -993,21 +1027,23 @@ function playPerk(root,k){
    [['Chờ An phản hồi','Bạn đã đồng ý kết nối. Tin nhắn vẫn đóng cho đến khi An đồng ý.'],['Hai bạn có thể trò chuyện','“Chào An, cuối tuần mình gặp nhau ở quán cà phê gần trường nhé?”'],['Chưa có lời mời','Chọn “Bạn gửi lời mời” để bắt đầu mô phỏng.']]]
  ]
  const [prompt,choices,results]=demos[k]
+ root.classList.add('pkMode'+k)
  root.querySelector('.pkPrompt').textContent=prompt
  const controls=root.querySelector('.pkOptions')
  controls.innerHTML=choices.map(label=>'<button type="button">'+label+'</button>').join('')
  function select(n){
   const [title,copy]=results[n]
-  root.querySelector('.pkScene').innerHTML=perkScene(k,n)
+  showPerkArt(root,k,n)
   root.querySelector('.pkAnswer').innerHTML='<strong>'+title+'</strong><p>'+copy+'</p>'
   Array.from(controls.children).forEach((b,i)=>{
-   b.setAttribute('aria-pressed',String(i===n))
+   b.setAttribute('aria-pressed',String(i===n&&!(k===3&&n===2)))
+   b.classList.toggle('pkNext',k===3&&(n===2&&i===0||n===0&&i===1))
    if(k===3)b.disabled=i===1&&n===2||i===0&&n===1
   })
  }
  Array.from(controls.children).forEach((b,i)=>b.onclick=()=>select(i))
  if(k===2){
-  root.querySelector('.pkScene').innerHTML=perkScene(k,3)
+  showPerkArt(root,k,3)
   root.querySelector('.pkAnswer').innerHTML='<strong>An nhắn lúc 22h30</strong><p>“Mai mình thi ca đầu. Mình tắt đèn nghỉ trước nhé?”</p>'
  }else select(k===3?2:0)
 }
@@ -1015,7 +1051,7 @@ function benefitInfo(index){
  const [value,label,info]=perks[index]
  const [action,text]=index===2?['topics','Thử một câu hỏi']:index===3?['safety','Xem hướng dẫn an toàn']:me?['edit','Chỉnh sửa hồ sơ']:index===0?['startTrial','Ghép thử ngay']:['join','Tạo hồ sơ']
  open('<section class="pkDemo"><h2>'+label+'</h2><div class="pkScene"></div><p class="pkPrompt"></p><div class="pkOptions"></div><div class="pkAnswer" role="status" aria-atomic="true"></div><details><summary>Thông tin chi tiết</summary><p>'+info+'</p></details>'+(index===3?'<small>Hẹn gặp ở nơi công cộng. Không chuyển cọc cho người lạ.</small>':'')+btn(action,text,'primary')+'</section>',false)
- modal.querySelector('.dialogBar').insertAdjacentHTML('afterbegin','<b>Mô phỏng minh họa</b>')
+ modal.querySelector('.dialogBar').insertAdjacentHTML('afterbegin','<b>Mô phỏng với tranh AI</b>')
  playPerk(modal.querySelector('.pkDemo'),index)
 }
 // Keep the search and account flows independent of the optional photo deck.
