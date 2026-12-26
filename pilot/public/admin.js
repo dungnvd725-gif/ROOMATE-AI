@@ -227,6 +227,19 @@ function printOverview(brief){
   '<div class="rpCall">Hồ sơ đủ ba mục gồm tình trạng phòng, lời giới thiệu và ít nhất ba câu trả lời về sống chung. Báo cáo tính cả quản trị viên, loại tài khoản đã xóa.</div>')
  return '<div class="rmPrint">'+first+second+'</div>'
 }
+function behavior(){
+ const {features,overlap}=D.usage
+ if(!overlap)return {html:'',rows:[]}
+ const labels=[['search','Tìm và lọc','xem hồ sơ'],['profile','Xem hồ sơ','gửi lời mời'],['inbox','Mở hộp thư','gửi tin nhắn'],['district','Xem khu vực','mở bản đồ']]
+ const rows=labels.map(([key,title,action],i)=>{
+   const base=features[key]?.people||0,n=overlap[i]
+   return [title,action,base,n,base-n,pct(n,base)]
+ })
+ const html='<div class="bhGrid">'+rows.map(([title,action,base,n,gap,rate])=>
+   '<div><strong>'+title+'</strong><b>'+rate+'</b><progress aria-label="Cũng '+action+'" max="'+(base||1)+'" value="'+n+'"></progress><span>'+(base?n+' trong '+base+' người cũng '+action:'Chưa có người dùng trong nhóm này')+'</span></div>').join('')+'</div>'
+ return {html,rows}
+}
+const bhNote='Mỗi tài khoản chỉ tính một lần trong từng nhóm. Hai hành động diễn ra trong cùng kỳ, có thể khác ngày hoặc khác đối tượng. Chưa xác định thứ tự.'
 function executive(){
  const {s,usage:u,growth:g,active}=D,c=s.current,o=u.outcomes
  const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
@@ -244,6 +257,7 @@ function executive(){
   ['Tần suất ngày trên tuần',ratio(day,week),'Ngày cuối kỳ so với 7 ngày kết thúc cùng ngày'],
   ['Tần suất tuần trên tháng',ratio(week,month),'7 ngày so với 30 ngày kết thúc cùng ngày']
  ]
+ for(const [title,action,base,n,,rate] of behavior().rows)rates.push([title+' và '+action,base?rate:'Chưa đủ',n+' trong '+base+' người cùng kỳ, không xét thứ tự'])
  const measuring=s.today===adminDate(s.now)
  const trend=u.days.map(d=>d.people),max=Math.max(1,...trend)
  const highlight=trend.length>1?'<div class="qbPlot" role="img" aria-label="Tài khoản hoạt động theo ngày, cao nhất '+max+'">'+trend.map((v,i)=>'<i title="'+dt(u.days[i].date)+', '+v+' tài khoản" style="height:'+Math.max(3,v*100/max)+'%"></i>').join('')+'</div>':''
@@ -258,6 +272,7 @@ function executive(){
  const first=dt(s.from),last=dt(s.today)
  const html='<div class="qb"><div class="qbTop"><div><small>RoommateMatch &nbsp; / &nbsp; '+first+' đến '+last+'</small><h2>'+active+' tài khoản hoạt động</h2><p>'+(measuring?'Hôm nay chưa kết thúc. ':'')+'Theo giờ Việt Nam'+(s.from===s.launch?', ngày đầu thu thập chưa đủ.':'.')+'</p></div>'+(highlight?'<div class="qbTrend">'+highlight+'<small>Hoạt động theo ngày, cao nhất '+Math.max(...trend)+'</small></div>':'')+'</div>'+
  '<div class="qbFour">'+summary.map(([k,n])=>'<div><span>'+k+'</span><strong>'+n+'</strong></div>').join('')+'</div>'+
+ (u.overlap?'<section class="bhQuick"><h3>Hành vi nổi bật trong kỳ</h3>'+behavior().html+'<p>'+bhNote+'</p><button data-tab="3">Phân tích hành vi</button></section>':'')+
  '<div class="qbSplit"><section><h3>Từ lời mời đến trò chuyện</h3>'+flow+'<p>Hai thanh đầu tính theo ngày gửi. Hai thanh sau tính theo ngày kết nối và trạng thái hiện tại.</p></section>'+
  '<section><h3>Điểm cần chú ý</h3><p>'+warning[0]+'</p><button data-tab="'+warning[1]+'">'+warning[2]+'</button><p>Hồ sơ và lời mời đang chờ phản ánh thời điểm tải báo cáo.</p></section></div>'+
  card('Bảng chỉ số nhanh',table(head,rates)+'<p>Tần suất tính theo ngày lịch Việt Nam. “Chưa đủ” khi thiếu lịch sử, kỳ quá ngắn hoặc mẫu số bằng 0. Trò chuyện dựa trên tin nhắn còn lưu. Việc ở ghép do hai bên tự khai.</p>')+'</div>'
@@ -322,24 +337,30 @@ function render(){
  const outcomeRows=[['Còn kết nối',o.pairs],['Nhắn tin hai chiều',o.chat],['Cùng duyệt thỏa thuận',o.agreement],['Có việc hoàn tất',o.chores],['Cùng xác nhận chi phí',o.ledger],['Cả hai xác nhận đang ở cùng',o.moved]].map(([label,count])=>[label,count,o.pairs?pct(count,o.pairs):'—'])
  const names={flash:'Yêu cầu Gemini Flash',room:'Cập nhật phòng',pairAnalysis:'Phân tích hai hồ sơ',moveIn:'Cập nhật tình trạng ở cùng',fitVote:'Phản hồi gợi ý',fitSort:'Chọn xếp theo phản hồi',ledger:'Thao tác sổ chi',search:'Tìm và lọc',profile:'Xem hồ sơ',save:'Lưu hoặc bỏ lưu',inbox:'Mở hộp thư',message:'Gửi tin nhắn',district:'Xem khu vực',map:'Mở bản đồ riêng',compare:'Đổi trường trên bản đồ',route:'Mở chỉ đường',living:'Mở trang Sống chung',house:'Thao tác việc nhà',agreement:'Gửi thỏa thuận',agree:'Duyệt thỏa thuận',bill:'Mở chia chi phí',assistant:'Trò chuyện với Homie AI'};
  const metrics=Object.entries(names).map(([k,t])=>{
-   const {people=0,events=0}=features[k]||{};
-   return [t,people,events,pct(people,D.active),people?(events/people).toLocaleString('vi-VN',{maximumFractionDigits:1}):'—']
+   const {people=0,events=0,repeat}=features[k]||{};
+   const enough=trend.length>=2&&people&&repeat!=null;
+   return [t,people,events,pct(people,D.active),people?(events/people).toLocaleString('vi-VN',{maximumFractionDigits:1}):'—',enough?repeat:'—',enough?pct(repeat,people):'—']
  }).sort((a,b)=>b[1]-a[1]||b[2]-a[2]);
- const heads=['Tính năng','Người dùng','Lượt','Độ phủ','Lượt/người'];
+ const heads=['Tính năng','Người dùng','Lượt','Độ phủ','Lượt/người','Dùng từ 2 ngày','Tỷ lệ dùng lại'];
+ const bh=behavior(),bhHeads=['Nhóm gốc','Hành động khác','Số người','Có cả hai','Chưa ghi nhận cả hai','Tỷ lệ có cả hai']
+ const gap=bh.rows[1]?.[4]
+ const hint=gap?gap+' người xem hồ sơ chưa ghi nhận gửi lời mời trong kỳ. Hãy thử làm rõ điểm phù hợp trên hồ sơ rồi so sánh với kỳ có độ dài tương đương.':'Chọn kỳ dài hơn để đối chiếu mức sử dụng và số người dùng lại.'
+ const compare=bh.html?card('Những hành động thường đi cùng nhau',bh.html+'<p>'+bhNote+'</p><p class="bhTip">'+hint+'</p><details><summary>Đối chiếu số người từng nhóm</summary>'+table(bhHeads,bh.rows)+'</details>'):'';
  const freq=frequency.map((n,i)=>[['1 ngày','2–3 ngày','4–6 ngày','Từ 7 ngày'][i],n]);
  const dailyRows=trend.map(r=>[dt(r.date),r.people,r.events]);
  const peak=Math.max(1,...trend.map(r=>r.people));
  const plot='<div class="columns activityPlot">'+trend.map(r=>'<div title="'+dt(r.date)+'"><span>'+r.people+'</span><div><i style="height:'+Math.round(124*r.people/peak)+'px"></i></div><small>'+dt(r.date).slice(0,5)+'</small></div>').join('')+'</div>';
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
- const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Tỷ lệ quay lại',pct(D.returning,D.active),D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
+ const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  view.innerHTML=note+tiles(headStats)+
+ compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
  card('Hoạt động đến '+dt(s.today),table(['Khoảng thời gian','Thành viên'],windowsRows)+'<p>Đếm riêng từng tài khoản trong mỗi khoảng. Dấu — cho biết chưa đủ lịch sử.</p>')+'</div>'+
- card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Mỗi người chỉ tính một lần mỗi tính năng. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
+ card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  }else if(tab===4){
  const head=['Thời gian','Người báo','Hồ sơ','Lý do','Trạng thái'];
  const rows=flags.sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||b.at-a.at).map((f,i)=>[time(f.at),name(f.by),name(f.to),esc(f.reason),f.closed?'Đã xử lý':`<button data-flag="${i}">Xem xét</button>`]);

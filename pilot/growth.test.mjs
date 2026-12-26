@@ -28,3 +28,16 @@ assert.equal(past.growth.cohorts[1].returned,1)
 assert.equal(past.growth.hourPeople[8],0)
 assert.equal(invoke([],{period:1}).growth.visible,0)
 console.log('GROWTH_OK')
+
+a.usage['2027-01-05'].features={profile:3,inbox:1,message:2}
+a.usage['2027-01-11'].features={profile:1,district:1,map:1}
+a.usage['2027-01-11'].search=1
+a.activity.b.days['2027-01-11']={sent:1}
+b.usage['2027-01-05'].features={profile:5}
+const sample=invoke([a,b,c],{period:30})
+assert.deepEqual(sample.usage.overlap,[1,1,1,1])
+assert.deepEqual(sample.usage.features.profile,{people:2,events:9,repeat:1})
+const single=invoke([a,b,c],{from:'2027-01-05',until:'2027-01-05'})
+assert.equal(single.usage.features.profile.repeat,0)
+assert.deepEqual(single.usage.overlap,[0,0,1,0])
+assert.deepEqual(invoke([],{period:1}).usage.overlap,[0,0,0,0])
