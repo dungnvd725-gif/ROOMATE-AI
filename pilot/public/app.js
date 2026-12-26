@@ -51,7 +51,7 @@ function rcPlanner(chosen){
  chosen.map((p,i)=>{
   const c=rcCosts.get(p.id)||{}
   return '<div class="rcInputs"'+(i?' hidden':'')+'>'+(!p.room.price?input('Giá thuê dự kiến','rent',c.rent):'')+input('Phí mỗi tháng','extra',c.extra)+input('Tiền cọc một lần','deposit',c.deposit)+'</div>'
- }).join('')+'</div><div class="rcError" role="alert"></div><div class="rcReport" role="status"></div><button type="button" class="outline">Nhập lại chi phí</button></details>'
+ }).join('')+'</div><div class="rcError" role="status" aria-live="assertive"></div><div class="rcReport" role="status"></div><button type="button" class="outline">Nhập lại chi phí</button></details>'
 }
 function rcAmount(el,error){
  const raw=el.value.trim().replace(/\s*₫$/,'')
@@ -126,7 +126,7 @@ function rcSync(){
 function rcCaption(){return 'So sánh phòng'+(rcIds.length?' ('+rcIds.length+'/3)':'')}
 function rcRefresh(){
  rcSync()
- document.querySelectorAll('[data-a=rcOpen]').forEach(el=>el.textContent=rcCaption())
+ document.querySelectorAll('[data-a=rcOpen]').forEach(el=>(el.querySelector('span')||el).textContent=rcCaption())
  const bar=modal.querySelector('.rcBar')
  if(bar){
   const id=bar.dataset.room
@@ -208,7 +208,7 @@ function roomTour(id){
  <p>Nhập phần bạn trả bằng đồng. Chỉ cộng phí ngoài tiền thuê. Nhập 0 nếu không mất phí hoặc không cần cọc.</p>
  ${r.price?'':cost('rent','Tiền thuê mỗi tháng')}
  ${cost('extra','Điện, nước và phí khác mỗi tháng')}${cost('deposit','Tiền cọc một lần')}
- <div class="rtError" role="alert"></div><div aria-live="polite" class="rtTotals"></div>
+ <div class="rtError" role="status" aria-live="assertive"></div><div aria-live="polite" class="rtTotals"></div>
  <small>Chi phí của phòng đã chọn tự cập nhật trong bảng so sánh. Số liệu chỉ giữ đến khi tải lại trang hoặc bỏ chọn phòng.</small>
  <button class="rtCompare primary" type="button">So sánh với chi phí này</button><div class="rtNotice" role="status"></div></details>
  <details class="rtAsk"><summary>Câu hỏi trước khi xem phòng</summary>
@@ -879,8 +879,66 @@ function signal(kind,c={}){
  fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signal',kind,filters:Object.keys(c),area:c.area!=null&&c.area!==''?Number(c.area):null})}).catch(()=>{})
 }
 function accountPanel(){
- const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+'</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+btn('editRoom',glyph.book+' Phòng của tôi')+btn('poster',glyph.book+' Tạo poster ở ghép')+(!paused&&!hiddenByAdmin?btn('rcOpen',rcCaption()):'')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ const tools=[
+  ['poster','Tạo poster ở ghép',glyph.share,'đăng bài ảnh chia sẻ'],
+  ['bill','Chia tiền nhà',wallet,'điện nước chi phí ngân sách'],
+  ['campusMap','Bản đồ trường học',pin,'khoảng cách đi học đại học'],
+  ['topics','Gợi ý trò chuyện',glyph.chat,'câu hỏi làm quen'],
+  ['week','Thử sống chung 7 ngày',glyph.calendar,'mô phỏng tình huống']
+ ]
+ const sections=[]
+ if(me){
+  const incoming=people.filter(p=>!p.sent&&p.received).length
+  const unreadCount=threads().reduce((n,p)=>n+unread(p),0)
+  sections.push(['Kết nối',[
+   ['goto','Tin nhắn',glyph.chat,'chat hộp thư','messages',unreadCount],
+   ['goto','Lời mời đến',glyph.guests,'kết bạn','received',incoming],
+   ['goto','Hồ sơ đã lưu',heart,'yêu thích','saved',people.filter(p=>p.saved).length],
+   ['goto','Tìm kiếm đã lưu',lens,'bộ lọc','searches',searches.length]
+  ]])
+  if(!paused&&!hiddenByAdmin)tools.unshift(['rcOpen',rcCaption(),glyph.adjust,'so sánh giá tiền thuê ngân sách cọc'])
+  tools.push(['goto','Không gian sống chung',glyph.book,'việc nhà thỏa thuận sổ chi','nest'])
+  sections.push(['Hồ sơ và phòng ở',[
+   ['goto','Chỉnh sửa hồ sơ',glyph.guests,'thông tin cá nhân ảnh đại diện','edit'],
+   ['editRoom','Phòng của tôi',icon('M3 10L12 3L21 10V21H14V14H10V21H3Z'),'cho thuê đăng phòng trọ']
+  ]])
+ }else sections.push(['Bắt đầu',[
+  ['startTrial','Ghép thử ngay',heart,'điểm phù hợp tương thích'],
+  ['allAreas','Khu vực Hà Nội',pin,'quận cẩm nang'],
+  ['join','Tạo hồ sơ',glyph.guests,'đăng ký tài khoản'],
+  ['login','Đăng nhập',shield,'tài khoản mật khẩu']
+ ]])
+ sections.push(['Tiện ích',tools],['Hỗ trợ và an toàn',[
+  ...(me?[['goto','Quyền riêng tư',shield,'ẩn tạm dừng ghép','privacy'],['goto','Đăng nhập và bảo mật',glyph.adjust,'mật khẩu khóa','settings']]:[]),
+  ['safety','An toàn khi ở ghép',shield,'cảnh giác cọc'],
+  ['help','Trung tâm trợ giúp',glyph.book,'hướng dẫn hỗ trợ']
+ ]])
+ if(me&&canManage)sections.push(['Quản lý',[['stats','Quản trị và thống kê',glyph.adjust,'admin']]])
+ const heading=me?portrait(me)+'<div><h2>'+esc(me.name)+'</h2><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div>':'<div><h2>Khám phá RoommateMatch</h2><small>Tìm công cụ phù hợp cho lần ở ghép đầu tiên.</small></div>'
+ open('<section class="rmMenu"><div class="rmMenuIntro">'+heading+'</div><label class="rmLookup">'+lens+'<input type="search" autocomplete="off" maxlength="64" aria-label="Tìm tính năng" placeholder="Tìm tính năng"></label><div class="rmHint" role="status"></div><div class="rmChoices"></div>'+
+ (me?btn('logout','Đăng xuất','danger'):'')+'</section>',false)
+ const root=modal.querySelector('.rmMenu'),input=root.querySelector('input'),list=root.querySelector('.rmChoices')
+ modal.setAttribute('aria-label',me?'Tài khoản và tiện ích':'Tìm nhanh tiện ích')
+ const arrow=icon('M9 5L16 12L9 19')
+ function paint(){
+  const tokens=normalize(input.value.trim()).split(/\s+/)
+  let count=0
+  list.innerHTML=sections.map(([title,items])=>{
+   const rows=items.filter(([,name,,tags])=>tokens.every(t=>normalize(name+' '+tags+' '+title).includes(t)))
+   count+=rows.length
+   return rows.length?'<section><h3>'+title+'</h3><div>'+rows.map(([action,name,mark,,id,n])=>
+    btn(action,'<i aria-hidden="true">'+mark+'</i><span>'+name+'</span>'+(n?'<b>'+n+'</b>':arrow),'rmChoice',id)).join('')+'</div></section>':''
+  }).join('')
+  root.querySelector('.rmHint').textContent=!count?'Chưa tìm thấy. Thử “tiền nhà” hoặc “bản đồ”.':tokens[0]?count+' kết quả':''
+  const logout=root.querySelector('[data-a=logout]')
+  if(logout)logout.hidden=!!tokens[0]
+ }
+ input.oninput=()=>{paint();modal.scrollTop=0}
+ input.onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}
+ }
+ paint()
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -1389,13 +1447,13 @@ function homeTools(){
  return '<div class="rmTools">'+options.map(([key,title,text,svg])=>{
  const label='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#13463c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">'+svg+'</svg><span>'+title+'<small>'+text+'</small></span>';
  return key==='guide'?'<a href="#guideTitle">'+label+'</a>':btn(key,label);
- }).join('')+'</div>';
+ }).join('')+'</div>'+btn('rmMenu',lens+'Tìm nhanh tất cả tiện ích'+icon('M9 5L16 12L9 19'),'rmLaunch');
 }
 function siteEnd(){
  $('footer').innerHTML=`<div class="wrap footLead"><div><img src="/logo.svg" alt="" width="40" height="40"><strong>RoommateMatch</strong></div>${btn("topPage","Về đầu trang","topPage")}</div><div class="wrap footNav"><div><b>Hà Nội</b><p>Tìm bạn ở ghép tại Hà Nội</p><small>Dành cho người từ 18 tuổi</small>${me?btn('edit','Hồ sơ của tôi')+btn('account','Tài khoản'):''}</div>
  <div><b>Bắt đầu</b>${me?btn('discover','Khám phá')+btn('connections','Kết nối')+btn('inbox','Tin nhắn'):btn('how','Cách ghép đôi')+go}${btn('share','Mời bạn bè')}</div>
  <div><b>Tiện ích</b>${(me?btn('places','Khu vực'):'')+btn("campusMap","Bản đồ trường học")+btn(me?'living':'nest',"Sống chung")+btn('bill','Chia chi phí')+btn('topics','Gợi ý trò chuyện')}</div>
- <div><b>Hỗ trợ</b>${btn('help','Trung tâm trợ giúp')+btn('assistant','Trò chuyện với Homie AI')+btn('safety','An toàn và riêng tư')}</div></div><div class="wrap legalBar">${policyLink('dieu-khoan','Điều khoản sử dụng')+policyLink('rieng-tu','Chính sách quyền riêng tư')+policyLink('cookie','Cookie')+policyLink('an-toan','Khiếu nại')+(analyticsAvailable()?btn("analyticsPrefs","Tùy chọn thống kê"):"")}<small>Dự thảo</small></div>`
+ <div><b>Hỗ trợ</b>${btn('rmMenu','Tìm nhanh tiện ích')+btn('help','Trung tâm trợ giúp')+btn('assistant','Trò chuyện với Homie AI')+btn('safety','An toàn và riêng tư')}</div></div><div class="wrap legalBar">${policyLink('dieu-khoan','Điều khoản sử dụng')+policyLink('rieng-tu','Chính sách quyền riêng tư')+policyLink('cookie','Cookie')+policyLink('an-toan','Khiếu nại')+(analyticsAvailable()?btn("analyticsPrefs","Tùy chọn thống kê"):"")}<small>Dự thảo</small></div>`
 }
 function mountHomie(){
  const dock=document.createElement('div')
@@ -2899,6 +2957,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='rmMenu')return accountPanel()
   if(a==='poster')return posterStudio()
   if(a==='week')return weekGame()
   if(a==='previewFit')return previewFit()
