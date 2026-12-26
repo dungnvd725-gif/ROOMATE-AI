@@ -3721,3 +3721,47 @@ dialog:has(.wkGame) .dialogBar:before{content:"Mô phỏng 7 ngày";font-weight:
  .wkPeek>*{animation:rmSettle .22s ease-out}
 }
 @keyframes wkTurn{from{transform:rotate(-32deg);opacity:.55}}
+
+.landing .rmTools{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:960px){.landing .rmTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.landing .rmTools :is(button,a){background:#f3f8f5;padding:12px 5px}}
+body dialog:has(.postStudio){width:min(910px,calc(100vw - 22px));max-width:910px;max-height:92vh;max-height:92dvh;padding:0 clamp(14px,3vw,26px) 22px;border-radius:22px}
+dialog:has(.postStudio) .dialogBar{justify-content:space-between;align-items:center}
+dialog:has(.postStudio) .dialogBar:before{content:"RoommateMatch";color:#006655;font-weight:750}
+.postStudio{color:#153e38;overflow-wrap:anywhere}
+.postStudio h2{margin:10px 0;font-size:clamp(22px,4vw,30px);line-height:1.3}
+.postStudio p,.postStudio small,.psFeedback{line-height:1.5;color:#405f56;font-size:15px}
+.postStudio small{display:block;font-size:13px}
+.psGrid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.psPreview{padding:16px;border-radius:20px;background:linear-gradient(145deg,#d9f3e9,#fff2dd);text-align:center;position:sticky;top:65px}
+.psPreview canvas{display:block;width:100%;height:auto;border-radius:13px;margin:0 auto 10px;box-shadow:0 8px 18px #17302426}
+.psPreview.psTall canvas{width:70%}
+.psConfig{display:grid;gap:11px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.psConfig label,.psConfig legend{display:block;font-weight:650;font-size:15px;line-height:1.45;margin:0;padding:0}
+.psConfig :is(select,input){font-size:16px;width:100%;min-width:0;margin:4px 0 0;min-height:44px;padding:9px 10px;border-radius:12px}
+.psConfig [aria-invalid=true]{border-color:#9a3412}
+.psValue{margin-top:4px}
+.psConfig fieldset{border:none;padding:0;margin:0;min-width:0}
+.psTags,.psActions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.psTags button,.psActions button{background:#ecf5f2;color:#07564b;font-size:14px;padding:9px 12px;min-height:44px;border-radius:13px;line-height:1.4;font-weight:650;white-space:normal}
+.psTags button[aria-pressed=true],.psActions .primary{background:#006657;color:white}
+.psTags button:disabled,.psActions button:disabled{opacity:.53}
+.psPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.psActions button{flex:1 1 150px;font-size:16px}
+.psActions [hidden]{display:none}
+.psFeedback:not(:empty){padding-top:10px}
+.psActions{margin:16px 0 8px}
+.postStudio summary{padding:13px 0;cursor:pointer;font-weight:700}
+.psCaption{white-space:pre-line;background:#eff7f4;padding:14px;border-radius:15px}
+@media(max-width:720px){
+ .psGrid{grid-template-columns:minmax(0,1fr);gap:16px}
+ .psPreview{position:static;padding:10px}
+ .psPreview canvas{max-width:245px}
+ .psPreview.psTall canvas{max-width:178px}
+ .psPair{grid-template-columns:minmax(0,1fr)}
+ .psActions{position:sticky;bottom:0;background:white;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+ .psActions button{flex-basis:110px;font-size:14px;padding:8px}
+}
+@media(prefers-reduced-motion:no-preference){.psPreview{animation:rmSettle .3s ease-out}.psTags button,.psActions button{transition:transform .15s,background-color .18s}.psTags button:active,.psActions button:active{transform:scale(.97)}}
+
+#psLook{display:none}
+@media(max-width:720px){#psLook{display:block;margin:10px auto;color:#006453;background:none;text-decoration:underline;min-height:44px}}

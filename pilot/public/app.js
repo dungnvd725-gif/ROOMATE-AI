@@ -700,7 +700,7 @@ function signal(kind,c={}){
 }
 function accountPanel(){
  const row=(ico,text,id,n='')=>btn('goto',ico+text+'<span>'+n+'</span>','',id)
- open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+btn('editRoom',glyph.book+' Phòng của tôi')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
+ open('<div class="summary">'+portrait(me)+'<div><h3>'+esc(me.name)+'</h3><small>'+(googleLinked?'Đã liên kết Google':'Tài khoản RoommateMatch')+'</small></div></div><div class="accountLinks">'+(canManage?btn('stats',shield+'Quản trị và thống kê<span></span>'):'')+row(glyph.guests,'Chỉnh sửa hồ sơ','edit')+btn('editRoom',glyph.book+' Phòng của tôi')+btn('poster',glyph.book+' Tạo poster ở ghép')+row(glyph.book,'Không gian sống chung','nest')+row(glyph.chat,'Tin nhắn','messages',people.filter(p=>p.sent&&p.received).length)+row(glyph.share,'Lời mời đến','received',people.filter(p=>!p.sent&&p.received).length)+row(heart,'Hồ sơ đã lưu','saved',people.filter(p=>p.saved).length)+row(lens,'Tìm kiếm đã lưu','searches',searches.length)+row(shield,'Quyền riêng tư','privacy')+row(glyph.adjust,'Đăng nhập và bảo mật','settings')+row(glyph.book,'Trợ giúp','help')+btn('logout','Đăng xuất','danger')+'</div>')
 }
 async function memberAction(a,b){
  const id=b.dataset.id
@@ -1201,6 +1201,7 @@ function moveGuide(){
 }
 function homeTools(){
  const options=[
+  ['poster','Tạo poster','Tìm bạn ở ghép','<rect x="6" y="4" width="28" height="32" rx="5" fill="#fee5ca"/><circle cx="15" cy="13" r="3" fill="#ff9569"/><path fill="#8edabf" d="M9 27l7-7 5 4 5-8 5 11z"/><path d="M12 31h14"/>'],
   ['bill','Chia tiền nhà','Ước tính phần mỗi người','<rect x="8" y="3" width="26" height="34" rx="5" fill="#fff3cf"/><rect x="13" y="8" width="16" height="7" rx="1" fill="#ffbf6e"/><path d="M14 21h2m5 0h2m5 0h1m-15 6h2m5 0h2m5 0v4m-15 1h2m5 0h2"/>'],
   ['campusMap','Bản đồ trường','So sánh đường đến lớp','<path fill="#bde8d0" d="M3 10l11-4 12 5 11-4v24l-11 4-12-5-11 4z"/><path d="M14 7v23m12 5V12"/><path fill="#ff966b" d="M19 12a8 8 0 1 1 16 0q0 5-8 14-8-9-8-14z"/><circle fill="white" cx="27" cy="12" r="3"/>'],
   ['guide','Sổ tay ở ghép','Chuẩn bị trước khi dọn vào','<path fill="#fff" d="M3 6q10-2 17 3 7-5 17-3v27q-10-2-17 3-7-5-17-3z"/><path d="M20 9v26M8 14l7 1m-7 5 7 1m-7 5 7 1"/><path fill="#bdaaff" d="M25 7V20l4-3 4 2V5z"/>']
@@ -2717,6 +2718,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='poster')return posterStudio()
   if(a==='week')return weekGame()
   if(a==='previewFit')return previewFit()
   if(a==='livingDuo')return launchLab('',true)
@@ -3100,7 +3102,16 @@ async function weekGame(){
   if(root.isConnected&&modal.open)startWeek(root)
  }catch{if(root.isConnected)root.innerHTML=btn('week','Tải lại thử thách','primary')}
 }
+async function posterStudio(){
+ open('<section class="postStudio">Đang chuẩn bị mẫu…</section>',false)
+ const root=modal.querySelector('.postStudio')
+ try{
+  const {studio}=await import('./poster.js')
+  if(root.isConnected&&modal.open)studio(root,fields.area[1])
+ }catch{if(root.isConnected)root.innerHTML=btn('poster','Tải lại mẫu','primary')}
+}
 function checkPreview(){
+ if(location.hash==='#poster'&&!modal.open)return posterStudio()
  if(location.hash==='#7ngay'&&!modal.open)return weekGame()
  if(location.hash==='#hop-gu'&&!modal.open)previewFit()
 }
