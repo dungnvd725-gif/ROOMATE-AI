@@ -129,6 +129,42 @@ function growthPanel(note){
  '<p class="hint">Tính cả tài khoản quản trị có hoạt động, không gồm tài khoản đã xóa. Kết quả của cặp phản ánh trạng thái hiện tại, kể cả sau kỳ đã chọn.</p></div>'
  exportRows=[['Giờ Việt Nam',stamp],['Hiện tại'],...summary,['Mục còn thiếu','Hồ sơ'],...missing,['Chờ phản hồi','Lời mời'],...wait,['Kỳ',s.from,s.today],...performanceRows,cohortHead,...cohorts,['Giờ Việt Nam','Tài khoản','Lượt'],...slots,['Ngày','Tài khoản','Lượt'],...series,areaHead,...rows]
 }
+function executive(){
+ const {s,usage:u,growth:g,active}=D,c=s.current,o=u.outcomes
+ const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
+ const ratio=(n,d)=>d&&n!=null?pct(n,d):'Chưa đủ'
+ const [day,week,month]=u.windows
+ const sumDays=u.days.reduce((v,r)=>v+r.people,0)
+ const multi=u.frequency[2]+u.frequency[3]
+ const rates=[
+  ['Lời mời được nhận',ratio(c.accepted,c.sent),c.accepted+' trong '+c.sent+' lời mời gửi trong kỳ'],
+  ['Trò chuyện hai chiều',ratio(o.chat,o.pairs),o.chat+' trong '+o.pairs+' cặp kết nối từ kỳ này còn duy trì'],
+  ['Tự xác nhận ở ghép',ratio(o.moved,o.pairs),o.moved+' trong '+o.pairs+' cặp còn duy trì'],
+  ['Hoạt động từ 2 ngày',s.daily.length>=2?ratio(D.returning,active):'Chưa đủ',D.returning+' trong '+active+' tài khoản hoạt động'],
+  ['Hoạt động từ 4 ngày',s.daily.length>=4?ratio(multi,active):'Chưa đủ',multi+' trong '+active+' tài khoản hoạt động'],
+  ['Số ngày hoạt động bình quân',active?fmt(sumDays/active):'Chưa đủ',sumDays+' ngày hoạt động cộng dồn của '+active+' tài khoản'],
+  ['Tần suất ngày trên tuần',ratio(day,week),'Ngày cuối kỳ so với 7 ngày kết thúc cùng ngày'],
+  ['Tần suất tuần trên tháng',ratio(week,month),'7 ngày so với 30 ngày kết thúc cùng ngày']
+ ]
+ const measuring=s.today===adminDate(s.now)
+ const trend=u.days.map(d=>d.people),max=Math.max(1,...trend)
+ const highlight=trend.length>1?'<div class="qbPlot" role="img" aria-label="Tài khoản hoạt động theo ngày, cao nhất '+max+'">'+trend.map((v,i)=>'<i title="'+dt(u.days[i].date)+', '+v+' tài khoản" style="height:'+Math.max(3,v*100/max)+'%"></i>').join('')+'</div>':''
+ const summary=[['Đăng ký',c.joined],['Người gửi lời mời',c.senders],['Cặp kết nối',c.pairs],['Tin nhắn',c.messages]]
+ const bars=[['Gửi lời mời',c.sent,c.sent],['Được chấp nhận',c.accepted,c.sent],['Cặp còn kết nối',o.pairs,o.pairs],['Đã trò chuyện hai chiều',o.chat,o.pairs]]
+ const flow=bars.map(([label,v,base],i)=>'<div class="qbStep"><div><span>'+label+'</span><b>'+v+'</b></div><progress aria-label="'+label+'" max="'+Math.max(1,base)+'" value="'+v+'"></progress></div>').join('')
+ const warning=g?.pending[2]?['Có '+g.pending[2]+' lời mời đã chờ ít nhất 72 giờ. Kiểm tra khả năng phản hồi trước khi tăng lượt mời.',8,'Xem thời gian chờ']:
+  o.pairs>o.chat?[o.pairs-o.chat+' cặp còn kết nối chưa ghi nhận trò chuyện hai chiều. Thử cải thiện gợi ý mở lời.',6,'Xem kết quả kết nối']:
+  g&&g.complete<g.visible?[g.visible-g.complete+' hồ sơ hiển thị còn thiếu thông tin cơ bản. Xem mục nào thường bị bỏ qua.',8,'Xem chất lượng hồ sơ']:
+  ['Theo dõi số người quay lại sau đăng ký để đánh giá mức độ gắn bó.',8,'Xem tỷ lệ quay lại']
+ const head=['Chỉ số','Kết quả','Cách đọc']
+ const first=dt(s.from),last=dt(s.today)
+ const html='<div class="qb"><div class="qbTop"><div><small>RoommateMatch &nbsp; / &nbsp; '+first+' đến '+last+'</small><h2>'+active+' tài khoản hoạt động</h2><p>'+(measuring?'Hôm nay chưa kết thúc. ':'')+'Theo giờ Việt Nam'+(s.from===s.launch?', ngày đầu thu thập chưa đủ.':'.')+'</p></div>'+(highlight?'<div class="qbTrend">'+highlight+'<small>Hoạt động theo ngày, cao nhất '+Math.max(...trend)+'</small></div>':'')+'</div>'+
+ '<div class="qbFour">'+summary.map(([k,n])=>'<div><span>'+k+'</span><strong>'+n+'</strong></div>').join('')+'</div>'+
+ '<div class="qbSplit"><section><h3>Từ lời mời đến trò chuyện</h3>'+flow+'<p>Hai thanh đầu tính theo ngày gửi. Hai thanh sau tính theo ngày kết nối và trạng thái hiện tại.</p></section>'+
+ '<section><h3>Điểm cần chú ý</h3><p>'+warning[0]+'</p><button data-tab="'+warning[1]+'">'+warning[2]+'</button><p>Hồ sơ và lời mời đang chờ phản ánh thời điểm tải báo cáo.</p></section></div>'+
+ card('Bảng chỉ số nhanh',table(head,rates)+'<p>Tần suất tính theo ngày lịch Việt Nam. “Chưa đủ” khi thiếu lịch sử, kỳ quá ngắn hoặc mẫu số bằng 0. Trò chuyện dựa trên tin nhắn còn lưu. Việc ở ghép do hai bên tự khai.</p>')+'</div>'
+ return {html,rows:[['Báo cáo nhanh',s.from,s.today],['Thời điểm tải',time(s.now)],['Tài khoản hoạt động',active],...summary,head,...rates,['Gợi ý',warning[0]],['Ngày','Tài khoản hoạt động'],...u.days.map(d=>[dt(d.date),d.people])]}
+}
 function render(){
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
  const pending=flags.filter(f=>!f.closed).length;
@@ -141,6 +177,7 @@ function render(){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
  }else if(tab===0){
+ const wasOpen=!!view.querySelector('.qbDetails[open]')
  const rooms=D.usage.rooms
  const inventory=[['Phòng hiển thị',rooms.total],['Chỗ còn trống',rooms.slots],['Ảnh phòng',rooms.photos],['Video phòng',rooms.videos],['Phòng có giá',rooms.withPrice]]
  const byArea=Object.entries(rooms.byArea).map(([i,n])=>[fields.area[1][i],n]).sort((a,b)=>b[1]-a[1])
@@ -150,12 +187,14 @@ function render(){
  const rate=pct(c.accepted,c.sent);
  view.innerHTML=note+tiles(['joined','senders','sent','pairs'].map(k=>[dayLabels[k],c[k],delta(k)]))+
  '<div class="grid">'+card('Xu hướng kết nối',chart)+card('Tỷ lệ chấp nhận',`<div class="ring" style="--p:${c.sent?100*c.accepted/c.sent:0}%"><b>${rate}</b></div><p>${c.sent?c.accepted+' trong '+c.sent+' lời mời gửi trong kỳ được chấp nhận.':'Chưa có lời mời mới trong kỳ.'}</p>`)+'</div>'+
- tiles([['Thành viên',a.members,a.visible+' hồ sơ hiển thị'],['Có hoạt động 5 phút qua',profiles.filter(p=>p.seen&&s.now-p.seen<300000).length,'Theo thao tác đã ghi'],['Đang kết nối',a.active,a.chatting+' cặp có trao đổi hai chiều'],['Cần xem xét',pending,'Báo cáo chưa xử lý']])+
+ tiles([['Thành viên',a.members,a.visible+' hồ sơ hiển thị'],['Có hoạt động 5 phút qua',D.growth?.recent[0]??profiles.filter(p=>p.seen&&p.seen<=s.now&&s.now-p.seen<300000).length,'Theo thao tác đã ghi'],['Đang kết nối',a.active,a.chatting+' cặp có trao đổi hai chiều'],['Cần xem xét',pending,'Báo cáo chưa xử lý']])+
  '<div class="grid">'+card('Phòng hiện có',table(['Nội dung','Số lượng'],inventory))+card('Phòng theo khu vực',byArea.length?bars(byArea):'<p>Chưa có phòng hiển thị.</p>')+'</div>'+
  card('Tích lũy từ khi bật thống kê',table(['Người mời','Lời mời','Chấp nhận','Tỷ lệ','Cặp thành công','Lời mời chưa được nhận'],[[a.senders,a.invitations,a.accepted,pct(a.accepted,a.invitations),a.pairs,a.pending]]))+
  '<p>Người mời và cặp được đếm duy nhất trong kỳ. Tỷ lệ tính theo ngày gửi, cặp tính theo ngày chấp nhận. Có tính tài khoản quản trị, không gồm hồ sơ mẫu và tài khoản đã xóa.</p>';
  view.insertAdjacentHTML('beforeend',trafficPanel(true))
- exportRows=[...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
+ const brief=executive()
+ view.innerHTML=brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
+ exportRows=[...brief.rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
  $('#search').value=search;$('#state').value=state;

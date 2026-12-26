@@ -3958,3 +3958,14 @@ body :is(.pfTip,.pfReady,.pfSteps) p{font-size:15px;line-height:1.55;margin:3px 
  .pfReady{align-items:flex-start}
 }
 @media(prefers-reduced-motion:no-preference){.pfReady>svg{animation:rmSettle .32s ease-out}}
+
+/* Stable colors follow the action, including filtered results. */
+.rmMenuItem:is([data-id=messages],[data-id=searches],[data-a=topics],[data-a=help]){--rmInk:#1e578d;--rmTint:#e5f1ff}
+.rmMenuItem:is([data-id=received],[data-a=poster],[data-a=editRoom],[data-a=join]){--rmInk:#984314;--rmTint:#ffebd9}
+.rmMenuItem:is([data-id=saved],[data-a=startTrial]){--rmInk:#a33554;--rmTint:#ffe8ef}
+.rmMenuItem:is([data-id=edit],[data-a=week],[data-a=rcOpen],[data-a=stats]){--rmInk:#6345a0;--rmTint:#eee8ff}
+.rmMenuItem:is([data-a=campusMap],[data-a=allAreas]){--rmInk:#106679;--rmTint:#def4f7}
+.rmMenu .rmChoices button.rmMenuItem i{color:var(--rmInk,#09624f);background:var(--rmTint,#ddf4eb)}
+.rmMenu .rmChoices button.rmMenuItem>b{background:var(--rmInk,#09624f);color:white}
+@media(hover:hover){.rmMenu .rmChoices button.rmMenuItem:hover{background:#f7faf9;border-color:#b5d3cb}}
+@media(prefers-reduced-motion:no-preference){.rmMenuItem i{transition:transform .18s ease}.rmMenuItem:focus-visible i,.rmMenuItem:active i{transform:scale(1.08)}}
