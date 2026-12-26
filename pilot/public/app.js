@@ -897,7 +897,7 @@ function accountPanel(){
    ['goto','Tìm kiếm đã lưu',lens,'bộ lọc','searches',searches.length]
   ]])
   if(!paused&&!hiddenByAdmin)tools.unshift(['rcOpen',rcCaption(),glyph.adjust,'so sánh giá tiền thuê ngân sách cọc'])
-  tools.push(['goto','Không gian sống chung',glyph.book,'việc nhà thỏa thuận sổ chi','nest'])
+  tools.push(['allAreas','Danh sách khu vực',pin,'quận Hà Nội cẩm nang'],['goto','Không gian sống chung',glyph.book,'việc nhà thỏa thuận sổ chi','nest'])
   sections.push(['Hồ sơ và phòng ở',[
    ['goto','Chỉnh sửa hồ sơ',glyph.guests,'thông tin cá nhân ảnh đại diện','edit'],
    ['editRoom','Phòng của tôi',icon('M3 10L12 3L21 10V21H14V14H10V21H3Z'),'cho thuê đăng phòng trọ']
@@ -927,7 +927,7 @@ function accountPanel(){
    const rows=items.filter(([,name,,tags])=>tokens.every(t=>normalize(name+' '+tags+' '+title).includes(t)))
    count+=rows.length
    return rows.length?'<section><h3>'+title+'</h3><div>'+rows.map(([action,name,mark,,id,n])=>
-    btn(action,'<i aria-hidden="true">'+mark+'</i><span>'+name+'</span>'+(n?'<b>'+n+'</b>':arrow),'rmChoice',id)).join('')+'</div></section>':''
+    btn(action,'<i aria-hidden="true">'+mark+'</i><span>'+name+'</span>'+(n?'<b>'+n+'</b>':arrow),'rmMenuItem',id)).join('')+'</div></section>':''
   }).join('')
   root.querySelector('.rmHint').textContent=!count?'Chưa tìm thấy. Thử “tiền nhà” hoặc “bản đồ”.':tokens[0]?count+' kết quả':''
   const logout=root.querySelector('[data-a=logout]')
@@ -1120,7 +1120,7 @@ function localGuide(id){
 function districtButton(id,i){
  const count=me?areaCount(id):0
  const current=me?filter.area===String(id):tested&&choice.area===id
- const subtitle=count?count+' hồ sơ đang hiển thị':landmarks[i]||guidesByArea[id][0]
+ const subtitle=count?count+' hồ sơ':landmarks[i]||guidesByArea[id][0]
  return `<button type="button" data-a="district" data-id="${id}" ${current?'aria-current="true"':''}>
  <span class="district">${localPhoto(i)}</span>
  <strong>${fields.area[1][id]}</strong><small>${subtitle}</small><span class="zoneLine">${zones[id].slice(0,2).join(", ")}</span></button>`
@@ -1139,16 +1139,16 @@ function findDistricts(input){
 }
 function districts(){
  return `<section class="districts" id="areas" aria-labelledby="areaTitle">
- <div class="cityHead"><div><h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
- <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p><small class="sceneNote">Ảnh khu vực được minh họa bằng AI.</small>
- </div>${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}</div>
+ <div class="cityHead"><div><h2 id="areaTitle">Khám phá Hà Nội</h2>
+ <p>${me?'Tìm bạn ở ghép gần trường và xem tiện ích quanh nhà.':'Chọn khu vực để xem tiện ích, đường đến trường và ghép thử.'}</p>
+ </div>${btn("campusMap",pin+" Bản đồ trường học","outline mapOpen")}</div>
  <section class="cityFind" aria-label="Tìm khu vực">
  <label>${icon('M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5')}<input type="search" aria-label="Tìm theo quận, địa danh hoặc khu dân cư" placeholder="Tìm quận, địa danh, khu dân cư" autocomplete="off" maxlength="70"></label>
  <span role="status" class="cityCount"></span></section>
  <div class="areaGrid cityHits"></div>
  <div class="areaGrid">${placeIds.slice(0,10).map(districtButton).join('')}</div>
- <details class="moreHanoi"><summary>Khám phá thêm 9 khu vực</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
- ${btn('allAreas','Xem tất cả khu vực '+icon('M6 9L12 15L18 9'),'moreAreas')}
+ <details class="moreHanoi"><summary><span class="areaExpand">Xem thêm ${placeIds.length-10} khu vực</span><span class="areaFold">Thu gọn danh sách</span>${icon('M6 9L12 15L18 9')}</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
+ <small class="sceneNote">Ảnh minh họa khu vực được tạo bằng AI.</small>
 </section>`
 }
 function allAreas(){
@@ -1878,10 +1878,10 @@ function discover(list,score,model){
  <fieldset><legend>${glyph.adjust} Ưu tiên khác</legend><div class="rmChecks">
  <label><input type="checkbox" name="room" ${filter.room?'checked':''}> Đã đăng phòng</label><label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Khớp mọi tiêu chí ghép</label><label><input type="checkbox" name="photo" ${filter.photo?'checked':''}> Có ảnh</label></div></fieldset>
  <div class="rmFilterEnd">${btn('reset','Xóa bộ lọc')}<div aria-live="polite">${btn('goMatches',list.length?'Xem '+list.length+' hồ sơ':'Xem gợi ý','primary')}</div></div></form></details>`
- const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
+ const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">${icon('M4 6H5M9 6H20M4 12H5M9 12H20M4 18H5M9 18H20')}Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">${pin}Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
- <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Ưu tiên người khớp điều kiện hai bên, sau đó xếp theo điểm trong từng nhóm.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
+ <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+addRoom+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
