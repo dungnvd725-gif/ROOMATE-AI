@@ -3799,3 +3799,17 @@ body dialog:has(.rcBoard){width:min(760px,calc(100vw - 18px));max-width:760px;pa
 @media(max-width:430px){.rcN3 .rcRow span,.rcN3 .rcHeads :is(button,b,span){font-size:13px}.rcHeads,.rcRow>div{gap:4px}}
 @media(max-height:590px){.rcHeads{position:static}}
 @media(prefers-reduced-motion:no-preference){.rcLead,.rcBar small,.rcAmenities{animation:rmSettle .22s ease-out}}
+
+.rcBoard .rcPlan{margin:12px 0;border:1px solid #afd9cd;border-radius:16px;background:linear-gradient(125deg,#e4f8f0,#fff8e9);padding:0 12px;color:#12483e}
+.rcPlan summary{padding:14px 0;font-size:16px;line-height:1.45;font-weight:700;cursor:pointer}
+.rcBoard .rcPlan p{margin:0 0 10px;font-size:14px;color:#406059;line-height:1.5}
+.rcPlan :is(select,input){display:block;width:100%;min-width:0;min-height:44px;font-size:16px;margin:5px 0 10px;background:white;color:#153e36;text-overflow:ellipsis}
+.rcEditor{padding-top:8px;border-top:1px solid #beded4}
+.rcInputs:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:0 10px}
+.rcReport article{background:white;padding:12px;border-radius:12px;margin:8px 0;font-size:15px;line-height:1.55}
+.rcReport article>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:14px}
+.rcReport strong{display:block;margin-bottom:5px}
+.rcReport .rcBalance{margin-top:7px;padding:5px 9px;border-radius:8px;background:#dcf6ea;color:#065b47;font-weight:700}
+.rcReport .rcOver{background:#ffebdc;color:#8e3515}
+.rcPlan button{width:100%;margin:4px 0 12px;min-height:44px}
+@media(prefers-reduced-motion:no-preference){.rcPlan[open] .rcEditor,.rcInputs:not([hidden]){animation:rmSettle .22s ease-out}}
