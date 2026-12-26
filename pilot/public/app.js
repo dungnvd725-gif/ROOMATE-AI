@@ -977,10 +977,52 @@ function perkScene(k,n){
  ${k===2?'<g class="pkPop" fill="white"><path d="M132 17h67q8 0 8 8v13q0 8-8 8h-42l-12 9v-9h-13q-8 0-8-8V25q0-8 8-8"/><path d="M149 32h1m15 0h1m15 0h1" stroke="#006859" stroke-width="6" stroke-linecap="round"/></g>':''}
  </svg>`
 }
-function showPerkArt(root,k,n){
+function livingStories(root,first){
+ const stories=[
+ ['Họp nhóm','22:30',first[0],'Mai mình thi ca đầu. Mình tắt đèn nghỉ trước nhé?',first[1],first[2]],
+ ['Điều hòa','21:00','Bạn thấy nóng, An lại dễ bị lạnh. Hai bạn sẽ thử cách nào?','Mình lạnh quá, tăng nhiệt độ lên chút được không?',
+ ['Chỉnh hướng gió','Hẹn giờ tắt','Dùng quạt riêng'],
+ [['Đổi hướng gió','Hướng cửa gió ra xa giường An. Sau 15 phút, hỏi xem cả hai đã dễ chịu chưa.'],['Thử trong một giờ','Cùng chọn nhiệt độ và hẹn giờ tắt. Nếu vẫn nóng, bàn lại trước khi ngủ.'],['Làm mát góc của bạn','Đặt quạt nhỏ bên bàn học và kiểm tra xem tiếng quạt có làm An khó ngủ không.']]],
+ ['Tiền điện','19:30','Hóa đơn điện là 360.000 ₫. Bạn ở đủ 30 ngày, An ở 15 ngày. Bạn đề xuất cách chia nào?','Nửa tháng mình về quê, lần này mình chia thế nào nhỉ?',
+ ['Chia đều','Theo ngày ở','Tách phí chung'],
+ [['Mỗi người 180.000 ₫','Cách này dễ tính. Hãy hỏi An có đồng ý trả ngang nhau cho tháng vắng nhà dài ngày không.'],['Bạn 240.000 ₫, An 120.000 ₫','Bạn ở gấp đôi số ngày của An nên trả hai phần, An trả một phần. Đây là ước tính theo ngày ở.'],['Bạn 225.000 ₫, An 135.000 ₫','Giả sử tủ lạnh dùng hết 90.000 ₫ và hai bạn chia đều khoản này. Phần 270.000 ₫ còn lại chia theo ngày ở.']]],
+ ['Việc bếp','20:15','An vừa nấu bữa tối, còn bạn sắp đến giờ học. Bồn rửa vẫn đầy bát.','Mình cần dùng bồn rửa để chuẩn bị đồ ăn sáng mai.',
+ ['Chia việc ngay','Hẹn giờ rửa','Đổi ca'],
+ [['Cùng làm trong 10 phút','Bạn rửa bát, An lau bàn. Nếu chưa xong, bạn nhận phần còn lại sau buổi học.'],['Hẹn cụ thể lúc 22h','Dọn thức ăn thừa, ngâm nồi và để trống một bên bồn. Hỏi An xem giờ đó có quá muộn không.'],['Đổi một việc tương đương','An rửa bát tối nay. Bạn nhận cả phần nấu và dọn bếp vào tối mai nếu An đồng ý.']]],
+ ['Về muộn','23:45','Bạn vừa tan ca. An đã ngủ và cửa phòng thường phát ra tiếng động lớn.','Mai mình dậy sớm, lúc về bạn giúp mình giữ yên tĩnh nhé.',
+ ['Chuẩn bị chìa khóa','Bật đèn nhỏ','Thống nhất giờ'],
+ [['Mở cửa nhẹ nhàng','Lấy sẵn chìa khóa trước khi đến cửa, giữ tay nắm khi đóng và kiểm tra khóa sau khi vào.'],['Giữ ánh sáng vừa đủ','Dùng đèn lối đi để cất đồ, tránh chiếu vào giường An và chuẩn bị sẵn quần áo từ chiều.'],['Hẹn nhau từ trước','Chia sẻ lịch tan ca, thống nhất cách báo khi về muộn và cách liên lạc nếu quên chìa khóa.']]]
+ ]
+ let step=0
+ const controls=root.querySelector('.pkOptions'),answer=root.querySelector('.pkAnswer')
+ const bar=document.createElement('div')
+ bar.className='pkStories'
+ bar.innerHTML='<button type="button" aria-label="Tình huống trước">'+icon('M15 5L8 12L15 19')+'</button><strong aria-live="polite"></strong><button type="button" aria-label="Tình huống tiếp theo">'+icon('M9 5L16 12L9 19')+'</button>'
+ root.querySelector('.pkScene').before(bar)
+ function render(){
+  const [topic,time,prompt,line,choices,results]=stories[step]
+  bar.querySelector('strong').textContent=topic+' ('+(step+1)+'/'+stories.length+')'
+  root.querySelector('.pkPrompt').textContent=prompt
+  controls.innerHTML=choices.map(t=>'<button type="button" aria-pressed="false">'+t+'</button>').join('')
+  const update=n=>{
+   const [title,copy]=n===3?['An nhắn lúc '+time,'“'+line+'”']:results[n]
+   showPerkArt(root,2,n,step,choices[n]||time)
+   answer.innerHTML='<strong>'+title+'</strong><p>'+copy+'</p>'
+   Array.from(controls.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)))
+  }
+  Array.from(controls.children).forEach((b,i)=>b.onclick=()=>update(i))
+  update(3)
+ }
+ Array.from(bar.querySelectorAll('button')).forEach((b,i)=>b.onclick=()=>{
+  step=(step+(i?1:-1)+stories.length)%stories.length
+  render()
+ })
+ render()
+}
+function showPerkArt(root,k,n,story=0,tag=''){
  const stage=root.querySelector('.pkScene')
- const id=[[7,7,7],[8,4,5,6],[9,10,11,3],[1,2,0]][k][n]
- const caption=[['1/3 tiêu chí','2/3 tiêu chí','3/3 tiêu chí'],['23:00','09:00','16:00','17:00'],['Giảm tiếng ồn','Đổi không gian','Đổi lịch họp','22:30'],['Đã gửi lời mời','Đã kết nối','Chưa kết nối']][k][n]
+ const id=story?11+story:[[16,16,16],[8,4,5,6],[9,10,11,3],[1,2,0]][k][n]
+ const caption=tag||[['1/3 tiêu chí','2/3 tiêu chí','3/3 tiêu chí'],['23:00','09:00','16:00','17:00'],['Giảm tiếng ồn','Đổi không gian','Đổi lịch họp','22:30'],['Đã gửi lời mời','Đã kết nối','Chưa kết nối']][k][n]
  const success=k===3&&n===1||k===0&&n===2
  const symbol=success?'M12 21L4 13C-3 6 6-1 12 6C18-1 27 6 20 13Z':k===3&&n===0?'M2 6H22V19H2ZM2 6L12 14L22 6':k===3?'M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10':k===0?'M4 12L10 18L21 6':'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 6V12L16 14'
  const pic=new Image()
@@ -996,12 +1038,17 @@ function showPerkArt(root,k,n){
   const fx=document.createElement('div')
   fx.className='pkFX'
   fx.setAttribute('aria-hidden','true')
+  if(story&&n!==3){
+   const marks=['','M3 8H16Q22 8 19 4M5 12H21M3 16H14Q20 16 17 20','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 6V18M15 9H10Q7 12 11 12H13Q17 12 14 15H9','M12 2Q10 10 3 12Q10 14 12 22Q14 14 21 12Q14 10 12 2Z','M20 15A9 9 0 1 1 9 4Q6 16 20 15']
+   fx.classList.add('pkReaction','pkReact'+story)
+   fx.innerHTML=icon(marks[story])
+  }
   if(success)fx.innerHTML='<i></i>'.repeat(8)
   if(k===3&&n===0)fx.innerHTML=icon(symbol)
   stage.removeAttribute('aria-label');stage.replaceChildren(pic,label,fx)
  }
  function fallback(){
-  if(stage.isConnected&&stage.pending===pic){stage.removeAttribute('aria-label');stage.innerHTML=perkScene(k,n)}
+  if(stage.isConnected&&stage.pending===pic){stage.removeAttribute('aria-label');stage.innerHTML=story?'<div class="pkPlain">'+tag+'</div>':perkScene(k,n)}
  }
  pic.onload=draw
  pic.onerror=fallback
@@ -1028,6 +1075,7 @@ function playPerk(root,k){
  ]
  const [prompt,choices,results]=demos[k]
  root.classList.add('pkMode'+k)
+ if(k===2)return livingStories(root,demos[k])
  root.querySelector('.pkPrompt').textContent=prompt
  const controls=root.querySelector('.pkOptions')
  controls.innerHTML=choices.map(label=>'<button type="button">'+label+'</button>').join('')
@@ -1042,10 +1090,7 @@ function playPerk(root,k){
   })
  }
  Array.from(controls.children).forEach((b,i)=>b.onclick=()=>select(i))
- if(k===2){
-  showPerkArt(root,k,3)
-  root.querySelector('.pkAnswer').innerHTML='<strong>An nhắn lúc 22h30</strong><p>“Mai mình thi ca đầu. Mình tắt đèn nghỉ trước nhé?”</p>'
- }else select(k===3?2:0)
+ select(k===3?2:0)
 }
 function benefitInfo(index){
  const [value,label,info]=perks[index]

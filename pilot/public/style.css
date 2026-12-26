@@ -3629,3 +3629,20 @@ body dialog:has(.pkDemo){width:min(550px,calc(100vw - 24px));max-width:550px}
 
 .pkScene[aria-label]::before{content:attr(aria-label);inset:0;position:absolute;display:grid;place-items:center;background:linear-gradient(135deg,#e9f7eb,#ffebcf);color:#31584c;font-size:14px}
 .pkMode3 .pkOptions button:not(:last-child){flex:1 1 40%}
+
+.pkStories{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 10px;color:#075746;background:#ecf7f3;border-radius:16px;text-align:center;font-size:15px}
+.pkStories button{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;padding:0;background:#d3efe6;color:#00604e}
+.pkStories button:active{color:white;background:#00604e}
+.pkPlain{display:grid;place-items:center;height:100%;color:#125044;background:linear-gradient(120deg,#e4f7ed,#fff0d7);font-weight:bold}
+.pkMode2 h2{margin-bottom:8px}
+.pkMode2 .pkPrompt{font-size:15px;margin:10px 0}
+@keyframes pkAir{0%{opacity:0;transform:translateX(-35px)}35%,70%{opacity:1}100%{opacity:0;transform:translateX(42px)}}
+@keyframes pkCoin{0%{opacity:0;transform:translateY(-28px) rotateY(0)}40%,75%{opacity:1}100%{opacity:0;transform:translateY(16px) rotateY(360deg)}}
+@keyframes pkGlow{0%,100%{opacity:0;transform:scale(.45)}50%{opacity:1;transform:scale(1.12) rotate(15deg)}}
+@keyframes pkMoonRise{0%{opacity:0;transform:translateY(38px)}50%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+@media(prefers-reduced-motion:no-preference){
+ .pkFX.pkReaction svg{animation:pkAir 1.25s both;top:10%;background:#fff9e8;color:#066152}
+ .pkFX.pkReact2 svg{animation-name:pkCoin;background:#ffdf84;color:#77451e}
+ .pkFX.pkReact3 svg{animation-name:pkGlow}
+ .pkFX.pkReact4 svg{animation-name:pkMoonRise;background:#243b61;color:#ffe8a7}
+}
