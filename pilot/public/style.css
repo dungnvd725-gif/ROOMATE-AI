@@ -3690,3 +3690,34 @@ dialog:has(.wkGame) .dialogBar:before{content:"Mô phỏng 7 ngày";font-weight:
 .wkRows .agree{background:#d9f5e8;color:#005347}
 .wkRows .discuss{background:#ffedda;color:#7f461b}
 @media(prefers-reduced-motion:no-preference){.wkGame h2,.wkPic,.wkHint:not(:empty),.wkRows details[open] p,.wkScore{animation:rmSettle .28s ease-out}.wkTrack .now,.wkScore strong{animation:pkBounce .42s ease-out}.wkGame button{transition:transform .16s,background-color .2s}.wkGame button:active{transform:scale(.98)}}
+
+.wkGame .wkWheel{display:grid;grid-template-columns:34% 1fr;align-items:center;gap:14px;text-align:left;padding:16px;background:linear-gradient(125deg,#073637,#075e4e)}
+.wkWheel>div{position:relative;display:grid;place-items:center}
+.wkWheel svg{width:100%;display:block}
+.wkWheel strong{position:absolute;color:white;font-size:clamp(22px,6vw,38px)}
+.wkWheel section{margin:0;padding:0;min-width:0}
+.wkWheel section b{display:block;font-size:clamp(14px,3.7vw,18px);margin-top:5px;color:#80edc7}
+.wkWheel section b:last-child{color:#ffc27a}
+.wkGame .wkExplain{font-size:14px}
+.wkMap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wkMap button{padding:6px 0;min-width:0;font-size:13px;display:grid;gap:2px;justify-items:center;border-radius:11px;line-height:1.3}
+.wkMap button span{font-weight:800;font-size:15px}
+.wkMap .wkYes{background:#ddf7eb;color:#075646}
+.wkMap .wkNo{background:#fff0d8;color:#7d3a0e}
+.wkMap [aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor;transform:translateY(-3px)}
+.wkPeek{padding:15px;border:1px solid #d4e5df;background:#f7faf8;border-radius:16px;margin:9px 0}
+.wkPeek p{font-size:15px;margin:7px 0}
+.wkPeek strong{color:#006657;font-size:15px}
+.wkProgress{background:#076054;color:white;padding:12px 16px;border-radius:13px;font-weight:650}
+.wkPlan details{border-bottom:1px solid #dcebe6;padding:8px 0}
+.wkPlan summary{cursor:pointer;padding:11px 0;min-height:46px;font-weight:700}
+.wkPlan summary span{float:right;font-weight:600;color:#8a4b19;font-size:14px}
+.wkPlan .wkDone span{color:#006657}
+.wkPlan textarea{display:block;resize:vertical;padding:12px;border:1px solid #a7c8bd;border-radius:12px;line-height:1.5}
+.wkPlan label{display:flex;align-items:center;gap:10px;min-height:44px;margin:5px 0;cursor:pointer}
+.wkPlan input[type=checkbox]{width:21px;height:21px;margin:0;accent-color:#006657}
+@media(prefers-reduced-motion:no-preference){
+ .wkWheel svg{animation:wkTurn .52s ease-out}
+ .wkPeek>*{animation:rmSettle .22s ease-out}
+}
+@keyframes wkTurn{from{transform:rotate(-32deg);opacity:.55}}

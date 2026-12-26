@@ -36,7 +36,7 @@ export function startWeek(root){
   dialog.scrollTop=0
  }
  function intro(){
-  picks=partner=mode='';index=0
+  draft=null;picks=partner=mode='';index=0
   show('Thử sống chung 7 ngày',pic(2)+'<p>Đi qua một tuần trong 7 lượt chọn. Bạn có thể đổi đáp án trước khi chia sẻ.</p>'+
    action('solo','Chơi thử cùng An','primary')+action('pair','Chơi trên hai điện thoại')+
    '<small>An là nhân vật mẫu. Khi chơi cùng bạn, mỗi người chọn độc lập rồi đổi mã để so sánh. Đóng cửa sổ sẽ xóa lượt chơi trên máy.</small>')
@@ -81,14 +81,75 @@ export function startWeek(root){
   partner=codes.at(-1);mode='pair';index=6;report()
  }
  function count(){return [...picks].filter((a,i)=>a===partner[i]).length}
+ let draft=null
+ function matches(i){return picks[i]===partner[i]}
+ function answer(code,i){return days[i][3][letters.indexOf(code[i])]}
+ function overview(n){
+  // Each arc represents one day, clockwise from Monday.
+  const arcs=days.map((_,i)=>'<circle cx="60" cy="60" r="50" pathLength="700" stroke-dasharray="83 617" transform="rotate('+(i*360/7-86)+' 60 60)" stroke="'+(matches(i)?'#80edc7':'#ffc27a')+'"/>').join('')
+  const buttons=days.map((d,i)=>'<button type="button" data-week="day'+i+'" aria-label="'+(i===6?'Chủ Nhật':'Thứ '+(i+2))+', '+d[1]+', '+(matches(i)?'đồng điệu':'cần bàn')+'" class="'+(matches(i)?'wkYes':'wkNo')+'">'+(i===6?'CN':'T'+(i+2))+'<span aria-hidden="true">'+(matches(i)?'✓':'?')+'</span></button>').join('')
+  return '<div class="wkScore wkWheel"><div><svg viewBox="0 0 120 120" fill="none" stroke-width="9" stroke-linecap="round" aria-hidden="true">'+arcs+'</svg><strong>'+n+'/7</strong></div><section><small>'+(mode==='solo'?'Bạn và An (nhân vật mẫu)':'Bạn và người cùng chơi')+'</small><b>'+n+' lần đồng điệu</b><b>'+ (7-n)+' điểm cần bàn</b></section></div>'+
+   '<p class="wkExplain">Mỗi phần vòng tròn là một ngày, bắt đầu từ thứ Hai theo chiều kim đồng hồ. Chọn ngày để xem hai bạn nghĩ gì.</p>'+
+   '<div class="wkMap">'+buttons+'</div><div class="wkPeek" aria-live="polite"></div>'
+ }
+ function peek(i){
+  root.querySelectorAll('.wkMap button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+  q('.wkPeek').innerHTML='<b>'+days[i][1]+'</b><p>'+(matches(i)?'Cùng chọn “'+answer(picks,i)+'”':'Bạn chọn “'+answer(picks,i)+'”<br>'+(mode==='solo'?'An':'Người cùng chơi')+' chọn “'+answer(partner,i)+'”')+'</p><strong>'+days[i][5]+'</strong>'
+ }
+ const suggestions=[
+ 'Sau 23h, chỉ dùng đèn bàn và tai nghe. Nếu cần gọi điện, hãy ra ngoài phòng.',
+ 'Thử một mức nhiệt trong 30 phút, hướng gió tránh giường rồi cùng điều chỉnh.',
+ 'Mỗi người phụ trách một khu vực và báo trước nếu cần đổi việc.',
+ 'Hỏi ý nhau trước khi mời khách và hẹn rõ giờ ra về.',
+ 'Chia đều chi phí cố định. Thống nhất cách chia phần sử dụng riêng trước khi thanh toán.',
+ 'Một người nấu, người kia dọn. Đổi vai vào bữa tiếp theo.',
+ 'Dành 10 phút cuối tuần để nói về một điều hài lòng và một điều muốn thay đổi.'
+ ]
+ function editPlan(){
+  const key=mode+picks+partner
+  if(draft?.key!==key)draft={key,items:days.map((d,i)=>({text:matches(i)?answer(picks,i):suggestions[i],checked:false}))}
+  const fields=days.map((d,i)=>'<details data-item="'+i+'"><summary>'+d[1]+'<span></span></summary><p>'+d[5]+'</p><small>'+(matches(i)?'Cùng chọn “'+answer(picks,i)+'”':'Hai lựa chọn là “'+answer(picks,i)+'” và “'+answer(partner,i)+'”. Bên dưới là gợi ý để trao đổi.')+'</small><textarea aria-label="Dự thảo về '+d[1]+'" rows="3" maxlength="600" autocomplete="off"></textarea><label><input type="checkbox">Đã bàn xong</label></details>').join('')
+  show('Dự thảo sống chung','<p>Chỉnh từng mục rồi đánh dấu những điều đã bàn. '+(mode==='solo'?'Đây là bài tập với An, nhân vật mẫu. ':'')+'Bản nháp chỉ ở trong cửa sổ này. Hãy tải về trước khi đóng, chơi lại hoặc đổi mã.</p>'+
+   '<div class="wkProgress" role="status"></div><div class="wkPlan">'+fields+'</div>'+action('download','Tải bản nháp (.txt)','primary')+action('copyPlan','Sao chép bản nháp')+'<div class="wkNotice" role="status"></div>'+action('report','Về kết quả','wkText'))
+  const update=()=>{q('.wkProgress').textContent='Đã bàn '+draft.items.filter(v=>v.checked).length+' trong 7 mục'}
+  root.querySelectorAll('.wkPlan details').forEach((el,i)=>{
+   const data=draft.items[i],field=el.querySelector('textarea'),check=el.querySelector('input')
+   function sync(){
+    check.disabled=!field.value.trim()
+    data.checked=check.checked
+    el.querySelector('span').textContent=data.checked?'Đã bàn':'Còn mở'
+    el.classList.toggle('wkDone',data.checked);update()
+   }
+   field.value=data.text;check.checked=data.checked
+   field.oninput=()=>{data.text=field.value;check.checked=false;sync()}
+   check.onchange=sync;sync()
+  })
+  q('[data-item="'+Math.max(0,days.findIndex((_,i)=>!matches(i)))+'"]').open=true
+ }
+ async function exportPlan(copy){
+  const notice=q('.wkNotice')
+  const content=['RoommateMatch','DỰ THẢO SỐNG CHUNG',mode==='solo'?'Bài tập với nhân vật mẫu':'Bản ghi cá nhân để cùng xem lại',...draft.items.map((v,i)=>(i+1)+'. '+days[i][1]+' ('+(v.checked?'Đã bàn':'Còn mở')+')\n'+(v.text.trim()||'Chưa ghi nội dung'))].join('\n\n')
+  try{
+   if(copy){await navigator.clipboard.writeText(content);notice.textContent='Đã sao chép bản nháp.';return}
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/plain;charset=utf-8'}))
+   a.download='RoommateMatch-Quy-uoc.txt';a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }catch{
+   const field=document.createElement('textarea')
+   field.value=content;field.readOnly=true;notice.replaceChildren('Sao chép thủ công bên dưới.',field);field.select()
+  }
+ }
  function report(){
+  if(draft&&draft.key!==mode+picks+partner)draft=null
   filter=false
   const n=count()
-  show('Một tuần ở chung','<div class="wkScore"><small>'+(mode==='solo'?'Bạn và An (nhân vật mẫu)':'Bạn và người cùng chơi')+'</small><strong>'+n+'/7</strong>tình huống chọn giống nhau</div>'+
-   '<p>Đây là số lựa chọn trùng nhau trong mô phỏng. Mỗi khác biệt là một dịp để hai bạn trao đổi.</p>'+
-   action('card','Tải thẻ kết quả','primary')+'<div role="status" class="wkNotice"></div><small>Ảnh không kèm tên, mã hay đáp án.</small>'+
+  show('Một tuần ở chung',overview(n)+
+   action('plan','Soạn quy ước sống chung','primary')+
+   action('card','Tải thẻ kết quả')+'<div role="status" class="wkNotice"></div><small>Ảnh chỉ ghi số lựa chọn trùng nhau, không kèm tên, mã hoặc bản nháp.</small>'+
    (n<7?action('filter','Xem '+(7-n)+' điểm cần bàn'):'')+'<div class="wkRows"></div>'+
-   (mode==='pair'?action('exchange','Đổi mã với bạn khác'):action('exchange','So sánh với bạn thật'))+action('review','Sửa lựa chọn')+action('intro','Chơi lại','wkText'))
+   '<small>Hãy tải bản nháp trước khi đổi mã, sửa lựa chọn hoặc chơi lại.</small>'+(mode==='pair'?action('exchange','Đổi mã với bạn khác'):action('exchange','So sánh với bạn thật'))+action('review','Sửa lựa chọn')+action('intro','Chơi lại','wkText'))
+  peek(Math.max(0,days.findIndex((_,i)=>!matches(i))))
   rows()
  }
  function rows(){
@@ -131,6 +192,10 @@ export function startWeek(root){
  root.onclick=e=>{
   const k=e.target.closest('[data-week]')?.dataset.week
   if(!k)return
+  if(/^day[0-6]$/.test(k))return peek(Number(k[3]))
+  if(k==='plan')return editPlan()
+  if(k==='report')return report()
+  if(k==='download'||k==='copyPlan')return exportPlan(k==='copyPlan')
   if(k==='intro')return intro()
   if(k==='pair'){mode='pair';return invite()}
   if(k==='solo'||k==='start'){mode=k==='solo'?'solo':'pair';return round()}
@@ -140,8 +205,8 @@ export function startWeek(root){
   if(k==='card')return card()
   if(k==='filter'){filter=!filter;e.target.textContent=filter?'Xem đủ 7 ngày':'Xem '+(7-count())+' điểm cần bàn';return rows()}
   if(k==='invite'||k==='send')return share(k==='send')
-  if(k==='exchange'){mode='pair';return exchange()}
-  if(k==='review'){index=0;return round()}
+  if(k==='exchange'){draft=null;mode='pair';return exchange()}
+  if(k==='review'){draft=null;index=0;return round()}
   if(k==='back'){if(index===0)return picks?confirmExit():intro();index--;return round()}
   if(k==='next'&&picks[index]){
    if(index<6){index++;return round()}
