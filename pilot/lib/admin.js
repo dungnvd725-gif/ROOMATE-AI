@@ -58,7 +58,7 @@ export function overview(users,me,b,now,check){
   const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
   const outcomes={pairs:0,chat:0,agreement:0,chores:0,ledger:0,moved:0};
   const rooms={total:0,photos:0,videos:0,slots:0,withPrice:0,byArea:{}};
-  const usage={overlap:[0,0,0,0],rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
+  const usage={repeats:{},overlap:[0,0,0,0],rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
   // Aggregate only. Never include answers, bios or photos in the report.
   const growth={
     recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
@@ -121,10 +121,10 @@ export function overview(users,me,b,now,check){
       row.events+=Object.values(d.hours).reduce((sum,v)=>sum+v,0);
       for(const [k,v] of Object.entries({...d.features,search:d.search,assistant:d.assistant})){
         if(!v)continue;
-        const stat=usage.features[k]??={people:0,events:0,repeat:0};
+        const stat=usage.features[k]??={people:0,events:0};
         stat.events+=v;
         if(!used.has(k)){stat.people++;used.add(k)}
-        else if(!repeated.has(k)){stat.repeat++;repeated.add(k)}
+        else if(!repeated.has(k)){usage.repeats[k]=(usage.repeats[k]||0)+1;repeated.add(k)}
       }
       count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
       searches+=d.search||0;assistant+=d.assistant||0;

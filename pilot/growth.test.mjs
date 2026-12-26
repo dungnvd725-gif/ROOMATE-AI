@@ -36,8 +36,9 @@ a.activity.b.days['2027-01-11']={sent:1}
 b.usage['2027-01-05'].features={profile:5}
 const sample=invoke([a,b,c],{period:30})
 assert.deepEqual(sample.usage.overlap,[1,1,1,1])
-assert.deepEqual(sample.usage.features.profile,{people:2,events:9,repeat:1})
+assert.deepEqual(sample.usage.features.profile,{people:2,events:9})
+assert.equal(sample.usage.repeats.profile,1)
 const single=invoke([a,b,c],{from:'2027-01-05',until:'2027-01-05'})
-assert.equal(single.usage.features.profile.repeat,0)
+assert.equal(single.usage.repeats.profile||0,0)
 assert.deepEqual(single.usage.overlap,[0,0,1,0])
 assert.deepEqual(invoke([],{period:1}).usage.overlap,[0,0,0,0])

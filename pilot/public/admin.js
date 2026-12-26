@@ -337,7 +337,8 @@ function render(){
  const outcomeRows=[['Còn kết nối',o.pairs],['Nhắn tin hai chiều',o.chat],['Cùng duyệt thỏa thuận',o.agreement],['Có việc hoàn tất',o.chores],['Cùng xác nhận chi phí',o.ledger],['Cả hai xác nhận đang ở cùng',o.moved]].map(([label,count])=>[label,count,o.pairs?pct(count,o.pairs):'—'])
  const names={flash:'Yêu cầu Gemini Flash',room:'Cập nhật phòng',pairAnalysis:'Phân tích hai hồ sơ',moveIn:'Cập nhật tình trạng ở cùng',fitVote:'Phản hồi gợi ý',fitSort:'Chọn xếp theo phản hồi',ledger:'Thao tác sổ chi',search:'Tìm và lọc',profile:'Xem hồ sơ',save:'Lưu hoặc bỏ lưu',inbox:'Mở hộp thư',message:'Gửi tin nhắn',district:'Xem khu vực',map:'Mở bản đồ riêng',compare:'Đổi trường trên bản đồ',route:'Mở chỉ đường',living:'Mở trang Sống chung',house:'Thao tác việc nhà',agreement:'Gửi thỏa thuận',agree:'Duyệt thỏa thuận',bill:'Mở chia chi phí',assistant:'Trò chuyện với Homie AI'};
  const metrics=Object.entries(names).map(([k,t])=>{
-   const {people=0,events=0,repeat}=features[k]||{};
+   const {people=0,events=0}=features[k]||{};
+   const repeat=D.usage.repeats?(D.usage.repeats[k]||0):null;
    const enough=trend.length>=2&&people&&repeat!=null;
    return [t,people,events,pct(people,D.active),people?(events/people).toLocaleString('vi-VN',{maximumFractionDigits:1}):'—',enough?repeat:'—',enough?pct(repeat,people):'—']
  }).sort((a,b)=>b[1]-a[1]||b[2]-a[2]);
