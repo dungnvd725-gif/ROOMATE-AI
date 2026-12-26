@@ -1261,7 +1261,7 @@ function mountHomie(){
  setTimeout(greet,10000)
 }
 function landing(){
- main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
+ main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}${weekBanner()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
  ${!tested&&!Object.keys(sampleFilter).length?districts():''}<section id="examples"></section>${tested||Object.keys(sampleFilter).length?districts():''}
  ${spotlight()}${moveGuide()}${benefits()}</div>`
@@ -1388,7 +1388,7 @@ function dashboard() {
  }
  if(page==="inbox"&&!paused)return inbox()
  if(page==='places'){main.innerHTML='<div class="wrap panel rmPlaces">'+districts()+'</div>';return}
- if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+labCard()+toolbox()+stories()+'</div>';return}
+ if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+weekBanner()+labCard()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
     main.innerHTML =
       '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
@@ -2717,6 +2717,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='week')return weekGame()
   if(a==='previewFit')return previewFit()
   if(a==='livingDuo')return launchLab('',true)
   if(a==='livingLab')return launchLab(b.dataset.id)
@@ -3088,7 +3089,19 @@ async function previewFit(){
   if(root.isConnected&&modal.open)startPreview(root,!!me)
  }catch{if(root.isConnected)root.innerHTML='<p>Chưa tải được tình huống. Bạn có thể thử lại.</p>'+btn('previewFit','Thử lại','primary')}
 }
+function weekBanner(){
+ return '<section class="wkBanner"><img loading="lazy" src="/perks-v2/2.webp" alt=""><div><small>Chơi một mình hoặc cùng bạn</small><h2>Thử sống chung 7 ngày</h2><p>Từ giờ ngủ đến tiền điện, hai bạn sẽ chọn giống nhau bao nhiêu lần?</p>'+btn('week','Bắt đầu thử thách '+icon('M5 12H19M13 6L19 12L13 18'),'primary')+'</div></section>'
+}
+async function weekGame(){
+ open('<section class="wkGame">Đang chuẩn bị căn phòng…</section>',false)
+ const root=modal.querySelector('.wkGame')
+ try{
+  const {startWeek}=await import('./week.js')
+  if(root.isConnected&&modal.open)startWeek(root)
+ }catch{if(root.isConnected)root.innerHTML=btn('week','Tải lại thử thách','primary')}
+}
 function checkPreview(){
+ if(location.hash==='#7ngay'&&!modal.open)return weekGame()
  if(location.hash==='#hop-gu'&&!modal.open)previewFit()
 }
 window.addEventListener('hashchange',checkPreview)
