@@ -3553,3 +3553,42 @@ dialog:has(.roomTour) .dialogBar:before{content:"Thông tin phòng";font-weight:
 .rtControls button:disabled{opacity:.35}
 @media(max-width:360px){.roomTour .rtPerks,.roomTour .rtFacts{gap:10px 5px}.roomTour :is(.rtFacts,.rtPerks) span{font-size:14px;gap:5px}}
 @media(prefers-reduced-motion:no-preference){.rmSteps .rmLink svg{transition:transform .2s}.rmSteps .rmLink:hover svg{transform:translate(2px,-2px)}.roomTour details[open]>:not(summary){animation:rmSettle .2s ease-out}}
+
+body .why .perk{border-radius:19px;border:1px solid #10383315;box-shadow:0 5px 14px #7437140a;padding:15px 12px 61px}
+body .why .perk.p0{background:linear-gradient(145deg,#fff 30%,#d9f4e8)}
+body .why .perk.p1{background:linear-gradient(145deg,#fff 30%,#ffe6ca)}
+body .why .perk.p2{background:linear-gradient(145deg,#fff 30%,#deefff)}
+body .why .perk.p3{background:linear-gradient(145deg,#fff 30%,#eae3ff)}
+.why .perk .pkPlay{position:absolute;bottom:14px;left:13px;display:grid;place-items:center;width:32px;height:32px;color:white;background:#006758;border-radius:50%;box-shadow:0 3px 7px #08372c22}
+.pkPlay svg{width:17px;height:17px;fill:currentColor}
+body dialog:has(.pkDemo){width:min(510px,calc(100vw - 24px));max-width:510px;max-height:91vh;max-height:91dvh;padding:0 clamp(14px,4vw,22px) 18px;border-radius:23px;overscroll-behavior:contain}
+dialog:has(.pkDemo) .dialogBar{align-items:center;justify-content:space-between;color:#066250;font-size:14px}
+.pkDemo h2{font-size:clamp(23px,5.6vw,29px);margin:12px 0;line-height:1.3}
+.pkView{display:block;width:100%;border-radius:18px}
+.pkDemo p{font-size:15px;color:#354f4a;line-height:1.52;margin:12px 0}
+.pkOptions{display:flex;flex-wrap:wrap;gap:7px}
+.pkDemo .pkOptions button{flex:1 1 95px;min-width:0;min-height:46px;line-height:1.35;padding:9px 6px;background:white;color:#164c41;font-size:14px;border-radius:13px;border:1px solid #bbd6cf;white-space:normal;text-wrap:balance}
+.pkDemo .pkOptions button[aria-pressed=true]{background:#006958;color:white;border-color:#006958}
+.pkOptions button:disabled{opacity:.5}
+.pkAnswer{border-left:4px solid #007e63;background:#ebf8f2;color:#035649;padding:12px 14px;border-radius:4px 15px 15px 4px;margin-top:14px}
+.pkAnswer p{margin:4px 0 0}
+.pkDemo summary{cursor:pointer;font-size:14px;font-weight:600;padding:13px 0;color:#24534c}
+.pkDemo small{display:block;margin-bottom:12px;line-height:1.45}
+.pkDemo .primary{width:100%;border-radius:14px;min-height:48px}
+@media(max-width:440px){.pkDemo .pkOptions button{flex-basis:40%}.pkDemo .pkOptions button:first-child:nth-last-child(3){flex-basis:100%}}
+@keyframes pkIn{from{opacity:.3;transform:translateY(4px)}}
+@keyframes pkBounce{0%{transform:scale(.6)}65%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes pkNod{45%{transform:rotate(9deg) translateY(2px)}}
+@keyframes pkFly{from{transform:translate(-34px,16px) rotate(-8deg)}to{transform:translate(30px,0)}}
+@keyframes pkDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:no-preference){
+ .pkPop,.pkNod,.pkSend{transform-box:fill-box;transform-origin:center}
+ .pkPop{animation:pkBounce .52s ease-out}
+ .pkNod{animation:pkNod .65s ease-in-out}
+ .pkSend{animation:pkFly .78s ease-in-out both}
+ .pkPath{stroke-dasharray:120;animation:pkDraw .62s ease-out}
+ .pkDemo,.pkAnswer>*{animation:pkIn .28s ease-out}
+ .pkOptions button,.why .perk{transition:transform .2s,background-color .2s,box-shadow .2s}
+ .pkOptions button:active,.why .perk:active{transform:scale(.97)}
+ .why .perk:hover .pkPlay{animation:pkBounce .38s ease-out}
+}

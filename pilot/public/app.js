@@ -942,12 +942,81 @@ const perks=[
  ['Hai chiều','Kết nối','Chỉ khi hai bên cùng đồng ý, cuộc trò chuyện mới mở. Điểm tương thích không xác minh danh tính. Hãy gặp ở nơi công cộng và không chuyển cọc cho người lạ.']
 ]
 function benefits(){
- return '<section class="why"><h2>Vì sao chọn RoommateMatch?</h2><div>'+perks.map(([value,label],i)=>btn('perk','<strong>'+value+'</strong><small>'+label+'</small><i aria-hidden="true"></i>','perk p'+i,i)).join('')+'</div></section>'
+ return '<section class="why"><h2>Vì sao chọn RoommateMatch?</h2><div>'+perks.map(([value,label],i)=>btn('perk','<strong>'+value+'</strong><small>'+label+'</small><i aria-hidden="true"></i><span class="pkPlay" aria-hidden="true">'+icon('M8 5L19 12L8 19Z')+'</span>','perk p'+i,i)).join('')+'</div></section>'
+}
+function perkScene(k,n){
+ const night=k===2||k===1&&n===0
+ const person=(x,shirt,hair,flip=false)=>`<g transform="translate(${x} 0) scale(${flip?-1:1} 1)">
+ <path fill="#264754" d="M-15 114h30l7 29h-12l-9-16-4 16h-12z"/>
+ <path fill="${shirt}" d="M-21 119q-5-38 20-38t23 38Z"/>
+ <path d="M-11 98q7 18 30 6" stroke="#ffc69a" stroke-width="8" fill="none" stroke-linecap="round"/>
+ <g class="pkNod"><circle cy="68" r="19" fill="${hair}"/><rect x="-13" y="56" width="30" height="31" rx="14" fill="#ffcc9f"/>
+ <path fill="${hair}" d="M-16 72Q-20 39 8 51Q22 54 18 65L6 59Q2 69-16 72"/>
+ <circle cx="1" cy="70" r="1.5"/><circle cx="12" cy="70" r="1.5"/><path d="M4 76q3 4 7 0" fill="none" stroke="#813629" stroke-width="1.6" stroke-linecap="round"/></g></g>`
+ const cat='<g fill="#e89043"><path d="M235 135q-15-25 4-33v-11l9 7 10-7v13q9 10-1 15l4 16z"/><path d="M238 132q-19 3-15-14" stroke="#e89043" stroke-width="6" fill="none"/><path d="M239 109h3m8 0h3" stroke="#482b21" stroke-width="3"/></g>'
+ const badge=k===0?['1/3','2/3','3/3'][n]:k===1?['23:00','09:00','16:00','17:00'][n]:k===2?['22:35','22:35','22:35','22:30'][n]:['1/2','2/2','0/2'][n]
+ return `<svg aria-hidden="true" viewBox="0 0 340 158" class="pkView">
+ <rect width="340" height="158" fill="${night?'#243d57':'#f8e5c4'}"/>
+ <rect y="123" width="340" height="35" fill="${night?'#965f53':'#e0a272'}"/>
+ <rect x="15" y="14" width="90" height="88" rx="9" fill="${night?'#415578':'#91cfce'}" stroke="#fff4d8" stroke-width="5"/>
+ <circle class="pkPop" cx="43" cy="39" r="14" fill="#ffe595"/>${night?'<circle cx="49" cy="34" r="13" fill="#415578"/>':''}
+ <path fill="${night?'#20374c':'#669999'}" d="M18 99V72h17V60h18v22h11V50h19v17h19v32z"/>
+ <path stroke="#fff4d8" stroke-width="4" d="M60 15v87M16 65h88"/>
+ <ellipse cx="175" cy="143" rx="100" ry="10" fill="#f6d3a3"/>
+ <rect x="80" y="76" width="174" height="54" rx="18" fill="#126561"/>
+ <rect x="72" y="107" width="190" height="30" rx="11" fill="#21897e"/>
+ <path d="M287 127h27l4-26h-35z" fill="#cb6841"/><path d="M299 102q-37-10-28-30 17 3 28 30Q283 51 306 51q10 14-7 51 10-33 30-29-4 25-30 29" fill="#398369"/>
+ <g class="pkPop"><rect x="250" y="12" width="76" height="28" rx="14" fill="#fffdf5"/><text x="288" y="31" font-size="15" font-weight="700" text-anchor="middle" fill="#075548">${badge}</text></g>
+ ${person(121,'#f88251','#31354a')}${person(213,'#ffd16f','#52382e',true)}
+ ${k===1&&n===3?cat:''}
+ ${k===1&&n===2?person(45,'#93bd9a','#302633'):''}
+ ${k===1&&n===1?'<path class="pkPop" fill="#fff" d="M65 88l4 13 12 4-12 4-4 13-4-13-12-4 12-4zM252 54l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/>':''}
+ ${k===0?'<path class="pkPath" d="M121 39Q167 0 213 39" fill="none" stroke="#197769" stroke-width="3" stroke-linecap="round"/>':''}
+ ${k===3&&n===0?'<g class="pkSend"><rect x="149" y="37" width="37" height="25" rx="5" fill="white"/><path d="M151 40l16 12 17-12" stroke="#00796c" stroke-width="3" fill="none"/></g>':''}
+ ${k===3&&n===1||k===0&&n===2?'<path class="pkPop" fill="#e85241" d="M167 58C129 34 159 20 167 35C176 20 205 34 167 58"/>':''}
+ ${k===2?'<g class="pkPop" fill="white"><path d="M132 17h67q8 0 8 8v13q0 8-8 8h-42l-12 9v-9h-13q-8 0-8-8V25q0-8 8-8"/><path d="M149 32h1m15 0h1m15 0h1" stroke="#006859" stroke-width="6" stroke-linecap="round"/></g>':''}
+ </svg>`
+}
+function playPerk(root,k){
+ const demos=[
+  ['Bạn và An cùng tìm phòng ở Hà Đông. An dự tính 2 triệu mỗi tháng và ngủ lúc 23h. Chọn phương án của bạn.',
+   ['1,5 triệu, ngủ 22h','2 triệu, ngủ 22h','2 triệu, ngủ 23h'],
+   [['Trùng khu vực','Hai bạn còn khác ngân sách và giờ ngủ.'],['Trùng hai tiêu chí','Cùng khu vực và ngân sách. Hãy bàn thêm về giờ tắt đèn.'],['Trùng cả ba tiêu chí','Đây là số lựa chọn giống nhau trong ví dụ. Điểm ghép thực tế còn xét thông tin của cả hai.']]],
+  ['Chọn một thói quen để xem hai bạn có thể thỏa thuận thế nào.',
+   ['Giờ ngủ','Dọn dẹp','Đón khách','Thú cưng'],
+   [['23h tắt đèn chung','Một người học khuya có thể dùng đèn bàn và đeo tai nghe.'],['Sáng thứ Bảy cùng dọn','Một người lau sàn, một người dọn bếp. Tuần sau đổi việc.'],['Hẹn trước khi mời bạn','Báo nhau trước một ngày và thống nhất giờ khách ra về.'],['Có thêm một chú mèo','Hỏi trước về dị ứng và thống nhất ai dọn khay cát mỗi ngày.']]],
+  ['An cần ngủ sớm để mai đi thi. Bạn vẫn còn một cuộc họp nhóm. Bạn sẽ làm gì?',
+   ['Đeo tai nghe','Đổi chỗ họp','Hẹn họp lại'],
+   [['Vẫn còn tiếng nói','An có thể nghe thấy bạn phát biểu. Thử nhắn trong nhóm nếu chỉ cần nghe.'],['Giữ phòng yên tĩnh','Bạn chuyển đến khu sinh hoạt chung và nhắn An giờ mình về.'],['Thống nhất giờ khác','Bạn hỏi cả nhóm có thể chuyển sang sáng mai và gửi phần việc trước.']]],
+  ['Thử xem khi nào cuộc trò chuyện giữa bạn và An được mở.',
+   ['Bạn gửi lời mời','An đồng ý','Làm lại'],
+   [['Chờ An phản hồi','Bạn đã đồng ý kết nối. Tin nhắn vẫn đóng cho đến khi An đồng ý.'],['Hai bạn có thể trò chuyện','“Chào An, cuối tuần mình gặp nhau ở quán cà phê gần trường nhé?”'],['Chưa có lời mời','Chọn “Bạn gửi lời mời” để bắt đầu mô phỏng.']]]
+ ]
+ const [prompt,choices,results]=demos[k]
+ root.querySelector('.pkPrompt').textContent=prompt
+ const controls=root.querySelector('.pkOptions')
+ controls.innerHTML=choices.map(label=>'<button type="button">'+label+'</button>').join('')
+ function select(n){
+  const [title,copy]=results[n]
+  root.querySelector('.pkScene').innerHTML=perkScene(k,n)
+  root.querySelector('.pkAnswer').innerHTML='<strong>'+title+'</strong><p>'+copy+'</p>'
+  Array.from(controls.children).forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(i===n))
+   if(k===3)b.disabled=i===1&&n===2||i===0&&n===1
+  })
+ }
+ Array.from(controls.children).forEach((b,i)=>b.onclick=()=>select(i))
+ if(k===2){
+  root.querySelector('.pkScene').innerHTML=perkScene(k,3)
+  root.querySelector('.pkAnswer').innerHTML='<strong>An nhắn lúc 22h30</strong><p>“Mai mình thi ca đầu. Mình tắt đèn nghỉ trước nhé?”</p>'
+ }else select(k===3?2:0)
 }
 function benefitInfo(index){
  const [value,label,info]=perks[index]
  const [action,text]=index===2?['topics','Thử một câu hỏi']:index===3?['safety','Xem hướng dẫn an toàn']:me?['edit','Chỉnh sửa hồ sơ']:index===0?['startTrial','Ghép thử ngay']:['join','Tạo hồ sơ']
- open('<h2>'+label+'</h2><p>'+info+'</p>'+btn(action,text,'primary'))
+ open('<section class="pkDemo"><h2>'+label+'</h2><div class="pkScene"></div><p class="pkPrompt"></p><div class="pkOptions"></div><div class="pkAnswer" role="status" aria-atomic="true"></div><details><summary>Thông tin chi tiết</summary><p>'+info+'</p></details>'+(index===3?'<small>Hẹn gặp ở nơi công cộng. Không chuyển cọc cho người lạ.</small>':'')+btn(action,text,'primary')+'</section>',false)
+ modal.querySelector('.dialogBar').insertAdjacentHTML('afterbegin','<b>Mô phỏng minh họa</b>')
+ playPerk(modal.querySelector('.pkDemo'),index)
 }
 // Keep the search and account flows independent of the optional photo deck.
 const moveSizes='(max-width: 760px) 86vw, (max-width: 1250px) 43vw, 570px';
