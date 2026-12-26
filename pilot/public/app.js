@@ -813,11 +813,27 @@ function districtButton(id,i){
  <span class="district">${localPhoto(i)}</span>
  <strong>${fields.area[1][id]}</strong><small>${subtitle}</small><span class="zoneLine">${zones[id].slice(0,2).join(", ")}</span></button>`
 }
+function findDistricts(input){
+ const section=input.closest('.districts')
+ const query=normalize(input.value.trim()).replace(/\s+/g,' ')
+ const hits=section.querySelector('.cityHits')
+ const matches=query?placeIds.flatMap((id,i)=>{
+  const terms=[fields.area[1][id],landmarks[i],...zones[id]]
+  return terms.some(term=>term&&normalize(term).includes(query))?[districtButton(id,i)]:[]
+ }):[]
+ section.classList.toggle('citySearching',!!query)
+ hits.innerHTML=matches.join('')
+ section.querySelector('.cityCount').textContent=!query?'':matches.length?matches.length+' khu vực phù hợp':'Chưa tìm thấy. Thử tên quận hoặc khu dân cư khác nhé.'
+}
 function districts(){
  return `<section class="districts" id="areas" aria-labelledby="areaTitle">
  <div class="cityHead"><div><h2 id="areaTitle">Khám phá các khu vực Hà Nội</h2>
  <p>${me?'Xem tiện ích, đường đến trường và tìm bạn theo khu vực.':'Xem tiện ích và đường đến trường, hoặc ghép thử với hồ sơ mẫu.'}</p><small class="sceneNote">Ảnh khu vực được minh họa bằng AI.</small>
  </div>${btn("campusMap",pin+" So sánh khoảng cách giữa các trường","outline mapOpen")}</div>
+ <section class="cityFind" aria-label="Tìm khu vực">
+ <label>${icon('M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5')}<input type="search" aria-label="Tìm theo quận, địa danh hoặc khu dân cư" placeholder="Tìm quận, địa danh, khu dân cư" autocomplete="off" maxlength="70"></label>
+ <span role="status" class="cityCount"></span></section>
+ <div class="areaGrid cityHits"></div>
  <div class="areaGrid">${placeIds.slice(0,10).map(districtButton).join('')}</div>
  <details class="moreHanoi"><summary>Khám phá thêm 9 khu vực</summary><div class="areaGrid">${placeIds.slice(10).map((id,i)=>districtButton(id,i+10)).join('')}</div></details>
  ${btn('allAreas','Xem tất cả khu vực '+icon('M6 9L12 15L18 9'),'moreAreas')}
@@ -1081,7 +1097,7 @@ function render() {
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
  ${
    me
-     ? `<div class="tabs">${btn("discover", "Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("inbox","Tin nhắn",page==="inbox"?"active":"")}${btn("places","Khu vực",page==="places"?"active":"")}${btn("living","Sống chung",page==="living"?"active":"")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div><button type="button" class="mobileMe" aria-label="Hồ sơ của tôi" data-a="edit" ${page==='edit'?'aria-current="page"':''}>${portrait(me)}</button><button type="button" data-a="account" aria-label="Tài khoản" class="acct">${icon("M3 6H21M3 12H21M3 18H21")}<span>Tài khoản</span></button>`
+     ? `<div class="tabs">${btn("discover", icon(tabPaths.discover)+"Khám phá", page === "discover" ? "active" : "")}${btn("connections", "Kết nối" + (people.some((p) => p.received && !p.sent) ?  " ("+people.filter(p=>p.received&&!p.sent).length+")" : ""), page === "connections" ? "active" : "")}${btn("inbox","Tin nhắn",page==="inbox"?"active":"")}${btn("places",pin+"Khu vực",page==="places"?"active":"")}${btn("living","Sống chung",page==="living"?"active":"")}${btn("edit", portrait(me)+"Hồ sơ", page === "edit" ? "active" : "")}</div><button type="button" class="mobileMe" aria-label="Hồ sơ của tôi" data-a="edit" ${page==='edit'?'aria-current="page"':''}>${portrait(me)}</button><button type="button" data-a="account" aria-label="Tài khoản" class="acct">${icon("M3 6H21M3 12H21M3 18H21")}<span>Tài khoản</span></button>`
      : btn("how", "Cách ghép đôi", "wide") + btn("help","Trợ giúp","wide") + btn("login", "Đăng nhập") + go
  }</nav>`;
   header.querySelector('.tabs .active')?.setAttribute('aria-current','page')
@@ -2081,6 +2097,12 @@ function unread(p,mark=false){
  }catch{return 0}
 }
 const countBadge=n=>n?'<b class="counter">'+n+'</b>':''
+const tabPaths={
+ discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.6 5.4L8 16l2.6-5.4Z',
+ connections:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 4 0 7 M18 15q4 1 4 6',
+ inbox:'M6 4h12q3 0 3 3v9q0 3-3 3H9l-6 3V7q0-3 3-3 M8 10h8 M8 14h5',
+ living:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7'
+}
 function counters(){
  const duo=$('.duoActions [data-a=livingDuo]')
  if(duo)duo.innerHTML='Chơi trên hai máy'+countBadge(duoCount())
@@ -2088,7 +2110,7 @@ function counters(){
  const n=threads().reduce((n,p)=>n+unread(p),0), invites=people.filter(p=>p.received&&!p.sent).length
  for(const [a,t,count] of [['inbox','Tin nhắn',n],['connections','Kết nối',invites],['living','Sống chung',duoCount()]]){
  const button=header.querySelector('[data-a="'+a+'"]')
- if(button)button.innerHTML=t+countBadge(count)
+ if(button)button.innerHTML=icon(tabPaths[a])+t+countBadge(count)
  }
  document.title=(n+invites?'('+ (n+invites)+') ':'')+'Tìm bạn ở ghép tại Hà Nội cùng RoommateMatch'
 }
@@ -2441,7 +2463,7 @@ document.addEventListener("submit", async (e) => {
     if (s) s.disabled = waiting(f);
   }
 });
-document.oninput=e=>{if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
+document.oninput=e=>{if(e.target.matches('.cityFind input'))return findDistricts(e.target);if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
  if(e.target.name==='area'&&e.target.closest('.wizard')){
   const f=e.target.form;f.elements.zone.innerHTML=zoneOptions(e.target.value,'');f.saveDraft?.()

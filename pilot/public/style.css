@@ -3458,3 +3458,54 @@ body.legal main h2{margin-block:1.45em .5em}
 .guTalk{padding:16px 18px;background:linear-gradient(110deg,#fff3db,#fffaf1);color:#683b20;border-radius:16px}
 .guCard p{margin:5px 0 0;line-height:1.6}
 @media(prefers-reduced-motion:no-preference){.guCard button{transition:background .2s,transform .16s}.guCard button:active{transform:scale(.96)}}
+
+/* Compact city explorer and shared interaction states */
+main .panel.rmPlaces{padding-top:clamp(12px,2vw,26px)}
+.rmPlaces #areas{margin:0;padding:0;background:none;box-shadow:none;clip-path:none}
+.rmPlaces #areas:before{display:none}
+.rmPlaces #areas .cityHead{margin:0 0 16px;gap:12px}
+.rmPlaces #areaTitle{margin:0;text-wrap:balance}
+.districts .cityFind{margin:0 0 18px;text-align:left}
+.cityFind label{margin:0;display:flex;align-items:center;position:relative;color:#056956}
+.cityFind svg{position:absolute;left:14px;pointer-events:none;width:20px}
+.cityFind input[type=search]{width:100%;margin:0;min-height:48px;border-radius:16px;background:white;padding:11px 12px 11px 43px;border:1px solid #adcdc5;box-shadow:0 3px 10px #15453408;font-size:16px;color:#10392f}
+.cityFind input::placeholder{color:#506c66;font-size:clamp(13px,3.4vw,15px)}
+.cityCount:not(:empty){display:block;padding:12px 4px 0;color:#21584b;font-weight:600}
+#areas:not(.citySearching)>.cityHits,#areas.citySearching>:is(.areaGrid:not(.cityHits),.moreHanoi,.moreAreas),#areas .cityHits:empty{display:none}
+body #areas .areaGrid{align-items:stretch;gap:clamp(12px,1.6vw,22px)}
+body #areas .areaGrid button[data-a=district]{background:white;border-radius:19px;border:1px solid #d6e8e1;box-shadow:0 4px 14px #113e3210;justify-content:flex-start;gap:0;padding:0 0 14px;text-decoration:none}
+body #areas .areaGrid button .district{border-radius:18px 18px 0 0;margin:0 0 11px}
+#areas .areaGrid button .district:after{content:"";position:absolute;bottom:10px;right:10px;width:9px;height:9px;border-right:2px solid white;border-top:2px solid white;transform:rotate(45deg);box-shadow:2px -2px 2px #1235}
+#areas .areaGrid button :is(strong,small,.zoneLine){padding-inline:clamp(10px,1.2vw,16px)}
+#areas .areaGrid button strong{color:#0e3935;line-height:1.32}
+#areas .areaGrid button small{color:#25544c}
+#areas .areaGrid button .zoneLine{color:#526a66}
+body #areas .areaGrid button[aria-current]{border-color:#08765d;background:#f4fff8}
+body #areas .areaGrid button[aria-current] .district{outline:none}
+header .tabs button:not([data-a=edit])>svg{display:none}
+@media(max-width:1060px){
+ header nav:has(.tabs) .tabs button:not([data-a=edit]){display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;min-height:52px;font-size:clamp(11px,3.05vw,14px);border-radius:13px;box-shadow:none}
+ header .tabs button:not([data-a=edit])>svg{display:block;width:20px;height:20px;flex:none}
+ body header nav .tabs button .counter{top:1px;right:5%;box-shadow:0 0 0 2px white}
+}
+body :where(button,a,summary,input,select,textarea):focus-visible{outline:3px solid #00806a;outline-offset:3px}
+body :is(input:not([type=radio],[type=checkbox],[type=range]),select,textarea):focus{border-color:#007460;box-shadow:0 0 0 4px #0988651a}
+@keyframes rmSettle{from{opacity:.48;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rmSelect{from{transform:scale(.83) translateY(2px)}65%{transform:scale(1.08)}to{transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ body :is(input,textarea,select){transition:border-color .18s,box-shadow .18s}
+ body :is(.primary,.outline,.tabs button,.hubNav button,.guThemes button,.rmChoice,.livingTools button,.labCard button,.areaGrid button,.hubRow,.entry,.previewChoice,.dayIdeas button){transition:background-color .2s,border-color .2s,box-shadow .24s,transform .22s cubic-bezier(.22,.8,.32,1),color .18s}
+ body :is(.primary,.outline,.tabs button,.areaGrid button,.livingTools button,.previewChoice):enabled:active{transform:scale(.978)}
+ header .tabs .active svg,.rmChoice:has(input:checked) svg{animation:rmSelect .32s ease-out}
+ :is(.previewFit .llScene,.guTalk,.areaGuide .dayIdeas,.rmNoThread,.cityCount:not(:empty),.rmChecks,.rmSheetBar,.authBrand){animation:rmSettle .25s ease-out}
+ #areas .areaGrid:not(.cityHits) button:nth-child(-n+5){animation:rmSettle .32s backwards}
+ #areas .areaGrid button:nth-child(2){animation-delay:40ms}
+ #areas .areaGrid button:nth-child(3){animation-delay:80ms}
+ #areas .areaGrid button:nth-child(4){animation-delay:120ms}
+ #areas .areaGrid button:nth-child(5){animation-delay:160ms}
+ @media(hover:hover) and (pointer:fine){
+  body #areas .areaGrid button[data-a=district]:hover,body :is(.hubRow,.livingTools button,.resultsList .entry,.dayIdeas button,.previewChoice):hover{transform:translateY(-3px);border-color:#89bcac;box-shadow:0 10px 24px #0947361a}
+  .district rm-place{transition:transform .46s cubic-bezier(.2,.75,.25,1)}
+  #areas button:hover .district rm-place{transform:scale(1.045)}
+ }
+}
