@@ -37,6 +37,7 @@ export function startLab({root,peers,score,escape,save}){
  const options=(action,items)=>items.map((t,i)=>button(action,t,i)).join('')
  const show=(title,body)=>{
   root.innerHTML='<h2 tabindex="-1">'+title+'</h2>'+body
+  decorate(root)
   root.querySelector('h2').focus({preventScroll:true})
   root.closest('dialog').scrollTop=0
  }
@@ -68,7 +69,7 @@ export function startLab({root,peers,score,escape,save}){
  function finish(){
   const same=answers.filter(a=>a.same).length,kept=answers.filter(a=>a.text)
   show('Kế hoạch ở chung','<div class="llGauge"><strong>'+same+'/4</strong><div>Lựa chọn ban đầu trùng nhau<br><small>Chỉ tính trong lượt mô phỏng này.</small></div></div>'+
-   answers.map(a=>'<div class="llClause"><b>'+a.topic+'</b> <span class="llLabel">'+(a.same?'Trùng ý':'Khác ý')+'</span><p>'+(a.text||'Để hai bạn trao đổi sau.')+'</p></div>').join('')+
+   answers.map(a=>'<div class="llClause" data-same="'+(a.same)+'"><b>'+a.topic+'</b> <span class="llLabel">'+(a.same?'Trùng ý':'Khác ý')+'</span><p>'+(a.text||'Để hai bạn trao đổi sau.')+'</p></div>').join('')+
    (person&&kept.length?button('draft','Thêm vào nháp với '+escape(person.name),'','primary')+'<small>Chưa gửi. Bạn có thể sửa và kiểm tra trước khi gửi.</small>':'')+
    button('restart','Thử lại')+'<p role="status"></p>')
  }
@@ -95,4 +96,78 @@ export function startLab({root,peers,score,escape,save}){
   }
  }
  intro()
+}
+
+let audio,enabled=false
+function tap(final=false){
+ if(!enabled)return
+ try{
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+  const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain()
+  o.frequency.setValueAtTime(final?550:740,t)
+  o.frequency.exponentialRampToValueAtTime(final?890:330,t+.09)
+  v.gain.setValueAtTime(.0001,t)
+  v.gain.exponentialRampToValueAtTime(.045,t+.009)
+  v.gain.exponentialRampToValueAtTime(.0001,t+(final ? .22 : .09))
+  o.connect(v).connect(audio.destination)
+  o.start(t);o.stop(t+.24)
+ }catch{enabled=false}
+}
+const motifs={
+ '23:30':'<path fill="#ffe098" d="M61 10a31 31 0 1 0 31 44A32 32 0 0 1 61 10"/><path fill="#fff6d7" d="m84 9 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM22 18l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+ '07:15':'<path d="M77 36q26-3 18 14-3 7-19 7M39 23q-8-6 0-13M55 25q-7-6 0-13" fill="none" stroke="#fff6da" stroke-width="4" stroke-linecap="round"/><path fill="#ffca77" d="M24 30h56v13q0 22-22 22H46Q24 65 24 43z"/><ellipse cx="52" cy="31" rx="28" ry="5" fill="#ffe5ac"/><ellipse cx="52" cy="32" rx="23" ry="3" fill="#784539"/><path d="M15 65h79q-3 7-13 7H28q-10 0-13-7" fill="#ffefd5"/>',
+ '18:20':'<path fill="#f8ccb0" d="M24 69V36L55 9l32 27v33z"/><path fill="#e8805c" d="m11 39 44-37 44 37-6 6-38-32-38 32z"/><path fill="#27545c" d="M34 69V46a10 10 0 0 1 20 0v23z"/><path fill="#fffbcb" d="M63 38h16v16H63z"/><circle cx="49" cy="54" r="2" fill="#ffc878"/>',
+ 'Cuối tháng':'<path fill="#ffdd89" d="M45 54c0-11-14-13-14-28a23 23 0 1 1 46 0c0 15-14 17-14 28z"/><path d="M46 60h16m-13 7h10M14 24h9m62 0h9M20 44l7-5m54 0 7 5" stroke="#fff5ce" stroke-width="5" stroke-linecap="round"/><path fill="#e68a38" d="M60 11 43 31h10l-4 13 17-20H55z"/>'
+}
+export function decorate(root){
+ const scene=root.querySelector('.llScene'),time=scene?.querySelector('small')?.textContent
+ if(motifs[time]){
+  scene.dataset.sky=Object.keys(motifs).indexOf(time)
+  scene.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 110 80" width="110" height="80">'+motifs[time]+'</svg>')
+ }
+ const controls=document.createElement('div')
+ controls.className='labSound'
+ const sound=document.createElement('button')
+ sound.type='button'
+ const update=()=>{
+  sound.setAttribute('aria-pressed',String(enabled))
+  sound.textContent=enabled?'Tắt âm thanh':'Bật âm thanh'
+ }
+ update()
+ sound.onclick=async()=>{
+  if(enabled){enabled=false;update();return}
+  try{
+   audio??=new (window.AudioContext||window.webkitAudioContext)()
+   await audio.resume()
+   enabled=true;tap();update()
+  }catch{enabled=false;sound.textContent='Âm thanh không khả dụng';sound.disabled=true}
+ }
+ controls.append(sound)
+ root.prepend(controls)
+ if(!root.dataset.taps){
+  root.dataset.taps='1'
+  root.addEventListener('click',e=>{
+   if(e.target.closest('button[data-lab],button[data-pair]'))tap()
+  },true)
+ }
+ const rows=[...root.querySelectorAll('.llClause')]
+ if(!rows.length)return
+ const different=rows.filter(row=>row.dataset.same==='false')
+ const meter=root.querySelector('.llGauge')
+ if(!meter)return
+ const n=rows.length-different.length
+ meter.style.setProperty('--agreed',n*100/rows.length+'%')
+ meter.classList.add('labResult')
+ if(!document.hidden)tap(true)
+ if(!n||!different.length)return
+ const toggle=document.createElement('button')
+ toggle.type='button';toggle.className='labToggle'
+ let filtered=false
+ function draw(){
+  toggle.textContent=filtered?'Xem đủ '+rows.length+' tình huống':'Chỉ xem '+different.length+' mục cần bàn thêm'
+  toggle.setAttribute('aria-pressed',String(filtered))
+  rows.forEach(r=>r.hidden=filtered&&r.dataset.same==='true')
+ }
+ toggle.onclick=()=>{filtered=!filtered;draw();tap()}
+ draw();meter.after(toggle)
 }

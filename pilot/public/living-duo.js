@@ -1,4 +1,4 @@
-import {rounds} from './living-lab.js'
+import {rounds,decorate} from './living-lab.js'
 
 export function duoPanel({root,peers,send,draft,refresh,escape,stamp,now}){
  let id='',session='',choices='',screen='',busy=false,last=''
@@ -12,6 +12,7 @@ export function duoPanel({root,peers,send,draft,refresh,escape,stamp,now}){
   last=stampKey()
   root.innerHTML='<h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status"></p>'
   root.closest('dialog').scrollTop=0
+  decorate(root)
   root.querySelector('h2').focus({preventScroll:true})
  }
  function list(){
@@ -31,7 +32,7 @@ export function duoPanel({root,peers,send,draft,refresh,escape,stamp,now}){
   if(d.done&&d.ready){
    const same=rounds.filter((_,i)=>d.mine[i]===d.theirs[i]).length
    show('result','Bạn và '+name,'<div class="llGauge"><strong>'+same+'/4</strong><div>Lựa chọn giống nhau<small>Đây là kết quả mô phỏng, không thay đổi điểm hồ sơ.</small></div></div>'+
-    rounds.map(([,time,topic,,opts,terms,tip],i)=>'<div class="llClause"><b>'+topic+'</b> <span class="llLabel">'+(d.mine[i]===d.theirs[i]?'Trùng ý':'Cần bàn thêm')+'</span><p><b>Bạn</b><br>'+opts[d.mine[i]]+'<br><b>'+name+'</b><br>'+opts[d.theirs[i]]+'</p><small>'+(d.mine[i]===d.theirs[i]?terms[d.mine[i]]:tip)+'</small></div>').join('')+
+    rounds.map(([,time,topic,,opts,terms,tip],i)=>'<div class="llClause" data-same="'+(d.mine[i]===d.theirs[i])+'"><b>'+topic+'</b> <span class="llLabel">'+(d.mine[i]===d.theirs[i]?'Trùng ý':'Cần bàn thêm')+'</span><p><b>Bạn</b><br>'+opts[d.mine[i]]+'<br><b>'+name+'</b><br>'+opts[d.theirs[i]]+'</p><small>'+(d.mine[i]===d.theirs[i]?terms[d.mine[i]]:tip)+'</small></div>').join('')+
     button('draft','Soạn nháp thỏa thuận','',true)+'<small>Thêm điều đã trùng ý và câu hỏi còn mở. Chưa gửi cho người kia.</small>'+footer)
    return
   }
