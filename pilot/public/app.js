@@ -881,8 +881,9 @@ function mast(){
  <div class="rmCopy">
  <div class="rmCity">${pin} Hà Nội <span></span> Tìm bạn ở ghép</div>
  <h1 id="rmHeadline">Ở ghép cùng<br><em>người hợp ý<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
- <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':'Bạn hay thức khuya hay thích dậy sớm? Tìm người hợp nếp sống, vừa ngân sách và gần nơi bạn học hoặc làm việc.'}</p>
- <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):btn('join','Tạo hồ sơ miễn phí '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('exploreNow','Khám phá ngay','rmAlt')}</div>
+ <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':'Nếu bạn cần ngủ mà người cùng phòng vẫn họp nhóm thì sao? Thử 4 tình huống và xem hai bạn cần bàn gì trước khi ở chung.'}</p>
+ <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):btn('previewFit','Thử độ hợp gu '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('join','Tạo hồ sơ miễn phí','rmAlt')}</div>
+ ${me?'':'<div class="previewHint">Không cần đăng ký để thử. <button type="button" data-a="exploreNow">Tìm theo khu vực</button></div>'}
  </div>
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
  <div class="rmPicture">${sceneImage(sceneIndex)}</div>
@@ -2470,6 +2471,7 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='previewFit')return previewFit()
   if(a==='livingDuo')return launchLab('',true)
   if(a==='livingLab')return launchLab(b.dataset.id)
   if(a==='goMatches'){
@@ -2831,4 +2833,17 @@ async function start() {
     if(analyticsAvailable())siteEnd();
   });
 }
-start().then(watchMail);
+async function previewFit(){
+ open('<section class="livingLab previewFit"><p>Đang mở tình huống…</p></section>',false)
+ const root=modal.querySelector('.previewFit')
+ modal.addEventListener('close',()=>root.remove(),{once:true})
+ try{
+  const {startPreview}=await import('./preview-fit.js')
+  if(root.isConnected&&modal.open)startPreview(root,!!me)
+ }catch{if(root.isConnected)root.innerHTML='<p>Chưa tải được tình huống. Bạn có thể thử lại.</p>'+btn('previewFit','Thử lại','primary')}
+}
+function checkPreview(){
+ if(location.hash==='#hop-gu'&&!modal.open)previewFit()
+}
+window.addEventListener('hashchange',checkPreview)
+start().then(()=>{watchMail();checkPreview()});
