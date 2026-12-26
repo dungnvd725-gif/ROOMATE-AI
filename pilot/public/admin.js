@@ -129,6 +129,104 @@ function growthPanel(note){
  '<p class="hint">Tính cả tài khoản quản trị có hoạt động, không gồm tài khoản đã xóa. Kết quả của cặp phản ánh trạng thái hiện tại, kể cả sau kỳ đã chọn.</p></div>'
  exportRows=[['Giờ Việt Nam',stamp],['Hiện tại'],...summary,['Mục còn thiếu','Hồ sơ'],...missing,['Chờ phản hồi','Lời mời'],...wait,['Kỳ',s.from,s.today],...performanceRows,cohortHead,...cohorts,['Giờ Việt Nam','Tài khoản','Lượt'],...slots,['Ngày','Tài khoản','Lượt'],...series,areaHead,...rows]
 }
+// Minimal store-only ZIP for an OOXML workbook. Text is always an inline string.
+function workbook(sheets){
+ const enc=new TextEncoder(),parts=[],central=[]
+ let offset=0
+ const pack=(...values)=>new Uint8Array(values.flatMap(v=>[v&255,v>>>8&255]))
+ const long=n=>[n&65535,n>>>16]
+ const crcTable=Array.from({length:256},(_,v)=>{for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);return v})
+ function add(path,xml){
+  const name=enc.encode(path),data=enc.encode(xml)
+  let crc=-1
+  for(const b of data)crc=crcTable[(crc^b)&255]^(crc>>>8)
+  const args=[20,0,0,0,33,...long(~crc),...long(data.length),...long(data.length),name.length,0]
+  const head=pack(0x4b50,0x0403,...args)
+  parts.push(head,name,data)
+  central.push(pack(0x4b50,0x0201,20,...args,0,0,0,0,0,...long(offset)),name)
+  offset+=head.length+name.length+data.length
+ }
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+ const type='application/vnd.openxmlformats-officedocument.spreadsheetml.'
+ const links=arr=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+arr.map(([k,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+k+'" Target="'+path+'"/>').join('')+'</Relationships>'
+ const paths=sheets.map((_,i)=>'worksheets/sheet'+(i+1)+'.xml')
+ add('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+[['workbook.xml','sheet.main'],['styles.xml','styles'],...paths.map(p=>[p,'worksheet'])].map(([p,t])=>'<Override PartName="/xl/'+p+'" ContentType="'+type+t+'+xml"/>').join('')+'</Types>')
+ add('_rels/.rels',links([['officeDocument','xl/workbook.xml']]))
+ add('xl/_rels/workbook.xml.rels',links([...paths.map(p=>['worksheet',p]),['styles','styles.xml']]))
+ add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets.map(([name],i)=>'<sheet name="'+esc(name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>')
+ add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF07554C"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0" fontId="0" fillId="0" borderId="0" numFmtId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fontId="1" fillId="2" borderId="0" numFmtId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+ const decode=document.createElement('textarea')
+ const plain=v=>{decode.innerHTML=String(v);return decode.value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')}
+ sheets.forEach(([,rows],i)=>{
+  const widths=Array.from({length:rows.reduce((n,r)=>Math.max(n,r.length),1)},(_,k)=>Math.min(64,Math.max(16,...rows.map(r=>String(r[k]??'').length+5))))
+  const cols=widths.map((w,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+w+'" customWidth="1"/>').join('')
+  const body=rows.map((r,j)=>'<row r="'+(j+1)+'" ht="'+(j?36:30)+'" customHeight="1">'+r.map((v,k)=>{
+   const cell='<c r="'+String.fromCharCode(65+k)+(j+1)+'" s="'+(j?0:1)+'"'
+   return Number.isFinite(v)?cell+'><v>'+v+'</v></c>':cell+' t="inlineStr"><is><t xml:space="preserve">'+esc(plain(v??''))+'</t></is></c>'
+  }).join('')+'</row>').join('')
+  add('xl/'+paths[i],'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>'+body+'</sheetData></worksheet>')
+ })
+ const n=central.length/2
+ return new Blob([...parts,...central,pack(0x4b50,0x0605,0,0,n,n,...long(central.reduce((a,b)=>a+b.length,0)),...long(offset),0)],{type:type+'sheet'})
+}
+function exportExcel(){
+ if(!D)return
+ const {s,usage:u}=D
+ const brief=tab===0?executive():null
+ const sheets=brief?[
+  ['Tổng quan',[['Chỉ số','Giá trị','Ghi chú'],...brief.rows.slice(0,7),...brief.rates,['Gợi ý','',brief.action]]],
+  ['Theo ngày',[['Ngày','Hoạt động',...Object.values(dayLabels)],...s.daily.map((r,i)=>[dt(r.date),u.days[i].people,...Object.keys(dayLabels).map(k=>r[k])])]],
+  ['Khu vực',[['Khu vực','Lượt tìm','Hồ sơ hiện tại','Phòng đang đăng'],...fields.area[1].map((a,i)=>[a,D.areas[i]||0,s.areas[i]||0,u.rooms.byArea[i]||0])]]
+ ]:[[titles[tab],exportRows]]
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(workbook(sheets))
+ link.download='RoommateMatch-'+titles[tab]+'-'+s.today+'.xlsx'
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+function printOverview(brief){
+ const {s,usage:u,growth:g,active,returning}=D,c=s.current,o=u.outcomes
+ const periodText=dt(s.from)+' đến '+dt(s.today)
+ const ratio=(a,b)=>b?pct(a,b):'Chưa đủ'
+ const title=(num,t)=>'<h3><span>'+num+'</span>'+t+'</h3>'
+ const sheet=(n,label,content)=>'<article class="rmPrintSheet"><div class="rpHead"><strong><img src="/logo.svg" alt="">RoommateMatch</strong><span>'+periodText+'</span></div><h2>'+label+'</h2>'+content+'<div class="rpFoot"><span>Hà Nội &nbsp; / &nbsp; '+time(s.now)+' (UTC+7)</span><b>'+n+' / 2</b></div></article>'
+ const kpi=rows=>'<div class="rpKpi">'+rows.map(([k,v])=>'<div><strong>'+v+'</strong>'+k+'</div>').join('')+'</div>'
+ const matrix=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+ const chart=(rows,color)=>{
+  const max=Math.max(1,...rows.map(r=>r[1])),step=600/rows.length
+  const stride=Math.ceil(rows.length/10)
+  return '<svg aria-hidden="true" viewBox="0 0 620 136" width="100%">'+[0,1,2].map(n=>'<path d="M10 '+(106-n*42)+'h600" stroke="#d8e4e0"/>').join('')+
+   rows.map(([label,v],i)=>{
+    const x=10+(i+.5)*step,w=Math.min(40,step*.73),h=v*84/max
+    const show=i%stride===0
+    return '<rect x="'+(x-w/2)+'" y="'+(106-h)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+color+'"/>'+
+     (show?'<text text-anchor="middle" x="'+x+'" y="125">'+label+'</text><text text-anchor="middle" font-weight="bold" x="'+x+'" y="'+(100-h)+'">'+v+'</text>':'')
+   }).join('')+'</svg>'
+ }
+ const days=u.days.map(d=>[dt(d.date).slice(0,5),d.people])
+ const peak=days.reduce((a,b)=>b[1]>a[1]?b:a,['',0])
+ const marks=[['Lời mời được nhận',c.accepted,c.sent],['Trò chuyện hai chiều',o.chat,o.pairs],['Cùng xác nhận ở ghép',o.moved,o.pairs]]
+ const transitions=marks.map(([k,v,n])=>'<div class="rpRate"><span>'+k+'</span><svg viewBox="0 0 180 9"><rect width="180" height="9" rx="4" fill="#e6eeea"/><rect width="'+(n?180*v/n:0)+'" height="9" rx="4" fill="#167d70"/></svg><span>'+v+' / '+n+'</span><b>'+ratio(v,n)+'</b></div>').join('')
+ const first=sheet(1,'Tổng quan hoạt động',
+  '<div class="rpLead"><b>'+active+' tài khoản hoạt động</b><p>'+ (peak[1]?'Ngày '+peak[0]+' ghi nhận '+peak[1]+' tài khoản, mức cao nhất trong kỳ.':'Chưa ghi nhận hoạt động trong kỳ.')+'</p></div>'+
+  kpi([['Đăng ký',c.joined],['Người gửi lời mời',c.senders],['Cặp kết nối',c.pairs],['Tin nhắn',c.messages]])+
+  title('01','Tài khoản hoạt động theo ngày')+chart(days,'#09776a')+
+  '<p>Mỗi tài khoản chỉ được tính một lần mỗi ngày. '+(s.today===adminDate(s.now)?'Hôm nay chưa kết thúc. ':'')+(s.from===s.launch?'Ngày bắt đầu thống kê chưa đủ 24 giờ.':'')+'</p>'+
+  title('02','Kết quả ghép đôi')+transitions+
+  '<p>Dòng đầu tính theo lời mời gửi trong kỳ. Hai dòng sau tính trên các cặp kết nối trong kỳ còn duy trì. Trò chuyện dựa trên tin nhắn còn lưu. Việc ở ghép do hai bên tự khai.</p>'+
+  title('03','Ưu tiên tiếp theo')+'<div class="rpCall">'+brief.action+'</div>')
+ const areas=fields.area[1].map((name,i)=>[esc(name),D.areas[i]||0,s.areas[i]||0,u.rooms.byArea[i]||0]).filter(row=>row.slice(1).some(Boolean)).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,5)
+ const second=sheet(2,'Gắn bó và nguồn cung',
+  kpi([['Hoạt động từ 2 ngày',s.daily.length>1?ratio(returning,active):'Chưa đủ'],['Đủ 3 mục hồ sơ',ratio(g.complete,g.visible)],['Phòng hiển thị',u.rooms.total],['Chỗ còn trống',u.rooms.slots]])+
+  title('04','Quay lại sau đăng ký')+matrix(['Mốc','Quay lại','Đủ thời gian','Đang chờ','Tỷ lệ'],g.cohorts.map(r=>['Ngày '+r.day,r.returned,r.eligible,r.waiting,ratio(r.returned,r.eligible)]))+
+  '<p>Chỉ xét tài khoản đăng ký trong kỳ và có hoạt động đúng ngày được đo. Loại ngày chưa kết thúc khỏi mẫu số.</p>'+
+  title('05','Hoạt động theo giờ Việt Nam')+chart(g.hourPeople.map((v,i)=>[String(i).padStart(2,'0')+'h',v]),'#5960a0')+
+  '<p>Đếm tài khoản riêng biệt trong từng khung giờ của toàn kỳ. Một người có thể xuất hiện trong nhiều khung giờ.</p>'+
+  title('06','Khu vực được tìm kiếm')+(areas.length?matrix(['Khu vực','Lượt tìm','Hồ sơ','Phòng'],areas):'<p>Chưa có dữ liệu khu vực.</p>')+
+  '<p>Tối đa 5 khu vực, xếp theo lượt tìm trong kỳ rồi đến số hồ sơ. Một người có thể tìm nhiều lần. Hồ sơ, phòng và chỗ trống phản ánh thời điểm tải báo cáo.</p>'+
+  '<div class="rpCall">Hồ sơ đủ ba mục gồm tình trạng phòng, lời giới thiệu và ít nhất ba câu trả lời về sống chung. Báo cáo tính cả quản trị viên, loại tài khoản đã xóa.</div>')
+ return '<div class="rmPrint">'+first+second+'</div>'
+}
 function executive(){
  const {s,usage:u,growth:g,active}=D,c=s.current,o=u.outcomes
  const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
@@ -163,7 +261,7 @@ function executive(){
  '<div class="qbSplit"><section><h3>Từ lời mời đến trò chuyện</h3>'+flow+'<p>Hai thanh đầu tính theo ngày gửi. Hai thanh sau tính theo ngày kết nối và trạng thái hiện tại.</p></section>'+
  '<section><h3>Điểm cần chú ý</h3><p>'+warning[0]+'</p><button data-tab="'+warning[1]+'">'+warning[2]+'</button><p>Hồ sơ và lời mời đang chờ phản ánh thời điểm tải báo cáo.</p></section></div>'+
  card('Bảng chỉ số nhanh',table(head,rates)+'<p>Tần suất tính theo ngày lịch Việt Nam. “Chưa đủ” khi thiếu lịch sử, kỳ quá ngắn hoặc mẫu số bằng 0. Trò chuyện dựa trên tin nhắn còn lưu. Việc ở ghép do hai bên tự khai.</p>')+'</div>'
- return {html,rows:[['Báo cáo nhanh',s.from,s.today],['Thời điểm tải',time(s.now)],['Tài khoản hoạt động',active],...summary,head,...rates,['Gợi ý',warning[0]],['Ngày','Tài khoản hoạt động'],...u.days.map(d=>[dt(d.date),d.people])]}
+ return {html,rates,action:warning[0],rows:[['Báo cáo nhanh',s.from,s.today],['Thời điểm tải',time(s.now)],['Tài khoản hoạt động',active],...summary,head,...rates,['Gợi ý',warning[0]],['Ngày','Tài khoản hoạt động'],...u.days.map(d=>[dt(d.date),d.people])]}
 }
 function render(){
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
@@ -193,7 +291,7 @@ function render(){
  '<p>Người mời và cặp được đếm duy nhất trong kỳ. Tỷ lệ tính theo ngày gửi, cặp tính theo ngày chấp nhận. Có tính tài khoản quản trị, không gồm hồ sơ mẫu và tài khoản đã xóa.</p>';
  view.insertAdjacentHTML('beforeend',trafficPanel(true))
  const brief=executive()
- view.innerHTML=brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
+ view.innerHTML=printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
  exportRows=[...brief.rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
@@ -312,7 +410,10 @@ $('#backup').onclick=async()=>{
   }catch(e){$('#notice').textContent=e.message}
 };
 $('#sync').onclick=()=>load();
-$('#print').onclick=()=>window.print();
+const excelButton=document.createElement('button')
+excelButton.id='excel';excelButton.textContent='Xuất Excel';excelButton.onclick=exportExcel
+$('#csv').before(excelButton)
+$('#print').onclick=async()=>{await document.fonts.ready;if(D)window.print()};
 $('#csv').onclick=()=>download(exportRows,titles[tab]+'-'+D.s.today);
 function download(rows,title){
  const quote=x=>{

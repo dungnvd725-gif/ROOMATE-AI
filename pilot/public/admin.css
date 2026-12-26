@@ -248,3 +248,44 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  #workspace .qb :is(td,th){line-height:1.3}
  #workspace .qb .scroll{overflow:visible}
 }
+
+.rmPrint{display:none}
+#workspace #excel{background:#e4f5ed;color:#095d48;border-color:#bcded0}
+@page executiveReport{size:A4 portrait;margin:12mm}
+@media print{
+ body:has(.rmPrint),body:has(.rmPrint) :is(#workspace,main,#view){display:block!important;margin:0!important;padding:0!important;width:auto!important;max-width:none!important;min-height:0!important;background:white!important}
+ body:has(.rmPrint) #workspace :is(aside,.top,#range,#backup,#notice),#view:has(.rmPrint)>:not(.rmPrint){display:none!important}
+ #workspace #view .rmPrint{display:block;page:executiveReport;color:#143934;font:10pt/1.45 "Manrope Variable",Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .rmPrintSheet{page:executiveReport;display:flex;flex-direction:column;min-height:261mm;box-sizing:border-box;break-inside:avoid}
+ .rmPrintSheet+.rmPrintSheet{break-before:page}
+ .rpHead,.rpFoot,.rpHead strong{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .rpHead,.rpFoot{font-size:9pt;color:#46615d;border-bottom:1pt solid #bfd4ce;padding-bottom:3mm}
+ .rpHead img{width:22pt;height:22pt}
+ .rpHead strong{font-size:14pt;color:#005b4c}
+ .rpFoot{border:0;border-top:1pt solid #bfd4ce;padding:3mm 0 0;margin-top:auto}
+ #workspace .rmPrint h2{color:#083e38;font-size:22pt;line-height:1.2;margin:5mm 0 4mm}
+ #workspace .rmPrint h3{display:flex;align-items:center;gap:9px;font-size:13pt;line-height:1.25;color:#083e38;margin:6mm 0 3mm}
+ .rmPrint h3 span{color:#097769;font-size:10pt}
+ #workspace .rmPrint p{font-size:9pt;color:#425d59;line-height:1.45;margin:2mm 0 0}
+ .rpLead,.rpCall{border-radius:8px;padding:4mm;background:#084b43;color:white}
+ .rpLead b{font-size:16pt}
+ #workspace .rpLead p{color:#def5ef;margin:1mm 0 0}
+ .rpCall{background:#edf6f2;color:#114f44;border-left:3pt solid #168566;font-size:10pt}
+ p+.rpCall{margin-top:4mm}
+ .rpKpi{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}
+ .rpLead+.rpKpi{margin-top:3mm}
+ .rpKpi div{padding:3mm;background:#e1f4ec;color:#095743;font-size:9pt;border-radius:7px}
+ .rpKpi div:nth-child(2){background:#e7efff;color:#214c83}
+ .rpKpi div:nth-child(3){background:#f0ebff;color:#553f88}
+ .rpKpi div:nth-child(4){background:#fff0dd;color:#854316}
+ .rpKpi strong{display:block;font-size:16pt}
+ .rmPrint svg text{font-size:10px;fill:#284e48}
+ .rmPrintSheet>svg{width:100%;height:39mm}
+ .rpRate{display:grid;align-items:center;grid-template-columns:30% 36% 14% 16%;gap:1%;font-size:10pt;padding:2mm 0;border-bottom:1px solid #ddeae6}
+ .rpRate svg{width:100%}
+ .rpRate span:last-of-type,.rpRate b{text-align:right}
+ #workspace .rmPrint table{width:100%;min-width:0;border-collapse:collapse}
+ #workspace .rmPrint :is(td,th){font-size:9pt;padding:1.5mm 2mm;text-align:right;border-bottom:1px solid #dae7e3;position:static;white-space:normal}
+ #workspace .rmPrint :is(td,th):first-child{text-align:left}
+ #workspace .rmPrint th{background:#e6f1ed;color:#184d44}
+}
