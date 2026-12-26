@@ -53,6 +53,25 @@ function rcPlanner(chosen){
   return '<div class="rcInputs"'+(i?' hidden':'')+'>'+(!p.room.price?input('Giá thuê dự kiến','rent',c.rent):'')+input('Phí mỗi tháng','extra',c.extra)+input('Tiền cọc một lần','deposit',c.deposit)+'</div>'
  }).join('')+'</div><div class="rcError" role="alert"></div><div class="rcReport" role="status"></div><button type="button" class="outline">Nhập lại chi phí</button></details>'
 }
+function rcAmount(el,error){
+ const raw=el.value.trim().replace(/\s*₫$/,'')
+ const digits=raw.replace(/[.\s]/g,'')
+ if(!/^(?:\d*|\d{1,3}(?:[. ]\d{3})+)$/.test(raw)||digits.length>10){
+  el.value=el.defaultValue
+  error.textContent='Số tiền chưa hợp lệ. Đã giữ giá trị trước. Nhập tối đa 10 chữ số, ví dụ 2500000.'
+  return null
+ }
+ error.textContent=''
+ el.value=el.defaultValue=digits
+ return digits
+}
+function rcBalance(total,known){
+ if(!rcBudget)return ''
+ const diff=Number(rcBudget)-total
+ const delta=diff<0?(known?'Vượt ':'Vượt ít nhất ')+vnd(-diff):!known?'Chưa đủ phí để đối chiếu':diff?'Còn '+vnd(diff):'Vừa đủ ngân sách'
+ return '<div class="rcBalance'+(diff<0?' rcOver':!known?' rcUnknown':'')+'">'+delta+'</div>'+
+  (known&&Number(rcBudget)>0?'<progress aria-label="Phần ngân sách đã dùng" max="'+Number(rcBudget)+'" value="'+Math.min(total,Number(rcBudget))+'"></progress>':'')
+}
 function rcBind(chosen){
  const plan=modal.querySelector('.rcPlan')
  if(!plan)return
@@ -60,29 +79,22 @@ function rcBind(chosen){
  plan.ontoggle=()=>{if(plan.isConnected)rcExpanded=plan.open}
  select.onchange=()=>groups.forEach((g,i)=>g.hidden=i!==select.selectedIndex)
  function report(){
-  const budget=Number(rcBudget)
   plan.querySelector('.rcReport').innerHTML=chosen.map((p,i)=>{
    const c=rcCosts.get(p.id)||{},rent=Number(p.room.price||c.rent)
-   const total=rent+Number(c.extra||0),diff=budget-total
+   const total=rent+Number(c.extra||0)
    const line=(title,value)=>'<div><span>'+title+'</span><b>'+value+'</b></div>'
-   const delta=diff<0?'Vượt '+vnd(-diff):!c.extra?'Chưa đủ phí để đối chiếu':diff?'Còn '+vnd(diff):'Vừa đủ ngân sách'
+
    return '<article><strong>'+(i+1)+'. '+esc(p.name)+'</strong>'+(!rent?'<p>Nhập giá thuê dự kiến để tính.</p>':
     line(c.extra?'Mỗi tháng':'Chưa gồm phí',vnd(total))+
     line('Tháng đầu gồm cọc',c.deposit&&c.extra?vnd(total+Number(c.deposit)):!c.extra?'Chưa rõ phí':'Chưa rõ cọc')+
-    (rcBudget?'<div class="rcBalance'+(diff<0?' rcOver':'')+'">'+delta+'</div>':''))+'</article>'
+    rcBalance(total,c.extra))+'</article>'
   }).join('')
  }
  plan.oninput=e=>{
   const el=e.target,key=el.dataset.plan
   if(!key)return
-  const digits=el.value.replace(/[.\s₫]/g,'')
-  if(!/^\d{0,10}$/.test(digits)){
-   el.value=el.defaultValue
-   plan.querySelector('.rcError').textContent='Hãy nhập số tiền bằng đồng, tối đa 10 chữ số.'
-   return
-  }
-  plan.querySelector('.rcError').textContent=''
-  el.value=el.defaultValue=digits
+  const digits=rcAmount(el,plan.querySelector('.rcError'))
+  if(digits===null)return
   if(key==='budget')rcBudget=digits
   else{
    const id=chosen[groups.indexOf(el.closest('.rcInputs'))].id
@@ -121,6 +133,13 @@ function rcRefresh(){
   bar.innerHTML=btn('rcToggle',rcIds.includes(id)?'Bỏ khỏi so sánh':'Thêm để so sánh','outline',id)+btn('rcOpen',rcCaption(),'')+'<small role="status"></small>'
  }
 }
+function rcReadTour(id){
+ const bar=modal.querySelector('.rcBar')
+ if(bar?.dataset.room!==id||!rcIds.includes(id))return
+ const costs={}
+ for(const el of modal.querySelectorAll('.rtCalc [data-cost]'))costs[el.dataset.cost]=el.defaultValue
+ rcCosts.set(id,costs)
+}
 function rcToggle(id){
  rcSync()
  if(!rcRooms().some(p=>p.id===id)){modal.close();return note('Phòng này hiện không còn hiển thị.')}
@@ -132,6 +151,7 @@ function rcToggle(id){
  }
  rcIds=adding?[...rcIds,id]:rcIds.filter(x=>x!==id)
  if(!adding)rcCosts.delete(id)
+ else rcReadTour(id)
  rcDiff=false
  if(modal.querySelector('.rcBoard'))return rcOpen()
  rcRefresh()
@@ -174,7 +194,9 @@ function roomTour(id){
  const perks=(r.amenities||[]).filter(i=>amenityLabels[i]).map(i=>'<span>'+icon(facilityPaths[i])+amenityLabels[i]+'</span>').join('')
  const prompts=['Tiền điện, nước và dịch vụ tính thế nào?','Cọc bao nhiêu và khi nào được hoàn lại?','Mình có thể chuyển vào từ ngày nào?','Giờ giấc, khách đến chơi và việc dọn phòng có quy định gì?']
  if(!media)prompts.unshift('Bạn có thể gửi ảnh phòng hiện tại được không?')
- const cost=(name,title,value='')=>'<label>'+title+'<input type="text" inputmode="numeric" maxlength="13" placeholder="Chưa nhập" data-cost="'+name+'" value="'+value+'"></label>'
+ rcSync()
+ const owner=rcOwner
+ const cost=(name,title,value=rcCosts.get(id)?.[name]||'')=>'<label>'+title+'<input type="text" inputmode="numeric" autocomplete="off" placeholder="Chưa nhập" data-cost="'+name+'" value="'+value+'"></label>'
  open(`<article class="roomTour">
  <div class="rtHeader"><h2>Phòng ở ${area}</h2><span>Người đăng <b>${esc(p.name)}</b></span></div>
  ${media?'<div class="gallery" aria-label="Ảnh và video phòng"></div>':'<div class="rtScene">'+(scene>=0?localPhoto(scene):'')+'<span>Minh họa khu vực bằng AI</span></div><small class="rtNote">Người đăng chưa thêm ảnh phòng.</small>'}
@@ -183,10 +205,12 @@ function roomTour(id){
  <div class="rcBar" data-room="${esc(id)}"></div><section><h3>Tiện nghi</h3><div class="rtPerks">${perks||'Chưa có thông tin tiện nghi.'}</div></section>
  <section><h3>Lời người đăng</h3><p class="roomText">${esc(r.description||'Chưa có mô tả.')}</p></section>
  <details class="rtCalc"><summary>Dự tính chi phí của bạn</summary>
- <p>Nhập phần bạn trả bằng đồng. Chỉ cộng các khoản chưa nằm trong giá thuê.</p>
+ <p>Nhập phần bạn trả bằng đồng. Chỉ cộng phí ngoài tiền thuê. Nhập 0 nếu không mất phí hoặc không cần cọc.</p>
  ${r.price?'':cost('rent','Tiền thuê mỗi tháng')}
  ${cost('extra','Điện, nước và phí khác mỗi tháng')}${cost('deposit','Tiền cọc một lần')}
- <div aria-live="polite" class="rtTotals"></div><small>Khoản bỏ trống chưa được tính. Ước tính này chỉ hiện trong lần xem phòng.</small></details>
+ <div class="rtError" role="alert"></div><div aria-live="polite" class="rtTotals"></div>
+ <small>Chi phí của phòng đã chọn tự cập nhật trong bảng so sánh. Số liệu chỉ giữ đến khi tải lại trang hoặc bỏ chọn phòng.</small>
+ <button class="rtCompare primary" type="button">So sánh với chi phí này</button><div class="rtNotice" role="status"></div></details>
  <details class="rtAsk"><summary>Câu hỏi trước khi xem phòng</summary>
  ${prompts.map(q=>'<label><input type="checkbox" checked>'+q+'</label>').join('')}
  <button type="button" class="outline">Sao chép câu đã chọn</button><div role="status"></div></details>
@@ -196,14 +220,41 @@ function roomTour(id){
  const root=modal.querySelector('.roomTour'),calc=root.querySelector('.rtCalc'),ask=root.querySelector('.rtAsk')
  function update(){
   const values={rent:r.price}
-  for(const input of calc.querySelectorAll('input')){
-   const digits=input.value.replace(/\D/g,'').slice(0,10)
-   values[input.dataset.cost]=digits?Number(digits):null
-  }
-  const total=values.rent+(values.extra||0)
-  calc.querySelector('.rtTotals').innerHTML=!values.rent?'Nhập tiền thuê để tính tổng.':'<span>Mỗi tháng <b>'+vnd(total)+'</b></span>'+(values.deposit!=null?'<span>Tháng đầu gồm cọc <b>'+vnd(total+values.deposit)+'</b></span>':'')
+  for(const input of calc.querySelectorAll('[data-cost]'))values[input.dataset.cost]=input.defaultValue
+  const total=Number(values.rent)+Number(values.extra||0)
+  calc.querySelector('.rtTotals').innerHTML=!Number(values.rent)?'Nhập tiền thuê để tính tổng.':
+   '<span>'+(values.extra?'Mỗi tháng':'Chưa gồm phí')+'<b>'+vnd(total)+'</b></span>'+
+   '<span>Tháng đầu gồm cọc<b>'+(values.extra&&values.deposit?vnd(total+Number(values.deposit)):!values.extra?'Chưa rõ phí':'Chưa rõ cọc')+'</b></span>'+
+   (rcBudget?'<span>Ngân sách mỗi tháng<b>'+vnd(Number(rcBudget))+'</b></span>'+rcBalance(total,values.extra):'')
  }
- calc.oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);update()};update()
+ function current(){
+  rcSync()
+  if(owner===rcOwner&&rcRooms().some(x=>x.id===id)&&root.isConnected)return true
+  modal.close();note('Vui lòng mở lại phòng để cập nhật thông tin.')
+  return false
+ }
+ calc.oninput=e=>{
+  if(!current()||rcAmount(e.target,calc.querySelector('.rtError'))===null)return
+  rcReadTour(id);update()
+ }
+ calc.querySelector('.rtCompare').onclick=()=>{
+  if(!current())return
+  if(!rcIds.includes(id)){
+   if(rcIds.length>=3){
+    calc.querySelector('.rtNotice').textContent='Đã đủ 3 phòng. Hãy bỏ bớt một phòng trong bảng so sánh trước khi thêm.'
+    return
+   }
+   rcToggle(id)
+  }
+  rcReadTour(id);rcExpanded=true;rcOpen()
+  const picker=modal.querySelector('.rcPlan select')
+  if(picker){
+   picker.selectedIndex=rcIds.indexOf(id);picker.onchange()
+   modal.querySelector('.rcPlan summary').focus({preventScroll:true})
+   modal.querySelector('.rcPlan').scrollIntoView({block:'center'})
+  }
+ }
+ update()
  ask.querySelector('button').onclick=async()=>{
   const selected=Array.from(ask.querySelectorAll('input:checked'),el=>el.parentElement.textContent)
   const msg=ask.querySelector('[role=status]')

@@ -3813,3 +3813,15 @@ body dialog:has(.rcBoard){width:min(760px,calc(100vw - 18px));max-width:760px;pa
 .rcReport .rcOver{background:#ffebdc;color:#8e3515}
 .rcPlan button{width:100%;margin:4px 0 12px;min-height:44px}
 @media(prefers-reduced-motion:no-preference){.rcPlan[open] .rcEditor,.rcInputs:not([hidden]){animation:rmSettle .22s ease-out}}
+
+.rtCalc .rtCompare{width:100%;margin-top:12px;min-height:46px;white-space:normal;line-height:1.4}
+.rtTotals .rcBalance{color:#005847;font-weight:700;margin-top:6px}
+.rtTotals .rcOver,.rtError,.rtNotice{color:#923b19}
+.rtTotals .rcUnknown,.rcReport .rcUnknown{color:#456059;background:#eef3f2}
+:is(.rtTotals,.rcReport) progress{display:block;appearance:none;-webkit-appearance:none;border:0;width:100%;height:7px;margin:8px 0 3px;border-radius:9px;overflow:hidden;background:#d4e6de;accent-color:#00745e}
+:is(.rtTotals,.rcReport) progress::-webkit-progress-bar{background:#d4e6de}
+:is(.rtTotals,.rcReport) progress::-webkit-progress-value{background:#00745e;border-radius:9px}
+:is(.rtTotals,.rcReport) .rcOver+progress::-webkit-progress-value{background:#ce592b}
+:is(.rtTotals,.rcReport) .rcOver+progress{accent-color:#ce592b}
+@media(prefers-reduced-motion:no-preference){:is(.rtTotals,.rcReport) progress::-webkit-progress-value{transition:width .22s ease}}
+@media(max-height:720px){.rcBoard:has(.rcPlan[open]) .rcHeads{position:static}}
