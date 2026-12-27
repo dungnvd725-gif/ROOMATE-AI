@@ -117,6 +117,17 @@ export function overview(users,me,b,now,check){
   });
   const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
+  // Group local signup dates, including empty and partial weeks.
+  const weeks=new Map(),bySignupDay=new Map();
+  for(const day of [...daily.keys()].sort()){
+    const ms=Date.parse(day),offset=(new Date(ms).getUTCDay()+6)%7;
+    const monday=date(ms-offset*86400000);
+    if(!weeks.has(monday))weeks.set(monday,{monday,sunday:date(ms+(6-offset)*86400000),from:day,total:0,each:retention(),same:retention()});
+    const week=weeks.get(monday);
+    week.to=day;
+    bySignupDay.set(day,week);
+  }
+  usage.signupWeeks=[...weeks.values()];
   const ids=new Map(users.map(u=>[u.id,u]));
   const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
   for(const u of users){
@@ -126,23 +137,25 @@ export function overview(users,me,b,now,check){
     }
     if(u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))){
       // The report interval selects signups. Observe completed local days up to now.
+      const week=bySignupDay.get(date(u.joinedAt));
+      week.total++;
       const mature=date(u.joinedAt+30*86400000)<localToday;
       for(const [index,row] of growth.cohorts.entries()){
-        const fixed=growth.sameCohort[index];
+        const fixed=growth.sameCohort[index],each=week.each[index],same=week.same[index];
         const target=date(u.joinedAt+row.day*86400000);
-        if(!mature)fixed.waiting++;
+        if(!mature){fixed.waiting++;same.waiting++}
         if(target>=localToday){
-          row.waiting++;
+          row.waiting++;each.waiting++;
           const available=date(u.joinedAt+(row.day+1)*86400000);
           if(!row.available||available<row.available)row.available=available;
           continue;
         }
         const activeDay=!!u.usage?.[target];
-        row.eligible++;
-        if(activeDay)row.returned++;
+        row.eligible++;each.eligible++;
+        if(activeDay){row.returned++;each.returned++}
         if(mature){
-          fixed.eligible++;
-          if(activeDay)fixed.returned++;
+          fixed.eligible++;same.eligible++;
+          if(activeDay){fixed.returned++;same.returned++}
         }
       }
     }

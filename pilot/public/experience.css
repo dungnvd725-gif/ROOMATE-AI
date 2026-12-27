@@ -65,3 +65,15 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .rmReturn:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .rmReturn button{min-height:44px;flex:1 1 auto;background:#e6f8f1;border:1px solid #b4dfcf;color:#07584b;font-weight:650;border-radius:12px;padding:10px 14px;white-space:normal}
 .rmReturn button:hover,.rmReturn button:focus-visible{background:#00695b;color:white}
+
+.diffSwitch{display:flex;align-items:center;gap:9px;cursor:pointer;padding:12px;background:#eaf7f3;border-radius:12px;margin:12px 0;color:#123c35}
+.diffSwitch input{width:20px;height:20px;accent-color:#00695b;flex-shrink:0}
+#compare .justDiff tr.samePair{display:none}
+#compare .pairStatus{font-weight:650;color:#066657}
+#compare table{width:100%;table-layout:fixed}
+#compare :is(td,th,button){overflow-wrap:anywhere;white-space:normal}
+#compare .spread{flex-wrap:wrap;gap:8px}
+#compare .spread button{max-width:100%;min-height:44px}
+.mailbox .mailModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mailbox .mailModes button{min-height:44px;padding:6px 3px;white-space:normal;overflow-wrap:anywhere}
+.draftFlag{color:#904411;background:#fff0db;border-radius:6px;padding:1px 5px}

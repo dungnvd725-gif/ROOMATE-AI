@@ -55,21 +55,21 @@ function mail(){
   choices.firstChild.focus()
  }))
  function update(){
-  let visible=0,total=0,unread=0,fresh=0
+  let visible=0,total=0,unread=0,fresh=0,drafts=0
   for(const row of list.querySelectorAll('[data-a="talk"]')){
-   const pending=!!row.querySelector('.counter'),newChat=row.querySelector('span>small')?.textContent==='Bắt đầu trò chuyện'
-   total++;if(pending)unread++;if(newChat)fresh++
-   row.hidden=mode===1?!pending:mode===2?!newChat:false
+   const pending=!!row.querySelector('.counter'),draft=!!row.querySelector('.draftFlag'),newChat=draft?row.querySelector('.draftFlag').dataset.fresh==='true':row.querySelector('span>small')?.textContent==='Bắt đầu trò chuyện'
+   total++;if(pending)unread++;if(newChat)fresh++;if(draft)drafts++
+   row.hidden=mode===1?!pending:mode===2?!newChat:mode===3?!draft:false
    if(!row.hidden)visible++
   }
   Array.from(choices.children).forEach((b,i)=>{
    b.setAttribute('aria-pressed',String(i===mode))
-   b.textContent=['Tất cả','Chưa đọc','Chưa nhắn'][i]+' ('+[total,unread,fresh][i]+')'
+   b.textContent=['Tất cả','Chưa đọc','Chưa nhắn','Bản nháp'][i]+' ('+[total,unread,fresh,drafts][i]+')'
   })
   empty.hidden=!!visible||!mode||!!list.querySelector('.rmNoThread')
-  empty.firstChild.textContent=input.value.trim()?'Không tìm thấy tên trong nhóm này.':mode===1?'Bạn đã đọc hết tin nhắn.':'Không có kết nối nào chưa nhắn.'
+  empty.firstChild.textContent=input.value.trim()?'Không tìm thấy tên trong nhóm này.':mode===3?'Chưa có bản nháp trong phiên này.':mode===1?'Bạn đã đọc hết tin nhắn.':'Không có kết nối nào chưa nhắn.'
  }
- ;['Tất cả','Chưa đọc','Chưa nhắn'].forEach((t,i)=>choices.append(button(t,()=>{mode=inboxMode=i;update()})))
+ ;['Tất cả','Chưa đọc','Chưa nhắn','Bản nháp'].forEach((t,i)=>choices.append(button(t,()=>{mode=inboxMode=i;update()})))
  list.before(choices)
  list.after(empty)
  watcher=new MutationObserver(update)

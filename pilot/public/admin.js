@@ -478,6 +478,94 @@ function trafficPanel(compact){
 }
 titles.push('Tăng trưởng')
 symbols.push('M3 18L9 11L13 15L21 5M14 5H21V12')
+// Cohorts are aggregated by local signup week on the server.
+function weekRows(){
+ const groups=D.usage?.signupWeeks
+ if(!groups?.length)return []
+ const out=[['Giữ chân theo tuần đăng ký • Thứ hai đến Chủ nhật • UTC+7'],
+ ['Đầu tuần','Từ ngày','Đến ngày','Đăng ký','Nhóm','Mốc','Quay lại','Đủ hạn','Đang chờ','Tỷ lệ','Chênh lệch với tuần trước (điểm %)']]
+ for(const [i,w] of groups.entries())for(const mode of ['each','same']){
+   w[mode].forEach((r,j)=>{
+     const prev=groups[i-1]?.[mode][j]
+     out.push([w.monday,w.from,w.to,w.total,mode==='same'?'Cùng nhóm đủ 30 ngày':'Từng mốc','D'+r.day,r.returned,r.eligible,w.total-r.eligible,pct(r.returned,r.eligible),weekDelta(r,prev)??'—'])
+   })
+ }
+ return out
+}
+function weekDelta(r,p){
+ if(!r.eligible||!p?.eligible)return null
+ return Math.round(1000*(r.returned/r.eligible-p.returned/p.eligible))/10
+}
+let weekMode='each',weekDay=7
+function weekPanel(){
+ if(!D.usage?.signupWeeks?.length)return ''
+ return card('Giữ chân theo tuần đăng ký',`<div class="wkRet">
+ <p>Thứ hai đến Chủ nhật theo giờ Việt Nam. Mỗi ô hiển thị tỷ lệ và số người quay lại đúng ngày trên số người đủ hạn.</p>
+ <div class="wkTools"><label>Nhóm theo dõi<select name="weekMode"><option value="each">Đủ hạn từng mốc</option><option value="same">Cùng nhóm đủ 30 ngày</option></select></label>
+ <label>Mốc so sánh<select name="weekDay">${[1,3,7,14,30].map(d=>'<option value="'+d+'">Ngày '+d+'</option>').join('')}</select></label>
+ <button type="button" data-weeks>8 tuần gần nhất</button></div>
+ <div class="wkCaption"></div><div class="wkMatrix"></div><div class="wkRead" role="status"></div>
+ <details><summary>Cách đọc bảng và xuất số liệu</summary><p>Tính theo ngày đăng ký, chỉ xét các ngày hoạt động đã kết thúc, kể cả sau kỳ báo cáo. Mỗi tài khoản tính một lần tại mỗi mốc. Màu đậm hơn thể hiện tỷ lệ cao hơn. Dấu — là chưa có mẫu đủ hạn. 0% nghĩa là đã có người đủ hạn nhưng chưa ai quay lại.</p>
+ <p>Tuần lẻ chỉ gồm các ngày nằm trong kỳ và có thể thiếu ngày đầu hoặc cuối tuần. Cột chênh lệch so với tuần liền trước trong bảng, theo điểm phần trăm. Mẫu nhỏ hoặc chưa đủ tuần có thể gây dao động mạnh. Tệp xuất gồm cả hai chế độ và đủ năm mốc.</p></details></div>`)
+}
+function setupWeeks(){
+ const root=view.querySelector('.wkRet')
+ if(!root)return
+ const groups=D.usage.signupWeeks
+ const [mode,day]=root.querySelectorAll('select')
+ mode.value=weekMode;day.value=weekDay
+ const matrix=root.querySelector('.wkMatrix'),read=root.querySelector('.wkRead')
+ const fmt=d=>dt(d).slice(0,5)
+ const range=w=>fmt(w.from)+' – '+fmt(w.to)
+ const delta=n=>n==null?'—':(n>0?'+':'')+n.toLocaleString('vi-VN')+' đpt'
+ let selected=groups.findLastIndex(w=>w[weekMode].some(r=>r.day===weekDay&&r.eligible))
+ if(selected<0)selected=groups.length-1
+ function detail(i,j){
+   const w=groups[i],r=w[weekMode][j],prev=groups[i-1]?.[weekMode][j]
+   selected=i
+   for(const b of matrix.querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.i===i&&+b.dataset.j===j))
+   const comparison=weekDelta(r,prev)
+   read.innerHTML='<b>'+dt(w.from)+' – '+dt(w.to)+' · D'+r.day+'</b><p>'+
+    (r.eligible?r.returned+' / '+r.eligible+' người quay lại ('+pct(r.returned,r.eligible)+'). ':w.total?'Chưa có ai đủ hạn. ':'Không có đăng ký. ')+
+    (w.total-r.eligible)+' người đang chờ. '+(comparison==null?'Chưa thể so sánh với tuần trước.':'Tuần trước có '+prev.returned+'/'+prev.eligible+' người quay lại. Chênh lệch '+delta(comparison)+'.')+'</p>'+
+    (r.eligible&&r.eligible<10?'<small>Mẫu dưới 10 người. Nên theo dõi thêm trước khi kết luận.</small>':'')
+ }
+ function draw(){
+   weekMode=mode.value;weekDay=Number(day.value)
+   const points=groups[0][weekMode],j=points.findIndex(r=>r.day===weekDay)
+   root.querySelector('.wkCaption').textContent=dt(groups[0].from)+' – '+dt(groups.at(-1).to)+' · '+groups.reduce((a,g)=>a+g.total,0)+' đăng ký · Chọn ô để xem chi tiết. Nút 8 tuần đổi kỳ cho toàn báo cáo.'
+   const rows=groups.map((w,i)=>{
+     const change=weekDelta(w[weekMode][j],groups[i-1]?.[weekMode][j])
+     const cells=w[weekMode].map((r,k)=>{
+       const color=!r.eligible?'none':Math.min(4,Math.floor(5*r.returned/r.eligible))
+       return '<td><button type="button" class="wkCell wkTone'+color+'" data-i="'+i+'" data-j="'+k+'" aria-label="'+dt(w.from)+' đến '+dt(w.to)+', D'+r.day+', '+r.returned+' trên '+r.eligible+' đủ hạn"><span>D'+r.day+'</span><b>'+pct(r.returned,r.eligible)+'</b><small>'+(r.eligible?r.returned+'/'+r.eligible:w.total?'Chờ':'Trống')+'</small></button></td>'
+     }).join('')
+     return '<tr><th scope="row">'+range(w)+'<small>'+w.total+' đăng ký'+(w.from!==w.monday||w.to!==w.sunday?' · Tuần lẻ':'')+'</small></th>'+cells+'<td class="wkChange"><span>D'+weekDay+' so với tuần trước </span>'+delta(change)+'</td></tr>'
+   })
+   matrix.innerHTML='<table aria-label="Giữ chân theo tuần, tuần mới nhất trước"><thead><tr><th>Tuần đăng ký</th>'+points.map(r=>'<th>D'+r.day+'</th>').join('')+'<th>Δ D'+weekDay+'</th></tr></thead><tbody>'+rows.reverse().join('')+'</tbody></table>'
+   detail(selected,j)
+ }
+ mode.onchange=day.onchange=draw
+ matrix.onclick=e=>{
+   const b=e.target.closest('button[data-i]')
+   if(!b)return
+   const i=+b.dataset.i,k=+b.dataset.j
+   selected=i
+   if(+day.value!==groups[i][weekMode][k].day){
+     day.value=groups[i][weekMode][k].day
+     draw()
+     matrix.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+   }else detail(i,k)
+ }
+ root.querySelector('[data-weeks]').onclick=async()=>{
+   const today=adminDate(D.s.now),d=new Date(today),ago=49+(d.getUTCDay()+6)%7
+   const from=[new Date(+d-ago*86400000).toISOString().slice(0,10),D.s.launch].sort().at(-1)
+   await load({from,until:today})
+   view.querySelector('.wkRet')?.scrollIntoView({block:'start'})
+ }
+ draw()
+}
+
 let retentionMode='each'
 const retentionHead=['Mốc','Quay lại','Đủ thời gian','Chờ đủ hạn','Tỷ lệ']
 function retentionRows(rows){
@@ -1136,7 +1224,7 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  const adoptionReport=adoption(),journey=journeyReport()
- view.innerHTML=note+tiles(headStats)+retentionPanel()+journey.html+cohortPanel()+adoptionReport.html+
+ view.innerHTML=note+tiles(headStats)+retentionPanel()+weekPanel()+journey.html+cohortPanel()+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -1144,8 +1232,9 @@ function render(){
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,...retentionExport(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...retentionExport(),...weekRows(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  setupRetention()
+ setupWeeks()
  setupJourney()
  setupCohorts()
  }else if(tab===4){

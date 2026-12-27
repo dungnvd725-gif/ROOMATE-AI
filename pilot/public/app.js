@@ -2536,6 +2536,7 @@ function open(html, withGoogle = true) {
 }
 function versus() {
   const saved = people.filter((p) => p.saved);
+  if(saved.length<2)return note('Bạn cần lưu ít nhất hai hồ sơ để so sánh.')
   const selectors = ["Bên trái", "Bên phải"].map((t, i) =>
     pick(
       t,
@@ -2547,7 +2548,7 @@ function versus() {
   open(
     '<h2>So sánh với bạn</h2><div class="pairs" id="sides">' +
       selectors.join("") +
-      '</div><div id="compare"></div>',
+      '</div><label class="diffSwitch"><input type="checkbox" id="onlyDiff"> Chỉ xem điểm khác nhau</label><div id="compare"></div>',
   );
   sides();
 }
@@ -2556,14 +2557,14 @@ function sides() {
   const [a, b] = [...$("#sides").querySelectorAll("select")].map(
     (s) => saved[s.value],
   );
-  if (a === b) {
+  if (!a || !b || a === b) {
     $("#compare").textContent = "Hãy chọn hai người khác nhau.";
     return;
   }
   const x = match(a),
     y = match(b);
   const row = (label, l, r) =>
-    "<tr><td>" +
+    (String(l)===String(r)?'<tr class="samePair"><td>':'<tr><td>') +
     label +
     "</td><td>" +
     esc(l) +
@@ -2588,6 +2589,14 @@ function sides() {
     '</tbody></table><div class="spread">' +
     [a, b].map((p) => btn("detail", "Xem " + esc(p.name), "", p.id)).join("") +
     "</div>";
+  const table=$("#compare table")
+  const different=table.querySelectorAll('tbody tr:not(.samePair)').length
+  const status=document.createElement('p')
+  status.className='pairStatus'
+  status.setAttribute('role','status')
+  status.textContent=different?different+' tiêu chí khác nhau':'Các tiêu chí hiển thị đều giống nhau.'
+  table.before(status)
+  table.classList.toggle('justDiff',$('#onlyDiff').checked)
 }
 const themes=[
  ["Giờ nghỉ","Từ 23h đến 7h, dùng tai nghe và ra ngoài phòng khi gọi điện."],
@@ -2731,12 +2740,14 @@ function updateReturnPanel(){
  if(!el||!me||paused)return
  const unreadCount=threads().reduce((sum,p)=>sum+unread(p),0)
  const waiting=people.filter(p=>p.received&&!p.sent).length
- const state=unreadCount+'-'+waiting
+ const savedCount=people.filter(p=>p.saved).length
+ const state=unreadCount+'-'+waiting+'-'+savedCount
  if(el.dataset.state===state)return
  el.dataset.state=state
- el.hidden=!unreadCount&&!waiting
+ el.hidden=!unreadCount&&!waiting&&savedCount<2
  el.innerHTML=(unreadCount?btn('inbox',unreadCount+' tin chưa đọc →'):'')+
-   (waiting?btn('connections',waiting+' lời mời cần trả lời →'):'')
+   (waiting?btn('connections',waiting+' lời mời cần trả lời →'):'')+
+   (savedCount>=2?btn('versus','So sánh hồ sơ đã lưu ('+savedCount+')'):'')
 }
 function counters(){
  updateReturnPanel()
@@ -2751,13 +2762,18 @@ function counters(){
  document.title=(n+invites?'('+ (n+invites)+') ':'')+'Tìm bạn ở ghép tại Hà Nội cùng RoommateMatch'
 }
 const stamp=at=>new Date(at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+function setChatDraft(id,text){
+ const changed=!!unsent.get(id)?.trim()!==!!text.trim()
+ unsent.set(id,text)
+ if(changed&&$('#mailList'))$('#mailList').innerHTML=threadList()
+}
 function threadList(value=$('#rmThreadFind')?.value||''){
  const query=normalize(value.trim());
  const list=threads().filter(p=>!query||normalize(p.name).includes(query));
  if(!list.length&&query)return '<p class="rmNoThread" role="status">Không tìm thấy tên này.</p>';
  return list.map(p=>{
   const last=p.messages.at(-1)
-  return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+(last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small></span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
+  return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+ (unsent.get(p.id)?.trim()?'<b class="draftFlag" data-fresh="'+(!last)+'">Bản nháp chưa gửi</b>':last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small></span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
  }).join('')
 }
 function inbox(){
@@ -3106,7 +3122,7 @@ document.addEventListener("submit", async (e) => {
     if (s) s.disabled = waiting(f);
   }
 });
-document.oninput=e=>{if(e.target.matches('.cityFind input'))return findDistricts(e.target);if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))unsent.set(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
+document.oninput=e=>{if(e.target.matches('.cityFind input'))return findDistricts(e.target);if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))setChatDraft(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
  if(e.target.name==='area'&&e.target.closest('.wizard')){
   const f=e.target.form;f.elements.zone.innerHTML=zoneOptions(e.target.value,'');f.saveDraft?.()
@@ -3114,7 +3130,7 @@ document.onchange = (e) => {
  if(['roomFiles','swapPicker'].includes(e.target.id))return chooseRoomFiles(e.target)
  if(e.target.id==='sortBy'){sortBy=e.target.value;if(sortBy==='fit')signal('fitSort');filtersOpen=!!$('.filterBox')?.open;return dashboard()}
   if (e.target.name === "file") return previewFile(e.target);
-  if (e.target.closest("#sides")) return sides();
+  if (e.target.id==="onlyDiff"||e.target.closest("#sides")) return sides();
   if (e.target.closest("#filters")) {
     filtersOpen=true
  const data=new FormData($("#filters"))
@@ -3178,7 +3194,7 @@ document.onclick = async (e) => {
    const value=b.dataset.id
    if(field.value.length+value.length-(field.selectionEnd-field.selectionStart)>field.maxLength)return note('Tin nhắn tối đa 350 ký tự.')
    field.setRangeText(value,field.selectionStart,field.selectionEnd,'end')
-   unsent.set(activePeer,field.value);field.focus();return
+   setChatDraft(activePeer,field.value);field.focus();return
   }
   if(a==='hubTab'&&hubIndex&&me){
    hubTab=b.dataset.id;hubQuery='';hubLimit=8
@@ -3389,7 +3405,7 @@ document.onclick = async (e) => {
     const next=input.value+(input.value&&!/\s$/.test(input.value)?' ':'')+b.textContent
     if(next.length>input.maxLength)return note('Bản nháp sẽ vượt 350 ký tự. Bạn hãy rút gọn trước nhé.')
     input.value=next
-    unsent.set(activePeer,next)
+    setChatDraft(activePeer,next)
     modal.close()
     input.focus()
     input.setSelectionRange(next.length,next.length)
