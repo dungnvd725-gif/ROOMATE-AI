@@ -1,3 +1,4 @@
+import {initialRoles,authorize,hasAccess,changeRoles,protectTarget} from '../lib/access.js'
 import {changeDuo,duoView,sweepDuos} from '../lib/duo.js'
 import {withMemberWrite,avatarMembers} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
@@ -5,7 +6,7 @@ import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
 import {visible,readAlbum,editRoom,discardAlbum} from '../lib/room.js'
 import {snapshot,interval,readArchive} from "../lib/archive.js";
 import {record,flag,overview,moderate} from "../lib/admin.js";
-import {invite,track,prune,report,stats,allowed,grant} from "../lib/stats.js";
+import {invite,track,prune,report,stats,allowed} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
 const googleClient = new OAuth2Client();
@@ -243,7 +244,7 @@ export async function run(req, res, path) {
         "linkGoogle",
         "join",
         "recover",
-        "signal","flag","moderate","room",
+        "signal","flag","moderate","roles","room",
         "keyStart",
         "keyLogin",
       ].includes(action)
@@ -308,22 +309,37 @@ export async function run(req, res, path) {
       // A verified operator can manage the site without a matching profile.
       // The operator session cannot perform member actions or claim an old profile.
       const operatorPath=path+".operator.json";
-      if(!me && req.headers.cookie?.includes("rm=") &&
-         ["overview","moderate","archives","stats","logout"].includes(action)){
-        const saved=await get(operatorPath);
-        if(saved){
-          const operator=await new Response(saved.stream).json();
-          if(operator.session===token && operator.expire>now && allowed(operator)
-             && !users.some(u=>u.googleSub===operator.googleSub && u.locked)){
-            if(action==="logout"){
-              await put(operatorPath,"{}",{ifMatch:saved.blob.etag});
-              return () => {
-                res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
-                return res.json({});
-              };
-            }
-            me=operator;
+      const rolePath=path+".roles.json";
+      const management=["overview","moderate","archives","stats","roles","logout"].includes(action);
+      const roleFile=(identity||management||me?.delegate)?await get(rolePath):null;
+      const roles=roleFile?await new Response(roleFile.stream).json():
+        initialRoles(path.startsWith("checks/")?"":process.env.RM_INITIAL_ADMINS);
+      const persistRoles=()=>put(rolePath,JSON.stringify(roles),{ifMatch:roleFile?.blob.etag});
+      const signIn=async account=>{
+        authorize(account,identity,roles);
+        if(allowed(account)&&roles.ownerSub!==account.googleSub){
+          roles.ownerSub=account.googleSub;
+          await persistRoles();
+        }
+      };
+      async function sessions(){
+        const file=await get(operatorPath);
+        const data=file?await new Response(file.stream).json():{};
+        const active=(data.sessions||[data]).filter(o=>o.expire>now && hasAccess(o,roles));
+        return {active,save:list=>put(operatorPath,JSON.stringify({sessions:list}),{ifMatch:file?.blob.etag})};
+      }
+      if(!me && req.headers.cookie?.includes("rm=") && management){
+        const {active,save}=await sessions();
+        const operator=active.find(o=>o.session===token);
+        if(operator && !users.some(u=>u.googleSub===operator.googleSub && u.locked)){
+          if(action==="logout"){
+            await save(active.filter(o=>o!==operator));
+            return () => {
+              res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
+              return res.json({});
+            };
           }
+          me=operator;
         }
       }
       const oldAlbum=me?.album;
@@ -338,10 +354,11 @@ export async function run(req, res, path) {
         if (!me) {
           const raw=id();
           const operator={id:"operator",googleSub:identity.sub,session:hash(raw),expire:now+3600000};
-          grant(operator,identity);
-          if(allowed(operator)){
-            const previous=await get(operatorPath);
-            await put(operatorPath,JSON.stringify(operator),{ifMatch:previous?.blob.etag});
+          await signIn(operator);
+          if(hasAccess(operator,roles)){
+            const {active,save}=await sessions();
+            operator.id="operator-"+hash(identity.sub).slice(0,16);
+            await save([...active.filter(o=>o.googleSub!==identity.sub),operator]);
             return () => {
               res.setHeader("Set-Cookie",[
                 "rm="+raw+"; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600"+(process.env.VERCEL?"; Secure":""),
@@ -505,6 +522,12 @@ export async function run(req, res, path) {
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
         check(!me.locked,"Tài khoản đã bị khóa.",403);
+        if(action==="roles"){
+          changeRoles(me,roles,b,check);
+          roles.ownerSub=me.googleSub;
+          await persistRoles();
+          return ()=>res.json({admins:roles.members.map(m=>m.email)});
+        }
         if(action==="album")return res.json(await readAlbum(users,me,b,check));
         if(action==="flash"){
           const peer=users.find(u=>u.id===b.to&&visible(u,me));
@@ -516,21 +539,23 @@ export async function run(req, res, path) {
           await editRoom(me,b,path,check,str,id);
           if(me.p.extra)delete me.p.extra.housing;
         }else if(action==="overview"||action==="moderate"||action==="archives"){
-          check(allowed(me),"Đăng nhập bằng Google quản trị.",403);
+          check(hasAccess(me,roles),"Đăng nhập bằng Google quản trị.",403);
           if(action==="archives")return res.json({items:(await readArchive(archivePath)).items});
           if(action==="overview"){
             const result=overview(users,me,b,now,check);
+            if(allowed(me))result.admins=roles.members.map(m=>m.email);
             try{result.traffic=trafficReport(await trafficStore(trafficFile),result.s)}
             catch{result.traffic=null}
             try{result.archivedAt=await snapshot(users,now,archivePath)}
             catch{result.archiveFailed=true}
             return res.json(result);
           }
+          protectTarget(users.find(u=>u.id===b.to),me,roles,check);
           moderate(users,me,b,now,check);
         } else if(action==="signal"){
           check(["assistant","search","profile","inbox","district","map","bill","living","route","compare","fitVote","fitSort","pairAnalysis"].includes(b.kind));
         } else if (action === "stats") {
-          check(allowed(me), "Cần đăng nhập bằng Google quản trị.", 403);
+          check(hasAccess(me,roles), "Cần đăng nhập bằng Google quản trị.", 403);
           return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
         }
         else if (action === "linkGoogle" || action === "unlinkGoogle") {
@@ -708,7 +733,7 @@ export async function run(req, res, path) {
         }
       }
       check(!me?.locked,"Tài khoản đã bị khóa.",403);
-      if (cookie && me) grant(me,identity);
+      if (cookie && me) await signIn(me);
       let due=false;
       if (action !== "read") {
         if(me && (cookie||!["keyStart","enrollStart"].includes(action)))record(me,action,b,now);
@@ -807,7 +832,7 @@ export async function run(req, res, path) {
           avatarViewer: b.pagedPhotos===true?me.id:undefined,
           profileVersion: me.profileVersion||0,
           draftKey:hash("draft:"+me.id),
-          admin: allowed(me),
+          admin: hasAccess(me,roles),
           googleLinked: !!me.googleSub,
           paused: !!me.paused,hiddenByAdmin:!!me.adminHidden,limited:!!me.inviteLimited,
           permissions: me.permissions,

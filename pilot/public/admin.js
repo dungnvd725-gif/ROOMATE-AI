@@ -26,6 +26,54 @@ async function api(action,data){
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
  const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tải báo cáo');return d
 }
+const rolesButton=document.createElement('button')
+rolesButton.textContent='Quản trị viên'
+rolesButton.hidden=true
+$('#sync').before(rolesButton)
+rolesButton.onclick=()=>{
+ if(!D?.admins)return
+ dlg.innerHTML=`<button id="close">Đóng ×</button><h2>Quản trị viên</h2>
+ <p><strong>Bạn là chủ sở hữu</strong><br>Chỉ bạn có thể thêm và gỡ quyền quản trị.</p>
+ <form id="accessForm"><label for="adminEmail">Email đăng nhập Google</label>
+ <input id="adminEmail" autocomplete="off" type="email" maxlength="254" required placeholder="ten@gmail.com">
+ <button>Thêm quản trị viên</button></form>
+ <p role="status" id="roleStatus"></p><div id="adminList"></div>
+ <small>Người mới cần đăng nhập lại bằng Google. Gỡ quyền vẫn giữ nguyên hồ sơ thành viên.</small>`
+ $('#close').onclick=()=>dlg.close()
+ const list=$('#adminList'),status=$('#roleStatus'),field=$('#adminEmail'),form=$('#accessForm')
+ const draw=()=>{
+   list.replaceChildren()
+   if(!D.admins.length)list.textContent='Chưa có quản trị viên khác.'
+   for(const email of D.admins){
+     const row=document.createElement('p'),remove=document.createElement('button')
+     row.textContent=email+' '
+     remove.textContent='Gỡ quyền'
+     remove.setAttribute('aria-label','Gỡ quyền của '+email)
+     remove.onclick=()=>update('remove',email)
+     row.append(remove)
+     list.append(row)
+   }
+ }
+ let saving=false
+ async function update(op,email){
+   if(saving||!confirm((op==='add'?'Cấp quyền xem báo cáo và quản lý thành viên cho ':'Gỡ quyền quản trị của ')+email+'?'))return
+   saving=true
+   status.textContent='Đang lưu…'
+   try{
+     const result=await api('roles',{op,email})
+     if(!D)return
+     D.admins=result.admins
+     if(!status.isConnected)return
+     draw()
+     if(op==='add')form.reset()
+     status.textContent=op==='add'?'Đã thêm '+email:'Đã gỡ quyền của '+email
+   }catch(e){status.textContent=e.message}
+   finally{saving=false}
+ }
+ form.onsubmit=e=>{e.preventDefault();update('add',field.value.trim().toLowerCase())}
+ draw()
+ dlg.showModal()
+}
 let nextQuery=null,interval=60,receivedAt=0,lastTry=0
 const rateSelect=document.createElement('select')
 rateSelect.setAttribute('aria-label','Tần suất cập nhật')
@@ -46,7 +94,7 @@ async function load(q=query,auto=false){
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
- D=data;query=q;receivedAt=performance.now()
+ D=data;rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
  period.value=String(q.period||0);
  const s=D.s;
  start.min=end.min=[s.launch,adminDate(s.now-59*86400000)].sort().pop();

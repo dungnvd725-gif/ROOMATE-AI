@@ -348,3 +348,10 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  #workspace :is(.top,#range) :is(button,select,input){min-height:44px}
  #workspace :is(select,input):focus{font-size:16px}
 }
+
+#accessForm{display:grid;gap:10px;background:#eef7f5;padding:16px;border-radius:16px}
+#accessForm input{width:100%;min-width:0;font-size:16px;box-sizing:border-box}
+#accessForm button,#adminList button{min-height:44px;margin:0}
+#adminList p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #cee2df}
+#adminList p,#roleStatus{overflow-wrap:anywhere}
+#adminList button{background:#fff0eb;color:#922e21}
