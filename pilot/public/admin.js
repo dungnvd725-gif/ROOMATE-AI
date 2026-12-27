@@ -176,6 +176,7 @@ function exportExcel(){
  const brief=tab===0?executive():null
  const sheets=brief?[
   ['Tổng quan',[['Chỉ số','Giá trị','Ghi chú'],...brief.rows.slice(0,7),...brief.rates,['Gợi ý','',brief.action]]],
+  ...(comparePeriods(s).rows.length?[['So sánh kỳ',comparePeriods(s).rows]]:[]),
   ['Theo ngày',[['Ngày','Hoạt động',...Object.values(dayLabels)],...s.daily.map((r,i)=>[dt(r.date),u.days[i].people,...Object.keys(dayLabels).map(k=>r[k])])]],
   ['Khu vực',[['Khu vực','Lượt tìm','Hồ sơ hiện tại','Phòng đang đăng'],...fields.area[1].map((a,i)=>[a,D.areas[i]||0,s.areas[i]||0,u.rooms.byArea[i]||0])]]
  ]:[[titles[tab],exportRows]]
@@ -240,6 +241,31 @@ function behavior(){
  return {html,rows}
 }
 const bhNote='Mỗi tài khoản chỉ tính một lần trong từng nhóm. Hai hành động diễn ra trong cùng kỳ, có thể khác ngày hoặc khác đối tượng. Chưa xác định thứ tự.'
+function comparePeriods(s){
+ const shift=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
+ const today=adminDate(s.now),size=s.daily.length
+ const prevStart=shift(s.from,-size),prevEnd=shift(s.from,-1)
+ const ready=s.previous&&s.today<today&&prevStart>s.launch
+ const choices=[1,2,7,14].filter(n=>shift(today,-2*n)>s.launch)
+ const controls=choices.map(n=>'<button type="button" data-window="'+n+'" aria-pressed="'+(size===n&&s.today===shift(today,-1))+'">'+(n===1?'Hôm qua':n+' ngày')+'</button>').join('')
+ const title=ready?dt(s.from)+' đến '+dt(s.today)+' so với '+dt(prevStart)+' đến '+dt(prevEnd):s.today===today?'Hôm nay chưa kết thúc. Chọn kỳ đến hết hôm qua để so sánh công bằng.':'Chưa đủ lịch sử cho kỳ trước có cùng số ngày.'
+ const rows=[],items=[]
+ if(ready){
+   for(const k of ['joined','senders','sent','accepted','pairs','messages']){
+     const a=s.current[k],b=s.previous[k],gap=a-b,peak=Math.max(1,a,b)
+     const label=k==='accepted'?'Lời mời được nhận':dayLabels[k]
+     const change=gap===0?'Không đổi':(gap>0?'Tăng ':'Giảm ')+Math.abs(gap)+(b?' ('+pct(Math.abs(gap),b)+')':'')
+     rows.push([label,a,b,change])
+     items.push('<div class="cpItem"><div><strong>'+label+'</strong><span>'+change+'</span></div>'+
+       [a,b].map((v,i)=>'<div><i aria-hidden="true" style="width:'+v*82/peak+'%"></i><b><span class="cpSr">'+(i?'Kỳ trước ':'Kỳ chọn ')+'</span>'+v+'</b></div>').join('')+'</div>')
+   }
+ }
+ const info='Mỗi biểu đồ có thang riêng. Lời mời được nhận tính theo ngày gửi và có thể tăng khi người nhận phản hồi sau kỳ báo cáo.'
+ const html='<section class="cpBox"><h3>So sánh hai kỳ</h3><p>'+title+'</p>'+
+ (controls?'<div class="cpChoices" role="group" aria-label="Độ dài mỗi kỳ, kết thúc hôm qua">'+controls+'</div><small>Các nút chọn kỳ kết thúc hôm qua theo giờ Việt Nam.</small>':'')+
+ (ready?'<div class="cpLegend"><span>Kỳ chọn</span><span>Kỳ trước</span></div><div class="cpGrid">'+items.join('')+'</div><p>'+info+'</p>':'')+'</section>'
+ return {html,rows:ready?[[title],['Chỉ số','Kỳ chọn','Kỳ trước','Biến động'],...rows,[info]]:[]}
+}
 function executive(){
  const {s,usage:u,growth:g,active}=D,c=s.current,o=u.outcomes
  const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
@@ -272,6 +298,7 @@ function executive(){
  const first=dt(s.from),last=dt(s.today)
  const html='<div class="qb"><div class="qbTop"><div><small>RoommateMatch &nbsp; / &nbsp; '+first+' đến '+last+'</small><h2>'+active+' tài khoản hoạt động</h2><p>'+(measuring?'Hôm nay chưa kết thúc. ':'')+'Theo giờ Việt Nam'+(s.from===s.launch?', ngày đầu thu thập chưa đủ.':'.')+'</p></div>'+(highlight?'<div class="qbTrend">'+highlight+'<small>Hoạt động theo ngày, cao nhất '+Math.max(...trend)+'</small></div>':'')+'</div>'+
  '<div class="qbFour">'+summary.map(([k,n])=>'<div><span>'+k+'</span><strong>'+n+'</strong></div>').join('')+'</div>'+
+ comparePeriods(s).html+
  (u.overlap?'<section class="bhQuick"><h3>Hành vi nổi bật trong kỳ</h3>'+behavior().html+'<p>'+bhNote+'</p><button data-tab="3">Phân tích hành vi</button></section>':'')+
  '<div class="qbSplit"><section><h3>Từ lời mời đến trò chuyện</h3>'+flow+'<p>Hai thanh đầu tính theo ngày gửi. Hai thanh sau tính theo ngày kết nối và trạng thái hiện tại.</p></section>'+
  '<section><h3>Điểm cần chú ý</h3><p>'+warning[0]+'</p><button data-tab="'+warning[1]+'">'+warning[2]+'</button><p>Hồ sơ và lời mời đang chờ phản ánh thời điểm tải báo cáo.</p></section></div>'+
@@ -294,7 +321,7 @@ function render(){
  const rooms=D.usage.rooms
  const inventory=[['Phòng hiển thị',rooms.total],['Chỗ còn trống',rooms.slots],['Ảnh phòng',rooms.photos],['Video phòng',rooms.videos],['Phòng có giá',rooms.withPrice]]
  const byArea=Object.entries(rooms.byArea).map(([i,n])=>[fields.area[1][i],n]).sort((a,b)=>b[1]-a[1])
- const delta=k=>s.previous?(c[k]-s.previous[k]>0?'+':'')+(c[k]-s.previous[k])+' so với kỳ trước':'Trong kỳ';
+ const delta=k=>s.previous&&s.today<adminDate(s.now)?(c[k]-s.previous[k]>0?'+':'')+(c[k]-s.previous[k])+' so với kỳ trước':'Trong kỳ';
  const max=Math.max(1,...s.daily.flatMap(r=>[r.sent,r.pairs]));
  const chart='<div class="legend">Lời mời <em>Cặp kết nối</em></div><div class="columns">'+s.daily.map(r=>`<div><span>${r.sent} / ${r.pairs}</span><div><i style="height:${134*r.sent/max}px"></i><i style="height:${134*r.pairs/max}px"></i></div><small>${dt(r.date).slice(0,5)}</small></div>`).join('')+'</div>';
  const rate=pct(c.accepted,c.sent);
@@ -307,7 +334,7 @@ function render(){
  view.insertAdjacentHTML('beforeend',trafficPanel(true))
  const brief=executive()
  view.innerHTML=printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
- exportRows=[...brief.rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
+ exportRows=[...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
  $('#search').value=search;$('#state').value=state;
@@ -354,14 +381,14 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  view.innerHTML=note+tiles(headStats)+
- compare+
+ comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
  card('Hoạt động đến '+dt(s.today),table(['Khoảng thời gian','Thành viên'],windowsRows)+'<p>Đếm riêng từng tài khoản trong mỗi khoảng. Dấu — cho biết chưa đủ lịch sử.</p>')+'</div>'+
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  }else if(tab===4){
  const head=['Thời gian','Người báo','Hồ sơ','Lý do','Trạng thái'];
  const rows=flags.sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||b.at-a.at).map((f,i)=>[time(f.at),name(f.by),name(f.to),esc(f.reason),f.closed?'Đã xử lý':`<button data-flag="${i}">Xem xét</button>`]);
@@ -410,6 +437,11 @@ function inspect(id,f){
 }
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b||!D)return;
+ if(b.dataset.window&&['1','2','7','14'].includes(b.dataset.window)){
+   const day=n=>new Date(Date.parse(adminDate(D.s.now))-86400000*n).toISOString().slice(0,10)
+   load({from:day(+b.dataset.window),until:day(1)})
+   return
+ }
  if(b.dataset.tab!=null){tab=+b.dataset.tab;render();scrollTo(0,0);$('nav [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.user)inspect(b.dataset.user);
  if(b.dataset.flag!=null){const f=D.flags[b.dataset.flag];inspect(f.to,f)}

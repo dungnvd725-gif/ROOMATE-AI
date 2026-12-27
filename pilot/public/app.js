@@ -1744,10 +1744,15 @@ function hubRow(p){
 }
 function hubResults(){
  const list=hubIndex.groups[hubTab],q=normalize(hubQuery.trim())
- const rows=q?list.filter(p=>normalize([p.name,fields.area[1][p.area],p.extra?.zone,schoolName(p.extra?.school)].join(' ')).includes(q)):list
+ const terms=q.split(/\s+/)
+ const rows=q?list.filter(p=>{
+   const searchable=normalize([p.name,fields.area[1][p.area],p.extra?.zone,schoolName(p.extra?.school)].join(' '))
+   return terms.every(word=>searchable.includes(word))
+ }):list
  const intro=hubTab==='suggested'?'<p class="hubIntro">'+(hubIndex.model?'AI trên thiết bị xếp hạng theo điểm ghép và phản hồi của bạn trong phiên này.':'Xếp theo mức phù hợp hai chiều. AI cá nhân hóa khi đủ phản hồi thích và không thích trong phiên này.')+'</p>':''
- return intro+(rows.length?rows.slice(0,hubLimit).map(hubRow).join('')+(rows.length>hubLimit?btn('hubMore','Xem thêm ('+(rows.length-hubLimit)+')','outline hubMore'):''):
- '<div class="hubBlank"><h3>'+(q?'Không tìm thấy hồ sơ':hubEmpty[hubTab])+'</h3>'+(q?btn('hubClear','Xóa tìm kiếm','outline'):btn('browse','Khám phá hồ sơ','outline'))+'</div>')
+ const resultCount=q?'<p class="hubIntro" role="status">'+rows.length+' trong '+list.length+' hồ sơ phù hợp với tìm kiếm</p>':''
+ return intro+resultCount+(rows.length?rows.slice(0,hubLimit).map(hubRow).join('')+(rows.length>hubLimit?btn('hubMore','Xem thêm ('+(rows.length-hubLimit)+')','outline hubMore'):''):
+ '<div class="hubBlank"><h3>'+(q?'Không tìm thấy hồ sơ':hubEmpty[hubTab])+'</h3>'+(q?'<p>Thử rút gọn tên hoặc chỉ nhập khu vực và tên trường.</p>'+btn('hubClear','Xóa tìm kiếm','outline'):btn('browse','Khám phá hồ sơ','outline'))+'</div>')
 }
 function hubPanel(){
  const {groups,model,scores}=hubIndex
@@ -1756,7 +1761,7 @@ function hubPanel(){
  preview.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+esc(reasonsFor(me,p,scores.get(p.id)))+'</small></span><b data-band="'+scoreBand(scores.get(p.id).score)+'">'+scores.get(p.id).score+'%</b>','hubPick',p.id)).join('')+btn('hubTab','Xem gợi ý','outline','suggested')+'</aside>'
  return memberTitle('people','Kết nối',groups.linked.length+' bạn đã kết nối, '+groups.incoming.length+' lời mời đến',btn('browse','Khám phá hồ sơ','primary'))+'<div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
  Object.keys(hubNames).map(k=>'<button type="button" data-a="hubTab" data-id="'+k+'" aria-pressed="'+(hubTab===k)+'">'+hubNames[k]+' <b>'+groups[k].length+'</b></button>').join('')+'</div>'+
- '<div class="hubLayout'+(sidebar?' hasSide':'')+'"><section class="hubMain"><div class="hubSearch">'+lens+'<input id="hubSearch" type="search" aria-label="Tìm trong nhóm" maxlength="90" placeholder="Tìm tên, khu vực hoặc trường" value="'+esc(hubQuery)+'"></div>'+
+ '<div class="hubLayout'+(sidebar?' hasSide':'')+'"><section class="hubMain"><div class="hubSearch">'+lens+'<input id="hubSearch" type="search" aria-label="Tìm trong nhóm" maxlength="90" placeholder="Tìm tên, khu vực, trường" value="'+esc(hubQuery)+'"></div>'+
  (hubTab==='saved'&&groups.saved.length>=2?btn('versus','So sánh hồ sơ đã lưu','outline'):'')+'<div id="hubResults">'+hubResults()+'</div></section>'+sidebar+'</div>'
 }
 function connectionsPage(){
