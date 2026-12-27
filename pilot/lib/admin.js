@@ -99,6 +99,20 @@ export function overview(users,me,b,now,check){
   const segments=usage.segments=[segment(),segment(),segment()];
   const windows=usage.activation=[3,7].map(days=>({days,waiting:0,eligible:0,view:0,invite:0,returning:0}));
   const funnel=usage.funnel=[0,7].map(days=>({days,counts:[0,0,0,0,0],confirmed:[0,0,0,0,0]}));
+  // Keep aggregates only. The last calendar day must be complete in Vietnam.
+  const cohorts=usage.cohorts=[1,3,7].map(days=>({days,waiting:0,groups:[]}));
+  const cohortIndex=cohorts.map(c=>{
+    const index=new Map();
+    for(const {date:day} of usage.days){
+      const until=date(Date.parse(day+'T00:00:00+07:00')+(c.days-1)*86400000);
+      if(until>s.today||until>=date(now))continue;
+      const group={date:day,counts:[0,0,0,0,0],confirmed:[0,0,0,0,0]};
+      c.groups.push(group);
+      index.set(day,{group,until});
+    }
+    c.groups.sort((a,b)=>a.date.localeCompare(b.date));
+    return index;
+  });
   const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
   const ids=new Map(users.map(u=>[u.id,u]));
@@ -155,12 +169,19 @@ export function overview(users,me,b,now,check){
     }
     if(matched)usage.sendersMatched++;
     const joined=u.joinedAt>0&&u.joinedAt<=now?date(u.joinedAt):null;
-    if(daily.has(joined))addJourney(u,history,joined,s.today,funnel[0]);
+    if(daily.has(joined)){
+      addJourney(u,history,joined,s.today,funnel[0]);
+      cohorts.forEach((c,i)=>{
+        const entry=cohortIndex[i].get(joined);
+        if(!entry){c.waiting++;return}
+        addJourney(u,history,joined,entry.until,entry.group);
+      });
+    }
     if(daily.has(joined))for(const w of windows){
       const end=date(u.joinedAt+(w.days-1)*86400000);
       if(end>s.today||end>=date(now)){w.waiting++;continue}
       w.eligible++;
-      if(w.days===7)addJourney(u,history,joined,end,funnel[1]);
+
       const first=history.filter(([day])=>day>=joined&&day<=end);
       if(first.some(([,d])=>d.features?.profile))w.view++;
       if([...invites].some(day=>day>=joined&&day<=end))w.invite++;
@@ -239,6 +260,11 @@ export function overview(users,me,b,now,check){
       alert:Object.values(u.activity||{}).reduce((n,e)=>n+(e.days?.[date(now)]?.sent||0),0)>=10});
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
     for(const a of u.audit||[]) audit.push({...a,to:u.id});
+  }
+  for(const group of cohorts.find(c=>c.days===7).groups){
+    for(const key of ['counts','confirmed']){
+      group[key].forEach((count,i)=>{funnel[1][key][i]+=count});
+    }
   }
   return {growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }

@@ -609,3 +609,23 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 @media print{.rmFunnel li,.flowSummary{break-inside:avoid}.rmFunnel{print-color-adjust:exact}}
 
 #workspace .rmFunnel .flowRelative{font-weight:600;color:#214e80;background:#eff6ff;padding:10px 14px;border-radius:12px}
+
+.rmCohort{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.coControls,.coLegend{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.coControls label{display:grid;gap:6px;font-size:13px;font-weight:600;min-width:0}
+.coControls select{min-width:0;width:100%;min-height:44px}
+.coLegend{margin:18px 0 8px}
+.coLegend div{background:#edf4fc;border-left:4px solid #4468a2;padding:12px;border-radius:8px;color:#233d66;font-weight:700}
+.coLegend div+div{background:#e6f7ef;color:#075344;border-color:#087662}
+.coLegend small{display:block;margin-top:5px;font-weight:500}
+.coRow{padding:14px 0;border-bottom:1px solid #d9e5e2}
+.coRow>div{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.coRow>div+div{margin-top:8px;font-size:13px}
+.coRow strong{color:#085d50}
+.coRow small{width:36px;font-size:12px}
+.coTrack{flex:1;height:9px;border-radius:6px;background:#e9eff1;overflow:hidden}
+.coTrack i{display:block;height:100%;background:#4468a2;border-radius:6px}
+.coRow>div:last-child i{background:#087662}
+.coRow span{min-width:104px;text-align:right}
+.rmCohort .coWarn{background:#fff5df;padding:10px;border-radius:8px;color:#784916}
+.rmCohort summary{cursor:pointer;font-weight:650;padding:10px 0}

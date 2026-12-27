@@ -628,6 +628,61 @@ function printOverview(brief){
  return '<div class="rmPrint">'+first+second+'</div>'
 }
 let flowWindow='0',flowQuality='counts'
+function cohortPanel(){
+ const cohorts=D.usage.cohorts
+ if(!cohorts?.length)return ''
+ return card('So sánh theo ngày đăng ký',`<div class="rmCohort">
+ <p>So sánh hai nhóm có cùng số ngày theo dõi, tính cả ngày đăng ký theo giờ Việt Nam. Chỉ dùng ngày đã kết thúc trong kỳ.</p>
+ <div class="coControls">
+ <label>Thời gian theo dõi<select name="horizon"><option value="1">Ngày đăng ký</option><option value="3">3 ngày đầu</option><option value="7">7 ngày đầu</option></select></label>
+ <label>Bắt đầu nhóm sau<select name="split"></select></label>
+ <label>Thứ tự các bước<select name="quality"><option value="counts">Gồm ước tính theo ngày</option><option value="confirmed">Chỉ đã xác nhận</option></select></label>
+ </div><div class="coResult" aria-live="polite"></div>
+ <details><summary>Cách đọc chênh lệch</summary><p>Mỗi hàng chia số đi tiếp cho số đã tới bước trước trong cùng nhóm. Chênh lệch bằng tỷ lệ nhóm sau trừ tỷ lệ nhóm trước, tính theo điểm phần trăm. Dấu — nghĩa là thiếu mẫu. Hai nhóm có thể khác số ngày tuyển và nguồn người dùng. Chênh lệch không chứng minh nguyên nhân.</p></details></div>`)
+}
+function setupCohorts(){
+ const root=view.querySelector('.rmCohort')
+ if(!root)return
+ const [horizon,split,quality]=root.querySelectorAll('select')
+ const output=root.querySelector('.coResult'),base=exportRows.slice()
+ const stages=['Đăng ký','Xem hồ sơ','Gửi lời mời','Kết nối','Nhắn tin']
+ function draw(reset){
+   const data=D.usage.cohorts.find(x=>x.days===Number(horizon.value))
+   const rows=data.groups,kind=quality.value
+   if(reset){
+     split.replaceChildren(...rows.slice(1).map(x=>new Option(dt(x.date),x.date)))
+     split.disabled=rows.length<2
+     if(split.disabled)split.add(new Option('Chưa đủ hai ngày',''))
+     else split.selectedIndex=Math.floor(rows.length/2)-1
+   }
+   const intro=['So sánh theo ngày đăng ký',horizon.selectedOptions[0].text,quality.selectedOptions[0].text,'Chưa đủ thời gian',data.waiting]
+   const pending='<p>'+data.waiting+' tài khoản chưa đủ thời gian quan sát, được loại khỏi cả hai nhóm.</p>'
+   if(rows.length<2){
+     output.innerHTML='<p>Chưa có hai ngày đăng ký đủ thời gian theo dõi. Hãy mở rộng kỳ hoặc chọn thời gian ngắn hơn.</p>'+pending
+     exportRows=base.concat([intro,['Chưa đủ hai ngày đăng ký']]);return
+   }
+   const cut=rows.findIndex(x=>x.date===split.value)
+   const groups=[rows.slice(0,cut),rows.slice(cut)]
+   const labels=groups.map(g=>dt(g[0].date)+(g.length>1?' – '+dt(g.at(-1).date):''))
+   const [a,b]=groups.map(g=>stages.map((_,i)=>g.reduce((sum,x)=>sum+x[kind][i],0)))
+   const report=[intro,['Nhóm trước',labels[0],a[0],'Nhóm sau',labels[1],b[0]],['Bước','Trước • đạt','Trước • mẫu','Trước • tỷ lệ','Sau • đạt','Sau • mẫu','Sau • tỷ lệ','Chênh lệch (điểm %)']]
+   let html='<div class="coLegend">'+labels.map((l,i)=>'<div>'+(i?'Sau':'Trước')+' · '+[a,b][i][0]+' người<small>'+l+'</small></div>').join('')+'</div>'
+   for(const [i,j] of [[0,4],[0,1],[1,2],[2,3],[3,4]]){
+     const label=stages[i]+' → '+stages[j]
+     const delta=a[i]&&b[i]?Math.round((b[j]/b[i]-a[j]/a[i])*1000)/10:null
+     const diff=delta==null?'—':(delta>0?'+':'')+delta.toLocaleString('vi-VN')+' điểm %'
+     report.push([label,a[j],a[i],pct(a[j],a[i]),b[j],b[i],pct(b[j],b[i]),diff])
+     html+='<div class="coRow"><div><b>'+label+'</b><strong>'+diff+'</strong></div>'+[a,b].map((g,k)=>
+       '<div><small>'+(k?'Sau':'Trước')+'</small><div class="coTrack"><i style="width:'+(g[i]?100*g[j]/g[i]:0)+'%"></i></div><span>'+g[j]+'/'+g[i]+' · '+pct(g[j],g[i])+'</span></div>').join('')+'</div>'
+   }
+   const warning=Math.min(a[0],b[0])<10?'Có nhóm dưới 10 tài khoản. Hãy xem cả số người trước khi đánh giá thay đổi.':''
+   output.innerHTML=html+(warning?'<p class="coWarn">'+warning+'</p>':'')+pending
+   exportRows=base.concat(report)
+ }
+ root.onchange=e=>draw(e.target===horizon)
+ draw(true)
+}
+
 function journeyReport(){
  const sets=D.usage.funnel
  if(!sets)return {html:'',rows:[]}
@@ -1023,7 +1078,7 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  const adoptionReport=adoption(),journey=journeyReport()
- view.innerHTML=note+tiles(headStats)+journey.html+adoptionReport.html+
+ view.innerHTML=note+tiles(headStats)+journey.html+cohortPanel()+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -1033,6 +1088,7 @@ function render(){
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
  exportRows=[['Kỳ',s.from,s.today],...headStats,...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  setupJourney()
+ setupCohorts()
  }else if(tab===4){
  renderReports()
  }else if(tab===5){

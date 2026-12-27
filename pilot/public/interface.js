@@ -341,3 +341,47 @@ document.addEventListener('keydown',e=>{
 if(!navigator.onLine)connectivity()
 window.addEventListener('offline',connectivity)
 window.addEventListener('online',connectivity)
+
+// Generate prompts locally from the visible comparison, without copying profile values.
+function addQuestions(){
+ const table=dialog.querySelector('.profileSheet .rmCompare + table')
+ if(!table||dialog.querySelector('.rmQuestions'))return
+ const items=[
+  [/ngân sách|chi phí|tiền thuê/i,'Ngân sách','Bạn muốn tổng tiền phòng, điện nước và dịch vụ mỗi tháng nằm trong khoảng nào?'],
+  [/chuyển|dọn vào/i,'Ngày chuyển','Bạn có thể chuyển vào từ ngày nào? Nếu lệch lịch thì mình tính tiền tháng đầu ra sao?'],
+  [/ngủ|giờ giấc/i,'Giờ nghỉ','Nếu một người cần học khuya thì từ mấy giờ mình nên dùng tai nghe và tắt đèn chính?'],
+  [/sạch|dọn dẹp|vệ sinh/i,'Việc nhà','Bạn thích chia lịch dọn phòng theo tuần hay mỗi người phụ trách một việc?'],
+  [/khách|bạn bè/i,'Đón khách','Nếu có bạn đến chơi thì mình báo trước bao lâu và nên kết thúc lúc mấy giờ?'],
+  [/thú cưng|nuôi/i,'Thú cưng','Bạn có dự định nuôi thú cưng hoặc cần lưu ý gì về dị ứng không?'],
+  [/hút thuốc/i,'Khói thuốc','Mình có thể thống nhất giữ phòng và khu vực chung không có khói thuốc không?'],
+  [/khu vực/i,'Khu vực','Bạn ưu tiên khu vực nào và muốn đi học hoặc đi làm trong bao lâu?']
+ ]
+ const labels=Array.from(table.querySelectorAll('tbody tr:not(.yes)'),r=>r.cells[0]?.textContent||'')
+ const relevant=items.filter(([re])=>labels.some(l=>re.test(l)))
+ const list=relevant.length?relevant:items.slice(0,3)
+ const el=document.createElement('details')
+ el.className='rmQuestions'
+ el.innerHTML='<summary>'+(relevant.length?'Gợi ý trao đổi về điểm khác nhau':'Ba câu nên hỏi trước khi ở cùng')+'</summary><p>Chọn chủ đề để soạn câu hỏi. Bạn tự quyết định khi nào gửi.</p>'
+ const topics=document.createElement('div'),field=document.createElement('textarea'),status=document.createElement('p')
+ field.setAttribute('aria-label','Câu hỏi có thể chỉnh sửa')
+ field.rows=3
+ status.setAttribute('role','status')
+ const buttons=list.map(([,label,line],i)=>button(label,()=>{
+   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+   field.value=line
+   status.textContent=''
+ }))
+ topics.append(...buttons)
+ const copy=button('Sao chép câu hỏi',async()=>{
+   const text=field.value.trim()
+   if(!text){field.focus();status.textContent='Hãy nhập câu hỏi trước khi sao chép.';return}
+   try{await navigator.clipboard.writeText(text);status.textContent='Đã sao chép. Bạn có thể dán vào tin nhắn.'}
+   catch{field.focus();field.select();status.textContent='Đã chọn nội dung. Hãy dùng lệnh Sao chép trên thiết bị.'}
+ })
+ field.oninput=()=>{status.textContent=''}
+ el.append(topics,field,copy,status)
+ table.after(el)
+ buttons[0].click()
+}
+new MutationObserver(addQuestions).observe(dialog,{childList:true})
+addQuestions()

@@ -52,3 +52,12 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 #msgs .rmOpener small{flex-basis:100%;font-size:13px;color:#465f5a;line-height:1.45}
 #msgs .rmOpener button{display:inline-flex;align-items:center;min-height:44px;height:auto;padding:8px 11px;background:#ebf8f3;color:#15594c;border:1px solid #bcded3;border-radius:15px;font-size:14px;white-space:normal;cursor:pointer}
 #msgs .rmOpener button:is(:hover,:focus-visible){background:#d2eee5}
+
+.profileSheet .rmQuestions{background:#eff9f5;color:#103b35;border:1px solid #c4e4d9;border-radius:16px;padding:12px 14px;margin:16px 0;overflow-wrap:anywhere}
+.rmQuestions summary{cursor:pointer;font-weight:700;line-height:1.5;padding:10px 0}
+.rmQuestions>div{display:flex;gap:6px;flex-wrap:wrap}
+.rmQuestions button{min-height:44px;background:white;color:#07594f;border:1px solid #a4cfc1;padding:8px 12px;border-radius:12px}
+.rmQuestions button[aria-pressed=true],.rmQuestions>button{background:#00695b;color:white}
+.rmQuestions textarea{display:block;box-sizing:border-box;width:100%;font-size:16px;margin:12px 0;line-height:1.5;min-height:116px;padding:10px;background:white;color:#132f2b;border-radius:12px}
+.rmQuestions [role=status]:empty{display:none}
+.rmQuestions :focus-visible{outline:3px solid #1265a3;outline-offset:2px}
