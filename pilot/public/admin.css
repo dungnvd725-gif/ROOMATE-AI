@@ -629,3 +629,23 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 .coRow span{min-width:104px;text-align:right}
 .rmCohort .coWarn{background:#fff5df;padding:10px;border-radius:8px;color:#784916}
 .rmCohort summary{cursor:pointer;font-weight:650;padding:10px 0}
+
+.rtBox{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.rtTabs,.rtAction{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rtBox button{font:inherit;font-size:14px;font-weight:600;min-height:44px;border:1px solid #bacfc9;background:#fff;color:#175b50;border-radius:12px;padding:8px 14px;white-space:normal}
+.rtTabs button[aria-pressed=true]{color:white;background:#00695b;border-color:#00695b}
+.rtBox :focus-visible{outline:3px solid #356eb2;outline-offset:2px}
+.rtBars{margin:14px 0}
+.rtLine{display:grid;align-items:center;grid-template-columns:76px minmax(0,1fr) 110px minmax(158px,auto);gap:12px;padding:13px 0;border-bottom:1px solid #e1ebe7}
+.rtLine strong{text-align:right;font-size:15px;color:#075c50}
+.rtLine small,.rtAction small{color:#455f64;font-size:13px}
+.rtTrack{height:15px;background:#e4eeeb;overflow:hidden;border-radius:8px}
+.rtTrack i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#087467,#1aa081)}
+.rtEmpty{background:repeating-linear-gradient(120deg,#edf1f3 0 5px,#dde6ea 5px 8px)}
+.rtBox .rtHint{background:#fff4de;color:#744919;padding:10px 14px;border-radius:10px}
+.rtBox .rtNext{color:#325569}
+.rtBox summary{cursor:pointer;font-weight:600;padding:12px 0}
+.rtAction{padding-top:8px;gap:12px}
+@media(max-width:900px){.rtLine{grid-template-columns:66px minmax(0,1fr) auto;gap:6px 9px}.rtLine small{grid-column:2/4}.rtTabs button{flex:1 1 auto}}
+@media(max-width:480px){.rtLine{grid-template-columns:1fr auto}.rtLine small,.rtTrack{grid-column:1/3}.rtTrack{grid-row:2;height:12px}.rtLine strong{grid-column:2;grid-row:1}.rtLine small{grid-row:3}.rtTabs button{width:100%}}
+@media(prefers-reduced-motion:no-preference){.rtTrack i{transform-origin:left;animation:rtReveal .3s ease-out}@keyframes rtReveal{from{transform:scaleX(0)}}}

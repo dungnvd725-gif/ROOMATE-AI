@@ -61,3 +61,7 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .rmQuestions textarea{display:block;box-sizing:border-box;width:100%;font-size:16px;margin:12px 0;line-height:1.5;min-height:116px;padding:10px;background:white;color:#132f2b;border-radius:12px}
 .rmQuestions [role=status]:empty{display:none}
 .rmQuestions :focus-visible{outline:3px solid #1265a3;outline-offset:2px}
+
+.rmReturn:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.rmReturn button{min-height:44px;flex:1 1 auto;background:#e6f8f1;border:1px solid #b4dfcf;color:#07584b;font-weight:650;border-radius:12px;padding:10px 14px;white-space:normal}
+.rmReturn button:hover,.rmReturn button:focus-visible{background:#00695b;color:white}

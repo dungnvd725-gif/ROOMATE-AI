@@ -847,6 +847,7 @@ function quickPanel(){
  const presets=me?[['area',String(me.area),'Cùng khu vực'],['budget',String(me.budget),'Trong ngân sách'],['score','1','Từ 80% phù hợp'],['noise','0','Yên tĩnh'],['smoke','0','Không hút thuốc']]:[['area','0','Cầu Giấy'],['budget','4','Đến 2,5 triệu'],['noise','0','Yên tĩnh'],['clean','0','Dọn hằng ngày']]
  const opt=(key,items)=>'<option value="">Tất cả</option>'+opts(items,c[key])
  return `<section class="finder" aria-label="Tìm bạn ở ghép">
+ ${me&&!paused?'<div class="rmReturn" hidden></div>':""}
  <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Tìm kiếm đã lưu ('+searches.length+')','toSaved'):btn('findMode','Tìm nhanh',trialMode?'':'selected','quick')+btn('findMode','Ghép thử',trialMode?'selected':'','try')}</div>
  <div id="finderBody" ${!me&&trialMode?'hidden':''}>
  <form id="fast" autocomplete="off">
@@ -2039,6 +2040,7 @@ function discover(list,score,model){
  <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ updateReturnPanel()
  watchProfileTip()
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
  if(mapMode)drawAreaMap($('.districtMap'),mapList,showAreaMembers)
@@ -2724,7 +2726,20 @@ const tabPaths={
  inbox:'M6 4h12q3 0 3 3v9q0 3-3 3H9l-6 3V7q0-3 3-3 M8 10h8 M8 14h5',
  living:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7'
 }
+function updateReturnPanel(){
+ const el=$('.rmReturn')
+ if(!el||!me||paused)return
+ const unreadCount=threads().reduce((sum,p)=>sum+unread(p),0)
+ const waiting=people.filter(p=>p.received&&!p.sent).length
+ const state=unreadCount+'-'+waiting
+ if(el.dataset.state===state)return
+ el.dataset.state=state
+ el.hidden=!unreadCount&&!waiting
+ el.innerHTML=(unreadCount?btn('inbox',unreadCount+' tin chưa đọc →'):'')+
+   (waiting?btn('connections',waiting+' lời mời cần trả lời →'):'')
+}
 function counters(){
+ updateReturnPanel()
  const duo=$('.duoActions [data-a=livingDuo]')
  if(duo)duo.innerHTML='Chơi trên hai máy'+countBadge(duoCount())
  $('.livingLab')?.dispatchEvent(new Event('pairupdate'))

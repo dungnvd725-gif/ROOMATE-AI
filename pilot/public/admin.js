@@ -478,6 +478,65 @@ function trafficPanel(compact){
 }
 titles.push('Tăng trưởng')
 symbols.push('M3 18L9 11L13 15L21 5M14 5H21V12')
+let retentionMode='each'
+const retentionHead=['Mốc','Quay lại','Đủ thời gian','Chờ đủ hạn','Tỷ lệ']
+function retentionRows(rows){
+ return rows.map(r=>['Ngày '+r.day,r.returned,r.eligible,r.waiting,pct(r.returned,r.eligible)])
+}
+function retentionExport(){
+ const g=D.growth
+ if(!g?.cohorts)return []
+ return [['Giữ chân đúng ngày • chỉ tính ngày đã kết thúc theo giờ Việt Nam'],['Từng mốc • người đăng ký trong kỳ, kể cả hoạt động sau kỳ'],retentionHead,...retentionRows(g.cohorts),
+   ...(g.sameCohort?[['Cùng nhóm đủ 30 ngày • cột chờ tính theo ngày 30'],retentionHead,...retentionRows(g.sameCohort)]:[])]
+}
+function retentionPanel(){
+ const {s,growth:g}=D
+ if(!g?.cohorts)return ''
+ const shift=n=>new Date(Date.parse(adminDate(s.now))+n*86400000).toISOString().slice(0,10)
+ const until=shift(-31),from=[shift(-59),s.launch].sort().at(-1)
+ const shortcut=from<=until?'<button type="button" data-mature>Chọn kỳ đã đủ 30 ngày</button>':''
+ const choices=g.sameCohort?'<div class="rtTabs" role="group" aria-label="Nhóm đăng ký"><button type="button" data-rt="each">Từng mốc</button><button type="button" data-rt="same">Cùng nhóm đủ 30 ngày</button></div>':''
+ return card('Tỷ lệ quay lại sau đăng ký','<div class="rtBox">'+choices+'<div class="rtLive" aria-live="polite"></div>'+
+ '<details><summary>Cách tính và dữ liệu xuất</summary><p>Ngày đăng ký là ngày 0. Mỗi tài khoản còn trong hệ thống có thao tác được ghi nhận đúng ngày cần đo chỉ tính một lần, kể cả quản trị viên. Chỉ tính ngày đã kết thúc theo giờ Việt Nam. Có thể ghi nhận hoạt động sau ngày cuối kỳ đăng ký.</p>'+
+ '<p>Từng mốc dùng tất cả tài khoản đủ hạn ở mốc đó. Cùng nhóm chỉ dùng những người đã đủ 30 ngày ở cả năm mốc. Tệp xuất gồm cả hai cách tính. Ví dụ, quay lại ngày 3 nhưng không quay lại ngày 7 chỉ được tính ở ngày 3 trong hai mốc này.</p></details>'+
+ (shortcut?'<div class="rtAction">'+shortcut+'<small>Đổi kỳ của toàn báo cáo sang '+dt(from)+' – '+dt(until)+'.</small></div>':'')+'</div>')
+}
+function setupRetention(){
+ const box=view.querySelector('.rtBox')
+ if(!box)return
+ const {growth:g,s}=D
+ const buttons=box.querySelectorAll('[data-rt]')
+ const live=box.querySelector('.rtLive')
+ function draw(){
+   const same=retentionMode==='same'&&g.sameCohort
+   const rows=same?g.sameCohort:g.cohorts
+   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.rt===retentionMode))
+   const total=rows[0].eligible+rows[0].waiting
+   const subtitle=!total?'Chưa có tài khoản đăng ký trong kỳ này.':same?
+     rows[0].eligible+' / '+total+' tài khoản đã đủ 30 ngày. '+rows[0].waiting+' tài khoản đang chờ.':
+     total+' tài khoản đăng ký. Số người đủ hạn có thể khác nhau giữa các mốc.'
+   const bars=rows.map(r=>{
+     const rate=r.eligible?100*r.returned/r.eligible:0
+     const label=r.eligible?pct(r.returned,r.eligible):'Chưa đủ mẫu'
+     const detail=r.eligible?r.returned+' / '+r.eligible+' người':'Chưa có mẫu'
+     return '<div class="rtLine"><b>Ngày '+r.day+'</b><div class="rtTrack'+(r.eligible?'':' rtEmpty')+'" aria-hidden="true"><i style="width:'+rate+'%"></i></div><strong>'+label+'</strong><small>'+detail+(same?'':' · Chờ '+r.waiting)+'</small></div>'
+   }).join('')
+   const note=rows.some(r=>r.eligible>0&&r.eligible<10)?'<p class="rtHint">Có mốc dưới 10 người đủ hạn. Hãy xem cả số người trước khi kết luận từ tỷ lệ.</p>':''
+   const pending=rows.filter(r=>r.waiting&&!r.eligible&&r.available)
+   const next=pending.length?'<p class="rtNext">Sớm nhất có số liệu '+pending.map(r=>'ngày '+r.day+' từ '+dt(r.available)).join(', ')+'.</p>':''
+   live.innerHTML='<p>Đăng ký từ '+dt(s.from)+' đến '+dt(s.today)+' · '+subtitle+'</p>'+
+     (total?'<div class="rtBars">'+bars+'</div>'+next+note:'<p>Thử mở rộng khoảng ngày đăng ký.</p>')
+ }
+ for(const b of buttons)b.onclick=()=>{retentionMode=b.dataset.rt;draw()}
+ const mature=box.querySelector('[data-mature]')
+ if(mature)mature.onclick=async()=>{
+   const day=n=>new Date(Date.parse(adminDate(s.now))-n*86400000).toISOString().slice(0,10)
+   await load({from:[day(59),s.launch].sort().at(-1),until:day(31)})
+   view.querySelector('.rtBox')?.scrollIntoView({block:'center'})
+ }
+ draw()
+}
+
 function growthPanel(note){
  const {growth:g,s,areas,hours,usage}=D
  if(!g){view.innerHTML=card('Chưa có dữ liệu','Hãy tải lại trang quản trị.');exportRows=[];return}
@@ -491,8 +550,6 @@ function growthPanel(note){
  const quality=[['Tình trạng phòng',g.housing],['Lời giới thiệu',g.intro],['Ít nhất 3 tình huống',g.scenarios]]
  const missing=quality.map(([k,v])=>[k,g.visible-v]).sort((a,b)=>b[1]-a[1])
  const wait=[['Dưới 24 giờ',g.pending[0]],['24 đến dưới 72 giờ',g.pending[1]],['Từ 72 giờ',g.pending[2]],['Thiếu thời điểm gửi',g.unknownWait]]
- const cohortHead=['Ngày quay lại','Có hoạt động','Đủ thời gian','Đang chờ','Tỷ lệ']
- const cohorts=g.cohorts.map(c=>['Ngày '+c.day,c.returned,c.eligible,c.waiting,ratio(c.returned,c.eligible)])
  const rows=fields.area[1].map((name,i)=>[esc(name),areas[i]||0,s.areas[i]||0,g.byArea[i]||0,usage.rooms.byArea[i]||0])
  rows.sort((a,b)=>b[1]-a[1]||b[2]-a[2])
  const areaHead=['Khu vực','Lượt tìm trong kỳ','Hồ sơ hiện có','Đủ 3 mục','Phòng đang đăng']
@@ -521,12 +578,13 @@ function growthPanel(note){
  '<div class="grid">'+card('Hồ sơ còn thiếu thông tin',bars(missing)+'<p>Chỉ tính hồ sơ hiển thị. Một người có thể thiếu nhiều mục. Ảnh đại diện là tùy chọn.</p>')+
  card('Thời gian chờ phản hồi',bars(wait)+'<p>Không tính tài khoản bị khóa, bị quản trị ẩn, tạm dừng hoặc cặp đã chặn nhau.</p>')+'</div>'+
  '<h2>Phân tích theo kỳ</h2>'+note+tiles(performanceRows)+
- card('Tỷ lệ quay lại sau đăng ký',table(cohortHead,cohorts)+'<p>Chọn người đăng ký trong kỳ và kiểm tra hoạt động đúng ngày thứ 1, 7 hoặc 14 sau ngày đăng ký, kể cả ngoài kỳ. Chỉ tính ngày đã kết thúc theo giờ Việt Nam. Nhóm đang chờ chưa vào mẫu số.</p>')+
+ retentionPanel()+
  card('Hoạt động theo giờ Việt Nam',chart+'<p>Mỗi tài khoản được tính một lần trong từng khung giờ của cả kỳ. Ví dụ, 08h gồm các hoạt động từ 08:00 đến trước 09:00.</p>')+
  (ideas.length?card('Gợi ý thử nghiệm','<ul>'+ideas.map(t=>'<li>'+t+'</li>').join('')+'</ul><p>Đây là gợi ý để kiểm chứng. Mẫu nhỏ và ngày chưa đủ có thể làm thay đổi thứ hạng.</p>'):'')+
  card('Tìm kiếm và nguồn phòng',table(areaHead,rows)+'<p>Lượt tìm theo khu vực có thể lặp lại. Hồ sơ được nhóm theo nơi muốn ở, phòng theo nơi đăng. Các cột hiện tại không phải số liệu lịch sử.</p>')+
  '<p class="hint">Tính cả tài khoản quản trị có hoạt động, không gồm tài khoản đã xóa. Kết quả của cặp phản ánh trạng thái hiện tại, kể cả sau kỳ đã chọn.</p></div>'
- exportRows=[['Giờ Việt Nam',stamp],['Hiện tại'],...summary,['Mục còn thiếu','Hồ sơ'],...missing,['Chờ phản hồi','Lời mời'],...wait,['Kỳ',s.from,s.today],...performanceRows,cohortHead,...cohorts,['Giờ Việt Nam','Tài khoản','Lượt'],...slots,['Ngày','Tài khoản','Lượt'],...series,areaHead,...rows]
+ exportRows=[['Giờ Việt Nam',stamp],['Hiện tại'],...summary,['Mục còn thiếu','Hồ sơ'],...missing,['Chờ phản hồi','Lời mời'],...wait,['Kỳ',s.from,s.today],...performanceRows,...retentionExport(),['Giờ Việt Nam','Tài khoản','Lượt'],...slots,['Ngày','Tài khoản','Lượt'],...series,areaHead,...rows]
+ setupRetention()
 }
 // Minimal store-only ZIP for an OOXML workbook. Text is always an inline string.
 function workbook(sheets){
@@ -1078,7 +1136,7 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  const adoptionReport=adoption(),journey=journeyReport()
- view.innerHTML=note+tiles(headStats)+journey.html+cohortPanel()+adoptionReport.html+
+ view.innerHTML=note+tiles(headStats)+retentionPanel()+journey.html+cohortPanel()+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -1086,7 +1144,8 @@ function render(){
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...retentionExport(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ setupRetention()
  setupJourney()
  setupCohorts()
  }else if(tab===4){

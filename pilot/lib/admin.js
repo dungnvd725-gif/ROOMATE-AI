@@ -88,10 +88,12 @@ export function overview(users,me,b,now,check){
   const rooms={total:0,photos:0,videos:0,slots:0,withPrice:0,byArea:{}};
   const usage={repeats:{},overlap:[0,0,0,0],rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
   // Aggregate only. Never include answers, bios or photos in the report.
+  const retention=()=>[1,3,7,14,30].map(day=>({day,eligible:0,returned:0,waiting:0}));
+  const localToday=date(now);
   const growth={
     recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
     byArea:{}, hourPeople:Array(24).fill(0),
-    cohorts:[1,7,14].map(day=>({day,eligible:0,returned:0,waiting:0})),
+    cohorts:retention(), sameCohort:retention(),
     pending:[0,0,0], unknownWait:0
   };
   // Aggregate day-level signals without exposing identifiers or storing additional events.
@@ -123,11 +125,25 @@ export function overview(users,me,b,now,check){
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
     if(u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))){
-      for(const row of growth.cohorts){
+      // The report interval selects signups. Observe completed local days up to now.
+      const mature=date(u.joinedAt+30*86400000)<localToday;
+      for(const [index,row] of growth.cohorts.entries()){
+        const fixed=growth.sameCohort[index];
         const target=date(u.joinedAt+row.day*86400000);
-        if(target>=date(now)){row.waiting++;continue}
+        if(!mature)fixed.waiting++;
+        if(target>=localToday){
+          row.waiting++;
+          const available=date(u.joinedAt+(row.day+1)*86400000);
+          if(!row.available||available<row.available)row.available=available;
+          continue;
+        }
+        const activeDay=!!u.usage?.[target];
         row.eligible++;
-        if(u.usage?.[target])row.returned++;
+        if(activeDay)row.returned++;
+        if(mature){
+          fixed.eligible++;
+          if(activeDay)fixed.returned++;
+        }
       }
     }
     if(!u.adminHidden&&!u.paused&&!u.locked&&!u.p.extra?.hidden){
