@@ -89,7 +89,42 @@ function enhanceSearch(){
    input.parentElement.after(clear);update()
  }
 }
+function pagingAndMessages(){
+ const steps=main.querySelector('.resultsList .pageSteps')
+ if(steps&&!main.querySelector('.resultsList .rmPageJump')){
+  const nums=steps.querySelector('strong')?.textContent.match(/Trang (\d+) \/ (\d+)/)
+  const action=steps.querySelector('button')?.dataset.a
+  if(nums&&Number(nums[2])>2&&action==='resultPage'){
+   const label=document.createElement('label'),select=document.createElement('select')
+   label.className='rmPageJump';label.textContent='Đến trang'
+   for(let i=1;i<=Number(nums[2]);i++)select.add(new Option(String(i),String(i)))
+   select.value=nums[1]
+   select.onchange=()=>{
+    const jump=button('',()=>{})
+    jump.hidden=true;jump.dataset.a=action;jump.dataset.id=String(Number(select.value)-Number(nums[1]))
+    steps.append(jump);jump.click();jump.remove()
+   }
+   label.append(select);steps.after(label)
+  }
+ }
+ const field=main.querySelector('#chat input[name="text"]'),tools=main.querySelector('.mailTools')
+ if(!field||!tools||tools.querySelector('.rmRemaining')||field.maxLength<1)return
+ const note=document.createElement('small')
+ note.className='rmRemaining';note.setAttribute('role','status')
+ tools.append(note)
+ const update=()=>{
+  const left=field.maxLength-field.value.length
+  note.hidden=left>60
+  note.textContent=left>0?'Còn '+left+' ký tự':'Đã đạt giới hạn '+field.maxLength+' ký tự'
+ }
+ field.addEventListener('input',update)
+ field.addEventListener('focus',update)
+ field.form.addEventListener('submit',()=>{note.hidden=true})
+ tools.addEventListener('click',()=>requestAnimationFrame(update))
+ update()
+}
 function refresh(){
+ pagingAndMessages()
  enhanceSearch()
  sections()
  mail()

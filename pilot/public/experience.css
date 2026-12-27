@@ -12,3 +12,8 @@ main button.rmClearQuery[hidden]{display:none!important}
 main :is(button,a,input,select,summary):focus-visible{outline:3px solid #087268;outline-offset:3px;box-shadow:0 0 0 3px #fff}
 main :is(input,textarea,select){scroll-margin-block:100px}
 @media(max-width:660px){main :is(input[type=search],input[type=text],textarea,select){font-size:16px}}
+
+.resultsList .rmPageJump{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 14px;font-weight:650;color:#205149;font-size:15px}
+.resultsList .rmPageJump select{margin:0;width:auto;min-height:44px;min-width:76px;border-radius:14px;background:#f1fbf7;border:1px solid #b4d8ca;color:#064e46;font-size:16px}
+.mailTools .rmRemaining:not([hidden]){display:block;color:#874400;background:#fff3dc;border-radius:12px;padding:4px 9px;white-space:normal;font-size:14px}
+.mailTools .rmRemaining[hidden]{display:none!important}

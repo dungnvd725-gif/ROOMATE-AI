@@ -237,6 +237,9 @@ export async function run(req, res, path) {
     const b = req.body,
       action = b.action,
       now = Date.now();
+    const preview=Object.hasOwn(b,"previewAdmin");
+    if(preview)check(["overview","archives"].includes(action)&&typeof b.previewAdmin==="string"&&b.previewAdmin.length<=254,
+      "Chế độ xem trước chỉ cho phép đọc.",403);
     check(JSON.stringify(b).length < (action==="room"?3800000:30000),"Tệp quá lớn. Chọn tối đa 2,8 MB sau khi nén.");
     if (
       [
@@ -543,8 +546,11 @@ export async function run(req, res, path) {
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
         check(!me.locked,"Tài khoản đã bị khóa.",403);
-        const owner=allowed(me);
-        const rights=owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
+        if(preview)check(allowed(me),"Chỉ chủ sở hữu được xem trước.",403);
+        const subject=preview?roles.members.find(m=>m.email===b.previewAdmin):null;
+        if(preview)check(subject,"Quản trị viên này không còn trong danh sách.",409);
+        const owner=!preview&&allowed(me);
+        const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
         const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
         if(action==="journal"){
@@ -602,8 +608,10 @@ export async function run(req, res, path) {
         }else if(action==="overview"||action==="moderate"||action==="archives"){
           check(hasAccess(me,roles),"Đăng nhập bằng Google quản trị.",403);
           if(action==="archives"){
+            if(preview)check(can("archives"),"Quyền xem bản sao đã thay đổi. Hãy làm mới.",409);
             requireRight("archives");
             const {items}=await readArchive(archivePath);
+            if(preview)return res.json({items});
             await audit(me,"archive");
             return ()=>res.json({items});
           }
@@ -612,6 +620,7 @@ export async function run(req, res, path) {
             const {now:stamp,from,today,launch}=full.s;
             const result={rights,s:{now:stamp,from,today,launch,daily:[]},profiles:[],links:[],flags:[],audit:[]};
             if(owner)Object.assign(result,settings());
+            if(preview)result.previewAdmin=subject.email;
             if(can("summary")){
               for(const k of ["s","growth","areas","hours","active","returning"])result[k]=full[k];
               const {days,rooms,outcomes,windows,frequency}=full.usage;
@@ -620,7 +629,12 @@ export async function run(req, res, path) {
             }
             if(can("members")){
               result.profiles=can("history")?full.profiles:full.profiles.map(({history,...p})=>p);
-              result.self=me.id;
+              result.self=preview?users.find(u=>u.delegate?.key===subject.key&&u.googleSub&&u.googleSub===u.delegate.sub)?.id||null:me.id;
+              if(!owner){
+                const protectedIds=new Set();
+                for(const user of users)protectTarget(user,{},roles,ok=>{if(!ok)protectedIds.add(user.id)});
+                result.profiles=result.profiles.map(p=>protectedIds.has(p.id)?{...p,protected:true}:p);
+              }
               result.reasons=full.reasons;
               if(can("pairs"))result.links=full.links;
               if(can("flags"))result.flags=full.flags;
@@ -630,6 +644,7 @@ export async function run(req, res, path) {
               try{result.traffic=trafficReport(await trafficStore(trafficFile),full.s)}
               catch{result.traffic=null}
             }
+            if(preview)return res.json(result);
             try{const at=await snapshot(users,now,archivePath);if(can('archives'))result.archivedAt=at}
             catch{result.archiveFailed=true}
             if(b.open===true){
@@ -937,7 +952,7 @@ export async function run(req, res, path) {
         });
       };
     };
-    const readOnly = ["read","album","journal","stats"].includes(action)||(action==="overview"&&b.open!==true);
+    const readOnly = preview||["read","album","journal","stats"].includes(action)||(action==="overview"&&b.open!==true);
     const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers,{action,token,to:b.to,archiveDue});
     return typeof result === "function" ? await result() : result;
   } catch (e) {

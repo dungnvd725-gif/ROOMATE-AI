@@ -19,13 +19,59 @@ const op={hide:'Ẩn hồ sơ với mọi người',restore:'Gỡ ẩn của qu�
 const label={zone:'Khu vực nhỏ',room:'Có phòng',eligible:'Đạt điều kiện',noise:'Tiếng ồn',guest:'Khách',clean:'Dọn dẹp',area:'Khu vực',budget:'Ngân sách',gender:'Giới tính',score:'Điểm ghép',sleep:'Giờ ngủ',smoke:'Thuốc lá',school:'Trường',photo:'Ảnh',pets:'Thú cưng',age:'Tuổi',home:'Quê quán'};
 const dayLabels={joined:'Đăng ký',senders:'Người mời',sent:'Lời mời',accepted:'Được nhận',pairs:'Cặp ghép',connections:'Lượt ghép',declines:'Từ chối',withdrawals:'Rút lời',ended:'Ngắt',messages:'Tin nhắn'};
 function deny(){
- filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
+ previewBar.hidden=true;pvSelect.replaceChildren();filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
  $('#gate h2').textContent='Cần đăng nhập Google bằng tài khoản quản trị';
 }
-async function api(action,data){
+async function api(action,data,target=D?.previewAdmin){
+ if(target){
+   if(!['overview','archives'].includes(action))throw Error('Chế độ xem trước chỉ cho phép đọc.')
+   data={...data,previewAdmin:target}
+ }
  const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})});
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
  const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tải báo cáo');return d
+}
+const previewBar=document.createElement('div')
+previewBar.id='previewBar'
+previewBar.hidden=true
+previewBar.innerHTML=`<div class="pvWho"><label for="pvSelect">Xem trước · Chỉ đọc</label><select id="pvSelect"></select></div>
+<button id="pvRights"></button><button id="pvExit">Thoát xem trước</button>
+<small role="status" id="pvNotice"></small>`
+$('main').prepend(previewBar)
+const pvSelect=$('#pvSelect')
+function previewHint(label){
+ const message='Có quyền “'+label+'”. Chế độ xem trước không thực hiện thao tác này.'
+ if(dlg.open){
+  let tip=dlg.querySelector('.pvTip')
+  if(!tip){tip=document.createElement('p');tip.className='pvTip';tip.setAttribute('role','status');dlg.prepend(tip)}
+  tip.textContent=message
+  tip.scrollIntoView({block:'nearest'})
+ }else $('#pvNotice').textContent=message
+}
+function setPreviewBar(){
+ previewBar.hidden=!D?.previewAdmin
+ $('#signout').hidden=!!D?.previewAdmin
+ if(previewBar.hidden){pvSelect.replaceChildren();return}
+ pvSelect.value=D.previewAdmin
+ $('#pvRights').textContent='Xem quyền · '+D.rights.length+'/'+keys.length
+ $('#pvNotice').textContent='Bạn có thể thử các nút. Dữ liệu sẽ không thay đổi.'
+}
+function switchView(email){
+ if(busy){pvSelect.value=D?.previewAdmin||'';return}
+ if(D?.admins)pvSelect.replaceChildren(...D.admins.map(mail=>new Option(mail,mail)))
+ dlg.close();dlg.replaceChildren()
+ load(query,false,email)
+}
+pvSelect.onchange=()=>switchView(pvSelect.value)
+$('#pvExit').onclick=()=>switchView('')
+$('#pvRights').onclick=()=>{
+ if(!D?.previewAdmin)return
+ dlg.innerHTML=`<div class="pvList"><button id="close">Đóng ×</button><h2>Quyền đã lưu</h2>
+ <strong>${esc(D.previewAdmin)}</strong>
+ <p>${D.rights.length} quyền được cấp · ${keys.length-D.rights.length} quyền chưa cấp</p>
+ ${groups.map(([title,items])=>'<h3>'+title+'</h3>'+items.map(([k,label])=>'<div class="'+(can(k)?'pvYes':'pvNo')+'"><span>'+label+'</span><b>'+(can(k)?'Được phép':'Chưa cấp')+'</b></div>').join('')).join('')}
+ <p>Quản lý quyền và xem nhật ký quản trị chỉ dành cho chủ sở hữu.</p></div>`
+ $('#close').onclick=()=>dlg.close();dlg.showModal();dlg.scrollTop=0
 }
 const can=k=>!!D?.admins||!!D?.rights?.includes(k)
 function editPermissions(entry){
@@ -125,7 +171,11 @@ rolesButton.onclick=()=>{
        edit.textContent='Phân quyền · '+entry.permissions.length+'/'+keys.length
        edit.onclick=()=>editPermissions(entry)
        const who=document.createElement('strong')
-       who.textContent=email;row.replaceChildren(who,edit)
+       const preview=document.createElement('button')
+       preview.className='previewGrant';preview.textContent='Xem trước'
+       preview.setAttribute('aria-label','Xem trước giao diện của '+email)
+       preview.onclick=()=>{if(!saving)switchView(email)}
+       who.textContent=email;row.replaceChildren(who,preview,edit)
      }
      row.append(history,remove)
      list.append(row)
@@ -164,18 +214,22 @@ function ageReport(){
  $('#stamp').classList.toggle('grLate',age>Math.max(90,interval*2))
 }
 rateSelect.onchange=()=>{interval=Number(rateSelect.value);ageReport()}
-async function load(q=query,auto=false){
+async function load(q=query,auto=false,target=D?.previewAdmin||''){
  if(busy){if(!auto)nextQuery=q;return}busy=true;lastTry=performance.now();
  $('#notice').textContent='Đang cập nhật…';
  try{
- const data=await api('overview',{...q,open:!D});
+ const changing=target!==(D?.previewAdmin||'')
+ if(changing)$('#workspace').inert=true
+ const data=await api('overview',{...q,open:!D&&!target},target)
+ if((data.previewAdmin||'')!==target||target&&data.admins)throw Error('Không xác nhận được chế độ xem trước.')
+ if(changing){tab=target&&tab!==9?tab:0;search='';state='';filters={};pageNo=0;exportRows=[];view.replaceChildren()}
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
  if(D&&JSON.stringify(D.rights)!==JSON.stringify(data.rights)){
    dlg.close();dlg.replaceChildren();exportRows=[];search='';state=''
  }
- D=data;rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
+ D=data;setPreviewBar();rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
  period.value=String(q.period||0);
  const s=D.s;
  start.min=end.min=[s.launch,adminDate(s.now-59*86400000)].sort().pop();
@@ -183,9 +237,17 @@ async function load(q=query,auto=false){
  $('#backup').textContent=s && D.archivedAt?'Bản sao báo cáo lúc '+time(D.archivedAt):'Kiểm tra bản sao báo cáo';
  ageReport()
  $('#gate').hidden=true;$('#workspace').hidden=false;$('#notice').textContent=D.archiveFailed?'Chưa xác nhận được bản sao. Bấm Làm mới để thử lại.':'';render();
+ if(changing){
+   scrollTo(0,0)
+   if(!target&&D.admins)rolesButton.onclick()
+ }
  if(auto){$('nav').scrollLeft=navX;view.querySelectorAll('.scroll,.columns').forEach((el,i)=>el.scrollLeft=positions[i]||0)}
- }catch(e){if(D){period.value=String(query.period||0);start.value=D.s.from;end.value=D.s.today;$('#notice').textContent='Đang giữ báo cáo cũ. '+e.message;}else if(!$('#gate h2').textContent.includes('Google'))$('#gate h2').textContent='Không tải được báo cáo. Hãy tải lại trang.'}
- finally{busy=false;if(nextQuery){const next=nextQuery;nextQuery=null;load(next)}}
+ }catch(e){if(D?.previewAdmin){
+  pvSelect.value=D.previewAdmin;$('#pvNotice').textContent=e.message
+  exportRows=[];view.replaceChildren();$('#notice').textContent='Hãy làm mới hoặc thoát xem trước.'
+  if(!target)location.reload()
+ }else if(D){period.value=String(query.period||0);start.value=D.s.from;end.value=D.s.today;$('#notice').textContent='Đang giữ báo cáo cũ. '+e.message;}else if(!$('#gate h2').textContent.includes('Google'))$('#gate h2').textContent='Không tải được báo cáo. Hãy tải lại trang.'}
+ finally{$('#workspace').inert=false;busy=false;if(nextQuery){const next=nextQuery;nextQuery=null;load(next)}}
 }
 titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
@@ -499,6 +561,7 @@ async function showJournal(){
  }catch(e){box.textContent='Chưa tải được nhật ký. '+e.message}
 }
 async function requestExport(format,run){
+ if(D?.previewAdmin)return previewHint({csv:'Tải CSV',backupCsv:'Tải CSV bản sao',excel:'Tải Excel',print:'In / PDF'}[format])
  const section=tab,source=D
  if(!D||(!exportRows.length&&format!=='backupCsv'))return
  try{
@@ -637,11 +700,14 @@ function inspect(id,f){
  const visibility=p.adminHidden?'restore':'hide',invites=p.inviteLimited?'allow':'limit'
  const action=p.state==='Đã khóa'?'unlock':'lock';
  dlg.innerHTML='<button id="close">Đóng ×</button><h2>'+name(id)+'</h2><p>#'+id.slice(0,8)+' / '+p.state+'</p>'+
+ (D.previewAdmin?'<p class="pvTip" role="status">Xem trước · '+esc(D.previewAdmin)+' · Chỉ đọc</p>':'')+
+ (p.protected?'<p>Tài khoản được bảo vệ.</p>':'')+
  (f?'<p>Báo cáo từ '+name(f.by)+'</p><p>'+esc(f.reason)+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
  (can('history')?'<h3>Lịch sử hoạt động</h3>'+table(['Ngày','Thao tác khác','Lọc','Homie AI'],(p.history||[]).map(([d,...v])=>[dt(d),...v])):'')+
- (id===D.self||![visibility,invites,action].some(can)?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
+ (id===D.self||p.protected||![visibility,invites,action].some(can)?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
  dlg.showModal();$('#close').onclick=()=>dlg.close();
  async function submit(type){
+  if(D?.previewAdmin)return previewHint(op[type])
   const reason=$('#reason')?.value;
   if(type!=='resolve'&&!reason){$('#feedback').textContent='Chọn lý do trước khi tiếp tục.';return}
   if(busy||!confirm(op[type]+'\n'+p.name+' #'+id.slice(0,8)+'?'))return;
@@ -652,6 +718,7 @@ function inspect(id,f){
   await load()
  }
  for(const [id,key] of [['visibility',visibility],['limit',invites],['lock',action],['resolve','resolve']])if(!can(key))$('#'+id)?.remove()
+ if(id===D.self||p.protected)$('#resolve')?.remove()
  if($('#resolve'))$('#resolve').onclick=()=>submit('resolve');
  if($('#visibility'))$('#visibility').onclick=()=>submit(visibility)
  if($('#limit'))$('#limit').onclick=()=>submit(invites)
@@ -676,9 +743,12 @@ range.onsubmit=e=>{
 };
 $('#backup').onclick=async()=>{
   try{
+    const source=D
     const {items}=await api('archives',{});
+    if(source!==D||busy)return
     dlg.innerHTML='<button id="close">Đóng ×</button><h2>Bản sao báo cáo</h2><p>Tự lưu khi có thay đổi hoặc mở báo cáo, cách nhau ít nhất 6 giờ. Giữ tối đa 28 bản. Mỗi bản gồm số tổng hợp tại thời điểm lưu và hoạt động tối đa 30 ngày.</p>'+table(['Thời điểm','Tài khoản','Cặp hiện tại','Tải về'],items.map((x,i)=>[time(x.at),x.all.members,x.all.active,'<button data-copy="'+i+'">CSV</button>']));
     dlg.showModal();$('#close').onclick=()=>dlg.close();
+    if(D.previewAdmin)dlg.insertAdjacentHTML('afterbegin','<p class="pvTip" role="status">Xem trước · Chỉ đọc</p>')
     if(!can('csv'))dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.remove())
     dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.onclick=()=>{
       const x=items[btn.dataset.copy];
