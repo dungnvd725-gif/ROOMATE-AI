@@ -30,13 +30,15 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <script defer src="/passkeys.js"></script>
     <script type="module" src="/app.js"></script>
-  <script defer src="/metrics.js"></script>
+  <script type="module" src="/interface.js"></script>
+    <script defer src="/metrics.js"></script>
     <script defer src="/_vercel/insights/script.js"></script>
     <script defer src="/_vercel/speed-insights/script.js"></script>
   </head>
   <body>
+    <a class="rmJumpMain" href="#rmContent">Đến nội dung chính</a>
     <header></header>
-    <main></main>
+    <main id="rmContent" tabindex="-1"></main>
     <footer></footer>
     <dialog></dialog>
     <div role="alert" hidden></div>

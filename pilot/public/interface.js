@@ -1,0 +1,100 @@
+// Presentation only. No persistence, network requests or changes to account state.
+const main=document.querySelector('main')
+const dialog=document.querySelector('dialog')
+function button(label,action){
+ const el=document.createElement('button')
+ el.type='button'
+ el.textContent=label
+ el.onclick=action
+ return el
+}
+function sections(){
+ const finder=main.querySelector('.landing .finder')
+ if(!finder||main.querySelector('.rmLinks'))return
+ const links=document.createElement('nav')
+ links.className='rmLinks'
+ links.setAttribute('aria-label','Đi nhanh trên trang chủ')
+ for(const [selector,label,path] of [
+  ['#areas','Khu vực','M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+  ['.wkBanner','Thử 7 ngày','M4 5H20V21H4Z M8 3V7M16 3V7M4 10H20 M9 15l2 2 4-4'],
+  ['#guideTitle','Cẩm nang','M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20']
+ ]){
+  const target=main.querySelector(selector)
+  if(!target)continue
+  const link=button(label,()=>{
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    const top=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom)
+    window.scrollBy({top:target.getBoundingClientRect().top-top-16,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
+  })
+  link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>')
+  links.append(link)
+ }
+ if(links.children.length)finder.after(links)
+}
+let watcher
+function mail(){
+ watcher?.disconnect()
+ const list=main.querySelector('#mailList'),input=main.querySelector('#rmThreadFind')
+ if(!list||!input||main.querySelector('.mailModes'))return
+ const choices=document.createElement('div')
+ choices.className='mailModes'
+ choices.setAttribute('role','group')
+ choices.setAttribute('aria-label','Lọc cuộc trò chuyện')
+ let mode=0
+ const empty=document.createElement('div')
+ empty.className='mailNone'
+ empty.innerHTML='<p role="status"></p>'
+ empty.append(button('Xem tất cả',()=>{
+  input.value=''
+  mode=0
+  input.dispatchEvent(new Event('input',{bubbles:true}))
+  update()
+  choices.firstChild.focus()
+ }))
+ function update(){
+  let visible=0
+  for(const row of list.querySelectorAll('[data-a="talk"]')){
+   row.hidden=mode===1?!row.querySelector('.counter'):mode===2?row.querySelector('span>small')?.textContent!=='Bắt đầu trò chuyện':false
+   if(!row.hidden)visible++
+  }
+  Array.from(choices.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)))
+  empty.hidden=!!visible||!mode||!!list.querySelector('.rmNoThread')
+  empty.firstChild.textContent=input.value.trim()?'Không tìm thấy tên trong nhóm này.':mode===1?'Bạn đã đọc hết tin nhắn.':'Không có kết nối nào chưa nhắn.'
+ }
+ ;['Tất cả','Chưa đọc','Chưa nhắn'].forEach((t,i)=>choices.append(button(t,()=>{mode=i;update()})))
+ list.before(choices)
+ list.after(empty)
+ watcher=new MutationObserver(update)
+ watcher.observe(list,{childList:true})
+ update()
+}
+function refresh(){
+ sections()
+ mail()
+ const box=main.querySelector('.resultsList .noResults')
+ const best=box?.querySelector('[data-a="untag"]')
+ if(!box||box.querySelector('.relaxChoices'))return
+ const tags=main.querySelectorAll('.searchActions .tags [data-a="untag"]')
+ if(!tags.length)return
+ const group=document.createElement('div')
+ group.className='relaxChoices'
+ for(const tag of tags){
+  if(tag.dataset.id===best?.dataset.id)continue
+  const item=button('Bỏ '+tag.textContent.replace(/\s*×$/,''),()=>tag.click())
+  item.className='relaxItem'
+  group.append(item)
+ }
+ if(group.childElementCount){
+  const more=document.createElement('details')
+  more.innerHTML='<summary>Chọn điều kiện khác để bỏ</summary>'
+  more.append(group)
+  box.append(more)
+ }
+}
+new MutationObserver(refresh).observe(main,{childList:true})
+new MutationObserver(()=>{
+ const close=dialog.querySelector('.dialogBar .close')
+ if(close&&close.textContent.trim()==='Đóng ×')close.innerHTML='Đóng<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg>'
+}).observe(dialog,{childList:true})
+refresh()
