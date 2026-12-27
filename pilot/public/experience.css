@@ -1,0 +1,8 @@
+.resultsList h2:has(.rmRefine){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.resultsList h2 button.rmRefine{margin-left:auto;border:1px solid #a9d9c9;background:#edf9f4;color:#065948;font-size:15px;font-weight:700;border-radius:22px;min-height:44px;padding:8px 15px}
+.resultsList h2 button.rmRefine:hover{background:#d8f2e9}
+.rmNetwork:not([hidden]){position:fixed;z-index:1200;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;box-sizing:border-box;background:#713505;color:white;padding:12px 18px;border-radius:18px;box-shadow:0 6px 24px #243c3d24;text-align:center;font-size:15px;pointer-events:none}
+.rmNetwork.restored{background:#095744}
+.mailbox .mailModes button{font-variant-numeric:tabular-nums;padding-inline:6px;flex:1 1 90px}
+@media(max-width:500px){.resultsList h2 button.rmRefine{margin-left:0}.mailbox .mailModes button{font-size:14px;flex-basis:75px;white-space:normal}}
+@media(prefers-reduced-motion:no-preference){.rmNetwork:not([hidden]){animation:rmNetworkIn .22s ease-out}@keyframes rmNetworkIn{from{opacity:0;translate:0 -6px}}}

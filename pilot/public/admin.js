@@ -18,7 +18,7 @@ const op={hide:'Ẩn hồ sơ với mọi người',restore:'Gỡ ẩn của qu�
 const label={zone:'Khu vực nhỏ',room:'Có phòng',eligible:'Đạt điều kiện',noise:'Tiếng ồn',guest:'Khách',clean:'Dọn dẹp',area:'Khu vực',budget:'Ngân sách',gender:'Giới tính',score:'Điểm ghép',sleep:'Giờ ngủ',smoke:'Thuốc lá',school:'Trường',photo:'Ảnh',pets:'Thú cưng',age:'Tuổi',home:'Quê quán'};
 const dayLabels={joined:'Đăng ký',senders:'Người mời',sent:'Lời mời',accepted:'Được nhận',pairs:'Cặp ghép',connections:'Lượt ghép',declines:'Từ chối',withdrawals:'Rút lời',ended:'Ngắt',messages:'Tin nhắn'};
 function deny(){
- D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
+ filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
  $('#gate h2').textContent='Cần đăng nhập Google bằng tài khoản quản trị';
 }
 async function api(action,data){
@@ -50,7 +50,15 @@ rolesButton.onclick=()=>{
      remove.textContent='Gỡ quyền'
      remove.setAttribute('aria-label','Gỡ quyền của '+email)
      remove.onclick=()=>update('remove',email)
-     row.append(remove)
+     const history=document.createElement('button')
+     history.textContent='Xem nhật ký'
+     history.className='whoLog'
+     history.setAttribute('aria-label','Xem nhật ký của '+email)
+     history.onclick=()=>{
+       dlg.close();filters={actor:email};pageNo=0;tab=9;render()
+       view.scrollIntoView({block:'start'})
+     }
+     row.append(history,remove)
      list.append(row)
    }
  }
@@ -90,7 +98,7 @@ async function load(q=query,auto=false){
  if(busy){if(!auto)nextQuery=q;return}busy=true;lastTry=performance.now();
  $('#notice').textContent='Đang cập nhật…';
  try{
- const data=await api('overview',q);
+ const data=await api('overview',{...q,open:!D});
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
@@ -353,14 +361,98 @@ function executive(){
  card('Bảng chỉ số nhanh',table(head,rates)+'<p>Tần suất tính theo ngày lịch Việt Nam. “Chưa đủ” khi thiếu lịch sử, kỳ quá ngắn hoặc mẫu số bằng 0. Trò chuyện dựa trên tin nhắn còn lưu. Việc ở ghép do hai bên tự khai.</p>')+'</div>'
  return {html,rates,action:warning[0],rows:[['Báo cáo nhanh',s.from,s.today],['Thời điểm tải',time(s.now)],['Tài khoản hoạt động',active],...summary,head,...rates,['Gợi ý',warning[0]],['Ngày','Tài khoản hoạt động'],...u.days.map(d=>[dt(d.date),d.people])]}
 }
+titles[5]='Kiểm duyệt'
+titles.push('Nhật ký quản trị')
+symbols.push('M4 4h16v16H4zM8 8h8M8 12h8M8 16h4')
+const actions={...op,login:'Đăng nhập Google',logout:'Đăng xuất',delete:'Xóa tài khoản cá nhân',dashboard:'Mở trang quản trị',archive:'Xem bản sao báo cáo',grant:'Cấp quyền',revoke:'Gỡ quyền',denied:'Đổi quyền bị từ chối',csv:'Yêu cầu CSV',excel:'Yêu cầu Excel',print:'Yêu cầu in / PDF',backupCsv:'Yêu cầu CSV bản sao'}
+const category=k=>['grant','revoke','denied'].includes(k)?'Phân quyền':Object.hasOwn(op,k)?'Kiểm duyệt':['login','logout','delete'].includes(k)?'Tài khoản':'Báo cáo'
+const actorName=a=>a==='owner'?'Chủ sở hữu':a
+let filters={},pageNo=0
+async function showJournal(){
+ exportRows=[]
+ view.innerHTML='<section class="logBook"><p role="status">Đang tải nhật ký…</p></section>'
+ const box=$('.logBook')
+ try{
+  const {entries}=await api('journal',{})
+  if(!box.isConnected||!D?.admins)return
+  const people=[...new Set(['owner',...D.admins,...entries.map(e=>e.actor)])]
+  const groups=['Phân quyền','Kiểm duyệt','Tài khoản','Báo cáo']
+  const opts=items=>items.map(x=>'<option value="'+esc(x)+'">'+esc(actorName(x))+'</option>').join('')
+  box.innerHTML=`<div class="logIntro"><small>CHỈ CHỦ SỞ HỮU</small><h2>Hoạt động quản trị</h2>
+  <p>Giờ Việt Nam · Giữ 2.000 sự kiện gần nhất từ khi nâng cấp. Yêu cầu xuất và in được ghi khi bấm nút trên trang.</p></div>
+  <details class="logFold" ${matchMedia('(min-width:760px)').matches?'open':''}><summary>Bộ lọc và tìm kiếm</summary><form class="logFilters">
+  <label>Người thực hiện<select name="actor"><option value="">Tất cả quản trị viên</option>${opts(people)}</select></label>
+  <label>Nhóm thao tác<select name="group"><option value="">Tất cả nhóm</option>${opts(groups)}</select></label>
+  <label>Từ ngày<input type="date" name="from"></label><label>Đến ngày<input type="date" name="to"></label>
+  <label>Tìm trong nhật ký<input name="find" type="search" placeholder="Email, tên, mã hồ sơ, lý do…"></label>
+  <button type="button">Xóa bộ lọc</button></form></details>
+  <div class="logStats" role="status"></div><div class="logRows"></div>
+  <div class="logPages"><button>Trước</button><span></span><button>Sau</button></div>
+  <small>CSV và Excel gồm toàn bộ kết quả đã lọc. Bản in chỉ gồm trang đang xem.</small>`
+  const form=box.querySelector('form'),[prev,next]=box.querySelectorAll('.logPages button')
+  for(const [key,value] of Object.entries(filters))form.elements.namedItem(key).value=value
+  const normalize=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d')
+  const profiles=new Map(D.profiles.map(p=>[p.id,p.name]))
+  const data=entries.map(e=>{
+    const target=Object.hasOwn(op,e.op)?(profiles.get(e.target)||'Hồ sơ')+' #'+e.target.slice(0,8):
+      e.op==='backupCsv'?'Bản sao báo cáo':['csv','print','excel'].includes(e.op)?titles[Number(e.target)]:e.target
+    const row=[time(e.at),actorName(e.actor),category(e.op),actions[e.op],target||'—',e.reason||'—']
+    return {row,day:adminDate(e.at),key:e.op,actor:e.actor,search:normalize(row.join(' '))}
+  })
+  function draw(){
+    filters=Object.fromEntries(new FormData(form))
+    const {actor,group,from,to,find}=filters,q=normalize(find.trim())
+    const applied=[actorName(actor),group,from&&'Từ '+dt(from),to&&'Đến '+dt(to),find.trim()].filter(Boolean)
+    box.querySelector('summary').textContent=applied.length?'Đang lọc · '+applied.join(' · '):'Bộ lọc và tìm kiếm'
+    const invalid=from&&to&&from>to
+    const list=data.filter(x=>(!actor||actor===x.actor)&&(!group||group===x.row[2])&&(!from||x.day>=from)&&(!to||x.day<=to)&&x.search.includes(q))
+    const pages=Math.max(1,Math.ceil(list.length/15))
+    pageNo=Math.min(Math.max(0,pageNo),pages-1)
+    exportRows=[['Giờ Việt Nam','Quản trị viên','Nhóm','Thao tác','Đối tượng','Lý do'],...list.map(x=>x.row.map(esc))]
+    $('.logStats').innerHTML=[[list.length,'Sự kiện'],[new Set(list.map(x=>x.actor)).size,'Người thực hiện'],[list.filter(x=>x.row[2]==='Kiểm duyệt').length,'Kiểm duyệt'],[list.filter(x=>x.row[2]==='Phân quyền').length,'Phân quyền']].map(([v,k])=>'<div><b>'+v+'</b>'+k+'</div>').join('')
+    $('.logRows').innerHTML=list.slice(pageNo*15,pageNo*15+15).map(({row,key})=>{
+      const [stamp,by,group,what,target,why]=row.map(esc)
+      return `<article><div><strong>${by}</strong><small>${stamp}</small></div><div><span class="${['denied','lock','revoke'].includes(key)?'warn':''}">${group}</span> <b>${what}</b></div><div>${target==='—'?'':target}${why==='—'?'':'<small>'+why+'</small>'}</div></article>`
+    }).join('')||'<p>'+(invalid?'Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.':'Không có sự kiện phù hợp.')+'</p>'
+    prev.disabled=!pageNo;next.disabled=pageNo>=pages-1
+    $('.logPages span').textContent='Trang '+(pageNo+1)+' / '+pages
+  }
+  form.onsubmit=e=>e.preventDefault()
+  form.oninput=()=>{pageNo=0;draw()}
+  form.querySelector('button').onclick=()=>{form.reset();pageNo=0;draw()}
+  function move(n){pageNo+=n;draw();$('.logRows').scrollIntoView({block:'start'})}
+  prev.onclick=()=>move(-1);next.onclick=()=>move(1)
+  draw()
+ }catch(e){box.textContent='Chưa tải được nhật ký. '+e.message}
+}
+async function requestExport(format,run){
+ const section=tab,source=D
+ if(!D||(!exportRows.length&&format!=='backupCsv'))return
+ try{
+  await api('exportRequest',{format,section})
+  if(tab===section&&D===source)await run()
+  else if(D)$('#notice').textContent='Báo cáo vừa thay đổi. Hãy xuất lại.'
+ }catch(e){$('#notice').textContent=e.message}
+}
 function render(){
+ if(tab===9&&!D.admins)tab=0
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
  const pending=flags.filter(f=>!f.closed).length;
- $('nav').innerHTML=[0,8,1,2,3,4,5,6,7].map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
+ $('nav').innerHTML=[0,8,1,2,3,4,...(D.admins?[9]:[]),5,6,7].map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
  $('h1').textContent=titles[tab];range.hidden=![0,3,6,7,8].includes(tab);
+ let jump=$('#adminJump')
+ if(!jump){
+   jump=document.createElement('select');jump.id='adminJump'
+   jump.setAttribute('aria-label','Chuyển mục quản trị')
+   $('nav').after(jump)
+   jump.onchange=()=>$('nav [data-tab="'+jump.value+'"]')?.click()
+ }
+ jump.replaceChildren(...Array.from($('nav').children,b=>new Option(b.textContent,b.dataset.tab)))
+ jump.value=String(tab)
  const days=[['Ngày',...Object.values(dayLabels)],...s.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])];
  exportRows=days;
  const note='<p class="hint">Kỳ báo cáo '+dt(s.from)+' đến '+dt(s.today)+' theo giờ Việt Nam. Dữ liệu theo ngày bắt đầu 22/12/2026, ngày đầu và hôm nay có thể chưa đủ.</p>';
+ if(tab===9){showJournal();return}
  if(tab===8){growthPanel(note)}else if(tab===7){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
@@ -443,7 +535,7 @@ function render(){
  view.innerHTML=card(pending+' báo cáo đang chờ',table(head,rows));exportRows=[head,...rows.map((r,i)=>[...r.slice(0,4),flags[i].closed?'Đã xử lý':'Chờ'])];
  }else if(tab===5){
  const head=['Thời gian','Thao tác','Hồ sơ','Lý do','Quản trị viên'];
- const rows=D.audit.sort((a,b)=>b.at-a.at).map(a=>[time(a.at),op[a.op],name(a.to),esc(a.reason),name(a.actor)]);
+ const rows=D.audit.sort((a,b)=>b.at-a.at).map(a=>[time(a.at),op[a.op],name(a.to),esc(a.reason),String(a.actor).startsWith('operator')?'Quản trị viên · '+esc(a.actor.slice(-6)):name(a.actor)]);
  view.innerHTML=card('50 thao tác gần nhất mỗi hồ sơ',table(head,rows));exportRows=[head,...rows];
  }else{
  const groups=[['Khu vực',s.areas,fields.area[1]],['Ngân sách tối đa',s.budgets,fields.budget[1]],['Giờ ngủ',s.sleep,fields.sleep[1]]];
@@ -507,16 +599,16 @@ $('#backup').onclick=async()=>{
     dlg.showModal();$('#close').onclick=()=>dlg.close();
     dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.onclick=()=>{
       const x=items[btn.dataset.copy];
-      download([['Thời điểm',time(x.at)],['Thành viên',x.all.members],['Hiển thị',x.all.visible],['Lời mời tích lũy',x.all.invitations],['Người mời',x.all.senders],['Chấp nhận',x.all.accepted],['Cặp tích lũy',x.all.pairs],['Đang kết nối',x.all.active],['Chat hai chiều',x.all.chatting],['Chờ',x.all.pending],[],['Ngày',...Object.values(dayLabels)],...x.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])],'Ban-sao-'+x.at);
+      requestExport('backupCsv',()=>download([['Thời điểm',time(x.at)],['Thành viên',x.all.members],['Hiển thị',x.all.visible],['Lời mời tích lũy',x.all.invitations],['Người mời',x.all.senders],['Chấp nhận',x.all.accepted],['Cặp tích lũy',x.all.pairs],['Đang kết nối',x.all.active],['Chat hai chiều',x.all.chatting],['Chờ',x.all.pending],[],['Ngày',...Object.values(dayLabels)],...x.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])],'Ban-sao-'+x.at));
     });
   }catch(e){$('#notice').textContent=e.message}
 };
 $('#sync').onclick=()=>load();
 const excelButton=document.createElement('button')
-excelButton.id='excel';excelButton.textContent='Xuất Excel';excelButton.onclick=exportExcel
+excelButton.id='excel';excelButton.textContent='Xuất Excel';excelButton.onclick=()=>requestExport('excel',exportExcel)
 $('#csv').before(excelButton)
-$('#print').onclick=async()=>{await document.fonts.ready;if(D)window.print()};
-$('#csv').onclick=()=>download(exportRows,titles[tab]+'-'+D.s.today);
+$('#print').onclick=()=>requestExport('print',async()=>{await document.fonts.ready;if(D)window.print()});
+$('#csv').onclick=()=>requestExport('csv',()=>download(exportRows,titles[tab]+'-'+D.s.today));
 function download(rows,title){
  const quote=x=>{
   const t=document.createElement('textarea');t.innerHTML=String(x);

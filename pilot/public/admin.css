@@ -355,3 +355,41 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 #adminList p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #cee2df}
 #adminList p,#roleStatus{overflow-wrap:anywhere}
 #adminList button{background:#fff0eb;color:#922e21}
+
+#workspace .logBook{padding:clamp(12px,2vw,26px);overflow-wrap:anywhere}
+.logIntro{background:linear-gradient(110deg,#064d4c,#136a5a);border-radius:16px;padding:20px;color:white}
+.logIntro :is(h2,p,small){color:inherit;margin:5px 0}
+.logIntro small{letter-spacing:.09em;font-weight:750;color:#acead3}
+.logFilters,.logStats{display:grid;gap:12px;margin:18px 0;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+.logFilters label{display:grid;gap:6px;font-size:14px;font-weight:650;min-width:0}
+.logFilters label:nth-child(5){grid-column:span 3}
+#workspace .logFilters :is(input,select,button){box-sizing:border-box;width:100%;min-width:0;margin:0;min-height:44px;font-size:16px}
+.logStats div{background:#edf6f3;padding:14px;border-radius:14px;color:#305953;font-size:14px;height:100%;box-sizing:border-box}
+.logStats b{display:block;font-size:24px;color:#044f47}
+.logRows{scroll-margin-top:95px}
+.logRows article{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:12px;align-items:center;padding:16px 6px;border-top:1px solid #dfebe7;font-size:15px;break-inside:avoid}
+.logRows small{display:block;color:#54696a;font-size:14px}
+.logRows span{display:inline-block;padding:4px 9px;border-radius:10px;background:#e7f5ee;color:#12594c;font-size:13px;font-weight:700}
+.logRows span.warn{background:#fff0e7;color:#963c17}
+.logPages{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}
+.logPages button{min-height:44px}
+.logPages button:disabled{opacity:.5}
+@media(max-width:1050px){
+.logFilters,.logStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.logFilters label:nth-child(5){grid-column:auto}
+.logRows article{grid-template-columns:minmax(0,1fr);gap:7px}
+.logRows article div:empty{display:none}}
+@media(max-width:540px){.logFilters{grid-template-columns:minmax(0,1fr)}.logIntro{padding:14px}.logStats div{padding:10px}}
+@media print{.logFilters,.logPages{display:none}.logIntro{color:#143735;background:white}}
+
+#adminList .whoLog{background:#e4f6ee;color:#075947;margin-left:auto}
+#workspace .logFold{padding:0;margin:12px 0;border:0}
+#workspace .logFold summary{padding:12px;background:#f2f7f6;border-radius:12px;cursor:pointer;color:#164842;font-weight:700;overflow-wrap:anywhere}
+#workspace .logFilters label{margin:0}
+#adminJump{display:none}
+@media(max-width:900px){
+ #workspace #adminJump{display:block;grid-column:1/-1;width:100%;min-width:0;min-height:44px;font-size:16px;margin:6px 0;color:white;background:#14524e;border:1px solid #49847f}
+ #workspace aside nav{display:none}
+ #workspace aside .home{grid-column:2;grid-row:1;margin:0}
+}
+@media print{#workspace .logFold,#adminJump{display:none!important}}

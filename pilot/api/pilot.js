@@ -244,7 +244,7 @@ export async function run(req, res, path) {
         "linkGoogle",
         "join",
         "recover",
-        "signal","flag","moderate","roles","room",
+        "signal","flag","moderate","roles","exportRequest","room",
         "keyStart",
         "keyLogin",
       ].includes(action)
@@ -310,13 +310,28 @@ export async function run(req, res, path) {
       // The operator session cannot perform member actions or claim an old profile.
       const operatorPath=path+".operator.json";
       const rolePath=path+".roles.json";
-      const management=["overview","moderate","archives","stats","roles","logout"].includes(action);
+      const management=["overview","moderate","archives","stats","roles","journal","exportRequest","logout"].includes(action);
       const roleFile=(identity||management||me?.delegate)?await get(rolePath):null;
       const roles=roleFile?await new Response(roleFile.stream).json():
         initialRoles(path.startsWith("checks/")?"":process.env.RM_INITIAL_ADMINS);
       const persistRoles=()=>put(rolePath,JSON.stringify(roles),{ifMatch:roleFile?.blob.etag});
+      // Changes and their audit entries commit in the same member transaction.
+      const logPath=path+".admin-events.json";
+      async function journal(){
+        const file=await get(logPath);
+        const entries=file?await new Response(file.stream).json():[];
+        return {entries,version:file?.blob.etag};
+      }
+      async function audit(user,op,target="",reason=""){
+        if(!hasAccess(user,roles))return;
+        const actor=allowed(user)?"owner":roles.members.find(m=>m.key===user.delegate.key).email;
+        const {entries,version}=await journal();
+        entries.unshift({at:now,actor,op,target,reason});
+        await put(logPath,JSON.stringify(entries.slice(0,2000)),{ifMatch:version});
+      }
       const signIn=async account=>{
         authorize(account,identity,roles);
+        await audit(account,'login');
         if(allowed(account)&&roles.ownerSub!==account.googleSub){
           roles.ownerSub=account.googleSub;
           await persistRoles();
@@ -333,6 +348,7 @@ export async function run(req, res, path) {
         const operator=active.find(o=>o.session===token);
         if(operator && !users.some(u=>u.googleSub===operator.googleSub && u.locked)){
           if(action==="logout"){
+            await audit(operator,'logout');
             await save(active.filter(o=>o!==operator));
             return () => {
               res.setHeader("Set-Cookie","rm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(process.env.VERCEL?"; Secure":""));
@@ -522,8 +538,25 @@ export async function run(req, res, path) {
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
         check(!me.locked,"Tài khoản đã bị khóa.",403);
+        if(action==="journal"){
+          check(allowed(me),"Chỉ chủ sở hữu được xem nhật ký quản trị.",403);
+          return res.json({entries:(await journal()).entries});
+        }
+        if(action==="exportRequest"){
+          check(hasAccess(me,roles),"Phiên quản trị không hợp lệ.",403);
+          check(["csv","excel","print","backupCsv"].includes(b.format));
+          check(Number.isInteger(b.section)&&b.section>=0&&b.section<=9);
+          check(b.section!==9||allowed(me),"Chỉ chủ sở hữu được xuất nhật ký.",403);
+          await audit(me,b.format,String(b.section));
+          return ()=>res.json({ok:true});
+        }
         if(action==="roles"){
+          if(!allowed(me)&&hasAccess(me,roles)){
+            await audit(me,"denied");
+            return ()=>res.status(403).json({error:"Chỉ chủ sở hữu được thay đổi quyền."});
+          }
           changeRoles(me,roles,b,check);
+          await audit(me,b.op==="add"?"grant":"revoke",b.email.trim().toLowerCase());
           roles.ownerSub=me.googleSub;
           await persistRoles();
           return ()=>res.json({admins:roles.members.map(m=>m.email)});
@@ -540,7 +573,11 @@ export async function run(req, res, path) {
           if(me.p.extra)delete me.p.extra.housing;
         }else if(action==="overview"||action==="moderate"||action==="archives"){
           check(hasAccess(me,roles),"Đăng nhập bằng Google quản trị.",403);
-          if(action==="archives")return res.json({items:(await readArchive(archivePath)).items});
+          if(action==="archives"){
+            const {items}=await readArchive(archivePath);
+            await audit(me,"archive");
+            return ()=>res.json({items});
+          }
           if(action==="overview"){
             const result=overview(users,me,b,now,check);
             if(allowed(me))result.admins=roles.members.map(m=>m.email);
@@ -548,10 +585,15 @@ export async function run(req, res, path) {
             catch{result.traffic=null}
             try{result.archivedAt=await snapshot(users,now,archivePath)}
             catch{result.archiveFailed=true}
+            if(b.open===true){
+              await audit(me,"dashboard");
+              return ()=>res.json(result);
+            }
             return res.json(result);
           }
           protectTarget(users.find(u=>u.id===b.to),me,roles,check);
           moderate(users,me,b,now,check);
+          await audit(me,b.op,b.to,b.op==="resolve"?"Đã xem xét":b.reason);
         } else if(action==="signal"){
           check(["assistant","search","profile","inbox","district","map","bill","living","route","compare","fitVote","fitSort","pairAnalysis"].includes(b.kind));
         } else if (action === "stats") {
@@ -601,6 +643,7 @@ export async function run(req, res, path) {
           me.profileVersion=(me.profileVersion||0)+1;
         }
         else if (action === "logout" || action === "delete") {
+          await audit(me,action);
           cookie = "";
           me.session = null;
           if (action === "delete") {
@@ -844,7 +887,7 @@ export async function run(req, res, path) {
         });
       };
     };
-    const readOnly = ["read","album","archives","overview","stats"].includes(action);
+    const readOnly = ["read","album","journal","stats"].includes(action)||(action==="overview"&&b.open!==true);
     const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers,{action,token,to:b.to,archiveDue});
     return typeof result === "function" ? await result() : result;
   } catch (e) {

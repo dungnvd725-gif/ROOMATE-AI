@@ -34,9 +34,11 @@ function sections(){
 }
 let watcher
 function mail(){
- watcher?.disconnect()
+
  const list=main.querySelector('#mailList'),input=main.querySelector('#rmThreadFind')
- if(!list||!input||main.querySelector('.mailModes'))return
+ if(main.querySelector('.mailModes'))return
+ watcher?.disconnect()
+ if(!list||!input)return
  const choices=document.createElement('div')
  choices.className='mailModes'
  choices.setAttribute('role','group')
@@ -53,12 +55,17 @@ function mail(){
   choices.firstChild.focus()
  }))
  function update(){
-  let visible=0
+  let visible=0,total=0,unread=0,fresh=0
   for(const row of list.querySelectorAll('[data-a="talk"]')){
-   row.hidden=mode===1?!row.querySelector('.counter'):mode===2?row.querySelector('span>small')?.textContent!=='Bắt đầu trò chuyện':false
+   const pending=!!row.querySelector('.counter'),newChat=row.querySelector('span>small')?.textContent==='Bắt đầu trò chuyện'
+   total++;if(pending)unread++;if(newChat)fresh++
+   row.hidden=mode===1?!pending:mode===2?!newChat:false
    if(!row.hidden)visible++
   }
-  Array.from(choices.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)))
+  Array.from(choices.children).forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(i===mode))
+   b.textContent=['Tất cả','Chưa đọc','Chưa nhắn'][i]+' ('+[total,unread,fresh][i]+')'
+  })
   empty.hidden=!!visible||!mode||!!list.querySelector('.rmNoThread')
   empty.firstChild.textContent=input.value.trim()?'Không tìm thấy tên trong nhóm này.':mode===1?'Bạn đã đọc hết tin nhắn.':'Không có kết nối nào chưa nhắn.'
  }
@@ -72,6 +79,13 @@ function mail(){
 function refresh(){
  sections()
  mail()
+ const heading=main.querySelector('.resultsList h2:has(.rmTotal)')
+ const phrase=main.querySelector('#phrase')
+ if(heading&&phrase&&phrase.getClientRects().length&&!heading.querySelector('.rmRefine')){
+   const refine=button('Sửa tìm kiếm',()=>focusSearch(phrase))
+   refine.className='rmRefine'
+   heading.append(refine)
+ }
  const box=main.querySelector('.resultsList .noResults')
  const best=box?.querySelector('[data-a="untag"]')
  if(!box||box.querySelector('.relaxChoices'))return
@@ -98,3 +112,31 @@ new MutationObserver(()=>{
  if(close&&close.textContent.trim()==='Đóng ×')close.innerHTML='Đóng<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg>'
 }).observe(dialog,{childList:true})
 refresh()
+
+function focusSearch(input){
+ input.focus({preventScroll:true})
+ input.select()
+ input.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
+}
+document.addEventListener('keydown',e=>{
+ if(e.key!=='/'||e.isComposing||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||dialog.open||
+    e.target.closest('input,textarea,select,[contenteditable]'))return
+ const input=[...main.querySelectorAll('#phrase,#rmThreadFind,#hubSearch')].find(x=>x.getClientRects().length)
+ if(input){e.preventDefault();focusSearch(input)}
+})
+const network=document.createElement('div')
+network.className='rmNetwork'
+network.setAttribute('role','status')
+network.hidden=true
+document.body.append(network)
+let onlineTimer
+function connectivity(){
+ clearTimeout(onlineTimer)
+ network.hidden=false
+ network.classList.toggle('restored',navigator.onLine)
+ network.textContent=navigator.onLine?'Đã có mạng. Hãy thử lại thao tác vừa rồi.':'Đang ngoại tuyến. Hãy giữ trang mở nếu bạn chưa lưu.'
+ if(navigator.onLine)onlineTimer=setTimeout(()=>network.hidden=true,5000)
+}
+if(!navigator.onLine)connectivity()
+window.addEventListener('offline',connectivity)
+window.addEventListener('online',connectivity)
