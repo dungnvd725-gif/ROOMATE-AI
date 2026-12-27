@@ -221,7 +221,33 @@ function filterShortcuts(){
  links.append(button(results.textContent.trim(),()=>results.click()))
  form.prepend(links)
 }
+function chatStarters(){
+ const thread=main.querySelector('#msgs'),input=main.querySelector('#chat input[name="text"]')
+ if(!thread||!input||thread.dataset.starters)return
+ thread.dataset.starters='1'
+ function offer(){
+   const box=thread.querySelector('.firstChat')
+   if(!box||box.querySelector('.rmOpener'))return
+   const group=document.createElement('div')
+   group.className='rmOpener'
+   group.innerHTML='<small>Chọn câu mở lời rồi sửa trước khi gửi</small>'
+   for(const [title,line] of [['Ngày chuyển','Chào bạn, bạn dự định chuyển vào thời gian nào nhỉ?'],['Ngân sách','Chào bạn, bạn dự tính chi bao nhiêu mỗi tháng cho cả tiền phòng và điện nước?'],['Giờ giấc','Chào bạn, bạn thường đi ngủ lúc mấy giờ và thích phòng yên tĩnh từ lúc nào?']]){
+     group.append(button(title,()=>{
+       if(input.value){input.focus();return}
+       input.value=line
+       input.dispatchEvent(new Event('input',{bubbles:true}))
+       input.focus()
+     }))
+   }
+   group.hidden=!!input.value
+   box.append(group)
+ }
+ input.addEventListener('input',()=>{const g=thread.querySelector('.rmOpener');if(g)g.hidden=!!input.value})
+ new MutationObserver(offer).observe(thread,{childList:true})
+ offer()
+}
 function refresh(){
+ chatStarters()
  filterShortcuts()
  threadSearch()
  quickNavigation()

@@ -584,3 +584,28 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 #workspace .rmInsight p{margin:6px 0 0;color:#28504a}
 .rmEarly>div>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 0;border-top:1px solid #deebe6;font-size:14px}
 @media print{.rmSegments>div,.rmEarly>div,.rmInsight{break-inside:avoid}}
+
+/* Registration funnel */
+#workspace .rmFunnel{color:#153f3a;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#workspace .rmFunnel [hidden]{display:none!important}
+.rmFunnel .flowOptions,.rmFunnel .flowSummary{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+#workspace .flowOptions select{flex:1 1 215px;width:100%;min-width:0;height:auto;min-height:44px;font-size:16px;padding:8px;border:1px solid #c8dfd9;color:#164c45;border-radius:12px;background:white;text-overflow:ellipsis}
+.rmFunnel .flowSummary>div{display:grid;align-content:center;gap:5px;flex:3 1 265px;background:#fff5e6;border-radius:16px;padding:16px;color:#773d15}
+.rmFunnel .flowSummary>div:first-child{flex:1 1 145px;background:linear-gradient(135deg,#114c49,#087867);color:white}
+#workspace .rmFunnel .flowSummary strong{font-size:29px;color:white;line-height:1.15}
+#workspace .rmFunnel .flowSummary b{font-size:17px}
+#workspace .rmFunnel .flowSummary small{color:inherit;font-size:13px;font-weight:600}
+#workspace .rmFunnel ol{list-style:none;margin:12px auto;padding:0;max-width:900px;font-variant-numeric:tabular-nums}
+#workspace .rmFunnel li{display:grid;gap:4px;padding:11px clamp(8px,2vw,18px);border-radius:14px;margin:0;border:1px solid transparent}
+#workspace .rmFunnel li.pinch{background:#fff9ef;border-color:#f4d9b5}
+.rmFunnel li>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+#workspace .rmFunnel li strong{font-size:16px}
+#workspace .rmFunnel li small,.rmFunnel li span{font-size:13px;color:#48635e}
+#workspace .rmFunnel li.pinch small:last-child{font-weight:700;color:#904307}
+.rmFunnel li .flowTrack{height:22px;background:#edf3f3;border-radius:7px;justify-content:center;overflow:hidden}
+.rmFunnel .flowTrack i{display:block;height:100%;border-radius:6px;background:linear-gradient(105deg,#147f77,#36a290)}
+.rmFunnel li:nth-child(n+4) .flowTrack i{background:linear-gradient(105deg,#265698,#4c83c7)}
+.rmFunnel summary{cursor:pointer;padding:10px 0;font-weight:650}
+@media print{.rmFunnel li,.flowSummary{break-inside:avoid}.rmFunnel{print-color-adjust:exact}}
+
+#workspace .rmFunnel .flowRelative{font-weight:600;color:#214e80;background:#eff6ff;padding:10px 14px;border-radius:12px}

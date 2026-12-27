@@ -75,7 +75,16 @@ export function track(user,peer,key,now=Date.now()){
   const today=day(now);
   const row=item.days[today] ??= {};
   row[key]=(row[key]||0)+1;
-  if(key==="sent") item.origin=today;
+  // Preserve ordering even on the same day. No profile identity or chat text in these markers.
+  if(key==="sent"){
+    item.origin=today;
+    item.viewBeforeInvite=Object.entries(user.usage||{}).some(([d,v])=>d<=today&&d>=day(user.joinedAt||0)&&v.features?.profile>0);
+    row.orderedSent=!!(row.orderedSent||item.viewBeforeInvite);
+  }
+  if(key==="connections"&&item.viewBeforeInvite!=null)
+    row.orderedMatch=!!(row.orderedMatch||item.viewBeforeInvite);
+  if(key==="messages"&&item.viewBeforeInvite!=null)
+    row.orderedChat=!!(row.orderedChat||(item.viewBeforeInvite&&item.since&&item.since>=item.started));
   if(key==="connections"){
     const cohort=item.days[item.origin];
     if(cohort) cohort.accepted=(cohort.accepted||0)+1;
@@ -84,8 +93,10 @@ export function track(user,peer,key,now=Date.now()){
 }
 export function prune(users,now){
   const from=shift(day(now),-59);
-  for(const u of users) for(const item of Object.values(u.activity||{}))
+  for(const u of users) for(const item of Object.values(u.activity||{})){
+    if(item.viewBeforeInvite!=null&&day(item.started||0)<from)delete item.viewBeforeInvite;
     for(const d of Object.keys(item.days||{})) if(d<from) delete item.days[d];
+  }
 }
 function bucket(){
   return {joined:0,senders:0,sent:0,accepted:0,pairs:0,connections:0,declines:0,withdrawals:0,ended:0,messages:0};

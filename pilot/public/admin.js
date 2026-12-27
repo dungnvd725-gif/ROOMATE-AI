@@ -627,6 +627,63 @@ function printOverview(brief){
   '<div class="rpCall">Hồ sơ đủ ba mục gồm tình trạng phòng, lời giới thiệu và ít nhất ba câu trả lời về sống chung. Báo cáo tính cả quản trị viên, loại tài khoản đã xóa.</div>')
  return '<div class="rmPrint">'+first+second+'</div>'
 }
+let flowWindow='0',flowQuality='counts'
+function journeyReport(){
+ const sets=D.usage.funnel
+ if(!sets)return {html:'',rows:[]}
+ const steps=['Đăng ký','Xem hồ sơ','Gửi lời mời','Kết nối','Gửi tin nhắn']
+ const ideas=['Thử đưa ngay vài hồ sơ phù hợp lên màn hình sau đăng ký.','Kiểm tra xem hồ sơ có nêu rõ chi phí, giờ giấc và tiêu chí phù hợp không.','Kiểm tra lời mời còn chờ và thời gian phản hồi trước khi kết luận.','Thử gợi ý lời mở đầu ngay trong cuộc trò chuyện mới.']
+ const scope='Mỗi tài khoản đăng ký trong kỳ chỉ tính một lần. Xem bất kỳ hồ sơ nào, sau đó chủ động mời, được chính người nhận đồng ý và tự gửi tin cho người đó. Không tính người chỉ nhận lời mời.'
+ const timing='Toàn kỳ tính đến hết kỳ đã chọn hoặc thời điểm tải. 7 ngày đầu tính cả ngày đăng ký và chỉ gồm người đã đủ 7 ngày trọn vẹn trong kỳ theo giờ Việt Nam.'
+ const limits='Dữ liệu cũ có thể chỉ xác định được ngày. Chế độ ước tính cho phép các bước cùng ngày. Chế độ xác nhận chỉ tính các mốc có bằng chứng thứ tự, nên có thể thấp hơn thực tế. Chưa đi tiếp có thể do đang chờ hoặc thiếu dữ liệu.'
+ const rows=[['Phễu chuyển đổi'],[scope],[timing],[limits]]
+ let panels=''
+ for(const [index,set] of sets.entries())for(const key of ['counts','confirmed']){
+   const ns=set[key],n=ns[0],mode=key==='confirmed'?'Đã xác nhận thứ tự':'Gồm ước tính theo ngày'
+   const period=index?'7 ngày đầu':'Toàn kỳ'
+   const gaps=ns.slice(1).map((v,i)=>ns[i]-v)
+   const max=Math.max(...gaps),pos=gaps.indexOf(max)
+   const ties=gaps.map((v,i)=>v===max?steps[i]+' → '+steps[i+1]:'').filter(Boolean)
+   const focus=!n?'Chưa có người đăng ký đủ điều kiện':!max?'Tất cả đã đến bước nhắn tin':ties.join(' · ')
+   const details=!n?'Thử mở rộng kỳ báo cáo.':!max?'Đối chiếu thêm với kỳ khác.':max+' người chưa đi tiếp'+(ties.length>1?' ở mỗi bước trên. ':'. ')+ideas[pos]
+   const rates=gaps.map((lost,i)=>ns[i]?lost/ns[i]:0)
+   const worst=Math.max(...rates)
+   const relative=worst?'Tỷ lệ giảm cao nhất · '+rates.map((r,i)=>r===worst?steps[i]+' → '+steps[i+1]+' ('+pct(gaps[i],ns[i])+', '+gaps[i]+'/'+ns[i]+' người)':'').filter(Boolean).join(' · '):''
+   rows.push([period,mode],[focus,details,relative],['Bước','Người','Tỷ lệ từ đăng ký','Tỷ lệ qua bước trước','Chưa đi tiếp','Tỷ lệ chưa đi tiếp','Chỉ ước tính theo ngày'])
+   const list=steps.map((label,i)=>{
+     const count=ns[i],lost=gaps[i],estimate=key==='counts'?count-set.confirmed[i]:0
+     const from=i?pct(count,ns[i-1]):'—'
+     rows.push([label,count,pct(count,n),from,lost??'—',pct(lost||0,lost==null?0:count),estimate])
+     const width=n?100*count/n:0
+     return '<li class="'+(max&&lost===max?'pinch':'')+'"><div><strong>'+(i+1)+'. '+label+'</strong><b>'+count+' người</b></div>'+
+      '<div class="flowTrack"><i style="width:'+width+'%"></i></div>'+
+      '<div><span>'+pct(count,n)+' từ đăng ký</span>'+(i?'<span>'+from+' qua bước trước</span>':'')+'</div>'+
+      (estimate?'<small>Trong đó '+estimate+' người chỉ ước tính theo ngày</small>':'')+
+      (lost!=null&&count?'<small>Chưa đi tiếp · '+lost+' người ('+pct(lost,count)+')</small>':'')+'</li>'
+   }).join('')
+   panels+='<article data-window-days="'+index+'" data-quality="'+key+'" '+(index||key!=='counts'?'hidden':'')+'>'+
+     '<div class="flowSummary"><div><small>Đăng ký → Nhắn tin</small><strong>'+pct(ns[4],n)+'</strong><span>'+ns[4]+' / '+n+' người</span></div><div><small>'+(max?'Giảm nhiều nhất theo số người':'Kết quả')+'</small><b>'+focus+'</b><span>'+details+'</span></div></div>'+
+     (relative?'<p class="flowRelative">'+relative+'</p>':'')+
+     (index?'<p>'+ (sets[0].counts[0]-n)+' người đăng ký chưa đủ 7 ngày trong kỳ.</p>':'')+
+     (n?'<ol>'+list+'</ol>':'')+'</article>'
+ }
+ const html=card('Phễu chuyển đổi người mới','<div class="rmFunnel"><div class="flowOptions"><select aria-label="Thời gian theo dõi"><option value="0">Toàn kỳ</option><option value="1">7 ngày đầu</option></select><select aria-label="Mức xác nhận"><option value="counts">Gồm ước tính theo ngày</option><option value="confirmed">Đã xác nhận thứ tự</option></select></div><div aria-live="polite">'+panels+'</div><p>'+scope+'</p><p>'+limits+'</p><details><summary>Cách tính thời gian và xuất tệp</summary><p>'+timing+' Tệp xuất gồm cả hai khoảng thời gian và hai mức xác nhận.</p></details></div>')
+ return {html,rows}
+}
+function setupJourney(){
+ const box=view.querySelector('.rmFunnel')
+ if(!box)return
+ const [period,quality]=box.querySelectorAll('select')
+ period.value=flowWindow
+ quality.value=flowQuality
+ function update(){
+   flowWindow=period.value
+   flowQuality=quality.value
+   for(const el of box.querySelectorAll('article'))el.hidden=el.dataset.windowDays!==flowWindow||el.dataset.quality!==flowQuality
+ }
+ box.onchange=update
+ update()
+}
 function adoption(){
  const {segments,activation}=D.usage
  if(!segments||!activation)return {html:'',rows:[]}
@@ -965,8 +1022,8 @@ function render(){
  const plot='<div class="columns activityPlot">'+trend.map(r=>'<div title="'+dt(r.date)+'"><span>'+r.people+'</span><div><i style="height:'+Math.round(124*r.people/peak)+'px"></i></div><small>'+dt(r.date).slice(0,5)+'</small></div>').join('')+'</div>';
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
- const adoptionReport=adoption()
- view.innerHTML=note+tiles(headStats)+adoptionReport.html+
+ const adoptionReport=adoption(),journey=journeyReport()
+ view.innerHTML=note+tiles(headStats)+journey.html+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -974,7 +1031,8 @@ function render(){
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ setupJourney()
  }else if(tab===4){
  renderReports()
  }else if(tab===5){
