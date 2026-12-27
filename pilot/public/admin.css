@@ -545,3 +545,27 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  #pastVersion{padding:8px;font-size:16px}
  .pastTop h2{font-size:20px}
 }
+
+/* Moderation overview and report queue */
+#workspace .queueHub,#workspace .queueBox{background:#fff;color:#153d38;padding:clamp(12px,2vw,22px);border:1px solid #d7e5e2;border-radius:18px;margin:16px 0;min-width:0}
+#workspace :is(.queueHub,.queueBox) h3{font-size:19px;margin:0}
+#workspace :is(.queueHub,.queueBox)>p{font-size:14px;color:#476460;margin:6px 0 16px;line-height:1.5}
+#workspace .queueHub>div,#workspace .queueFilters,#queueList article,#workspace .queueModes{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+#workspace .queueHub button{display:grid;text-align:left;gap:6px;border-radius:14px;padding:15px;background:#edf8f5;border:1px solid #cfe6de;color:#12554a;height:auto;white-space:normal;font-size:15px}
+#workspace .queueHub strong{font-size:26px;line-height:1.2}
+#workspace .queueHub small,#queueList small{display:block;font-size:13px;line-height:1.55;color:inherit}
+#workspace .queueBox :is(button,input,select){border:1px solid #ccded9;background:white;color:#17483f;min-height:44px;height:auto;min-width:0;width:100%;border-radius:12px;padding:9px;white-space:normal}
+#workspace .queueModes{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+#workspace .queueModes b{display:inline-block;padding:2px 6px;border-radius:8px;background:#739d922b}
+#workspace .queueBox button[aria-pressed=true],#workspace #queueList button{background:#11675a;color:white}
+#workspace :is(.queueHub,.queueBox) button:is(:hover,:focus-visible){outline:2px solid #359781;outline-offset:1px}
+#queueList article{grid-template-columns:1.2fr 1.5fr 1fr 110px;padding:16px 0;border-top:1px solid #deebe6;align-items:center;overflow-wrap:anywhere;font-size:14px}
+#queueList strong{display:block;margin:4px 0}
+#queueList small{color:#526966}
+.queueBadge{display:inline-block;background:#edf3fc;color:#235188;font-size:12px;border-radius:20px;padding:4px 9px}
+.queueBadge.done{color:#165a4c;background:#dff6eb}
+#workspace .queueHub button.late,.queueBadge.late{background:#fff1df;color:#8b410e;border-color:#f0cfab}
+.queueEmpty{text-align:center;padding:18px;background:#f4f8f7;border-radius:12px}
+@media(max-width:960px){#workspace .queueModes,#queueList article{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#queueList article,#workspace .queueFilters{grid-template-columns:1fr}#workspace .queueFilters :is(input,select){font-size:16px}}
+@media print{#workspace .queueHub,#workspace .queueFilters,#workspace .queueModes,#queueList button{display:none}}

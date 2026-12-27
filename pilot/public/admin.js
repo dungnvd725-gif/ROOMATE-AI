@@ -430,12 +430,12 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
  if(changing)$('#workspace').inert=true
  const data=await api('overview',{...q,open:!D&&!target},target)
  if((data.previewAdmin||'')!==target||target&&data.admins)throw Error('Không xác nhận được chế độ xem trước.')
- if(changing){tab=target&&tab!==9?tab:0;search='';state='';filters={};pageNo=0;exportRows=[];view.replaceChildren()}
+ if(changing){tab=target&&tab!==9?tab:0;search='';state='';queue=freshQueue();filters={};pageNo=0;exportRows=[];view.replaceChildren()}
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
  if(D&&JSON.stringify(D.rights)!==JSON.stringify(data.rights)){
-   dlg.close();dlg.replaceChildren();exportRows=[];search='';state=''
+   dlg.close();dlg.replaceChildren();exportRows=[];search='';state='';queue=freshQueue()
  }
  D=data;setPreviewBar();rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
  period.value=String(q.period||0);
@@ -778,6 +778,72 @@ async function requestExport(format,run){
   else if(D)$('#notice').textContent='Báo cáo vừa thay đổi. Hãy xuất lại.'
  }catch(e){$('#notice').textContent=e.message}
 }
+const freshQueue=()=>({mode:'all',reason:'',keyword:'',order:'priority'})
+let queue=freshQueue()
+const queueLabels={all:'Tất cả',open:'Đang chờ',late:'Chờ từ 24 giờ',closed:'Đã xử lý'}
+const lateFlag=f=>!f.closed&&D.s.now-f.at>=86400000
+const queueMatch=(f,key)=>key==='all'||(key==='open'&&!f.closed)||(key==='closed'&&!!f.closed)||(key==='late'&&lateFlag(f))
+function waitText(f){
+ const minutes=Math.max(0,Math.floor(((f.closed||D.s.now)-f.at)/60000))
+ if(minutes<1)return 'Dưới 1 phút'
+ if(minutes<60)return minutes+' phút'
+ const h=Math.floor(minutes/60)
+ return h<24?h+' giờ '+minutes%60+' phút':Math.floor(h/24)+' ngày '+h%24+' giờ'
+}
+function actionPanel(){
+ const items=[]
+ if(can('flags')){
+   const open=D.flags.filter(f=>!f.closed),late=open.filter(lateFlag)
+   items.push(['open',open.length,'Báo cáo đang chờ','Xem danh sách'],['late',late.length,'Đã chờ từ 24 giờ','Xem báo cáo lâu nhất'])
+ }
+ if(can('members'))items.push(['alert',D.profiles.filter(p=>p.alert).length,'Hồ sơ gửi nhiều lời mời','Từ 10 lượt hôm nay'])
+ if(!items.length)return ''
+ return '<section class="queueHub"><h3>Cần theo dõi</h3><p>Tại thời điểm tải trang · Độc lập với kỳ báo cáo</p><div>'+
+  items.map(([id,n,title,hint])=>'<button data-queue="'+id+'" class="'+(n&&id==='late'?'late':'')+'"><span>'+title+'</span><strong>'+n+'</strong><small>'+hint+' ↗</small></button>').join('')+'</div></section>'
+}
+function renderReports(){
+ const names=new Map(D.profiles.map(p=>[p.id,p.name]))
+ const plain=id=>names.get(id)||'Đã xóa'
+ const norm=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d')
+ const rows=D.flags.map((f,index)=>({f,index,needle:norm([plain(f.by),plain(f.to),f.to,f.by,f.reason].join(' '))}))
+ const reasons=[...new Set(D.flags.map(f=>f.reason))]
+ if(!reasons.includes(queue.reason))queue.reason=''
+ view.innerHTML=`<section class="queueBox"><h3>Tiếp nhận báo cáo</h3>
+ <p>Số lượng theo trạng thái của tất cả báo cáo còn lưu. Mốc 24 giờ giúp ưu tiên xem xét, không tự động xử phạt.</p>
+ <div class="queueModes" role="group" aria-label="Trạng thái báo cáo">${Object.entries(queueLabels).map(([key,label])=>'<button data-mode="'+key+'">'+label+' <b>'+rows.filter(({f})=>queueMatch(f,key)).length+'</b></button>').join('')}</div>
+ <div class="queueFilters"><input type="search" aria-label="Tìm báo cáo" placeholder="Tên, mã hồ sơ, lý do…">
+ <select aria-label="Lý do báo cáo"><option value="">Mọi lý do</option>${reasons.map(r=>'<option>'+esc(r)+'</option>').join('')}</select>
+ <select aria-label="Sắp xếp báo cáo"><option value="priority">Chờ lâu nhất trước</option><option value="new">Mới nhất trước</option><option value="old">Cũ nhất trước</option></select>
+ <button>Xóa bộ lọc</button></div>
+ <p id="queueTotal" role="status"></p><div id="queueList"></div></section>`
+ const [input,reason,order,reset]=view.querySelectorAll('.queueFilters > *')
+ const buttons=view.querySelectorAll('[data-mode]')
+ function sync(){input.value=queue.keyword;reason.value=queue.reason;order.value=queue.order;draw()}
+ function draw(){
+   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.mode===queue.mode))
+   const term=norm(queue.keyword.trim())
+   const match=rows.filter(({f,needle})=>queueMatch(f,queue.mode)&&(!queue.reason||f.reason===queue.reason)&&needle.includes(term))
+   match.sort(({f:a},{f:b})=>queue.order==='new'?b.at-a.at:queue.order==='old'?a.at-b.at:
+    Number(!!a.closed)-Number(!!b.closed)||(a.closed?b.closed-a.closed:a.at-b.at))
+   $('#queueTotal').textContent=match.length+' / '+rows.length+' báo cáo'+(match.length&&can('csv')||match.length&&can('excel')?' · Tệp xuất dùng kết quả đã lọc.':'')
+   exportRows=[['Thời điểm gửi','Người báo','Mã người báo','Hồ sơ','Mã hồ sơ','Lý do','Trạng thái','Thời gian chờ','Xử lý lúc']]
+   $('#queueList').innerHTML=match.map(({f,index})=>{
+    const state=f.closed?'Đã xử lý':lateFlag(f)?'Chờ từ 24 giờ':'Đang chờ'
+    const who=esc(plain(f.by)),target=esc(plain(f.to)),why=esc(f.reason),elapsed=waitText(f)
+    exportRows.push([time(f.at),who,f.by.slice(0,8),target,f.to.slice(0,8),why,state,elapsed,f.closed?time(f.closed):''])
+    return `<article><div><b class="queueBadge ${f.closed?'done':lateFlag(f)?'late':''}">${state}</b><strong>${why}</strong><small>${time(f.at)}</small></div>
+    <div><strong>${target} · #${esc(f.to.slice(0,8))}</strong><small>Người báo · ${who} (#${esc(f.by.slice(0,8))})</small></div>
+    <div><b>${f.closed?'Xử lý sau ':'Đã chờ '}${elapsed}</b>${f.closed?'<small>'+time(f.closed)+'</small>':''}</div>
+    <button data-flag="${index}">${f.closed||!can('resolve')?'Xem chi tiết':'Xem xét'}</button></article>`
+   }).join('')||'<p class="queueEmpty">'+(rows.length?'Không có kết quả phù hợp. Thử xóa bộ lọc.':'Chưa có báo cáo vi phạm.')+'</p>'
+ }
+ for(const b of buttons)b.onclick=()=>{queue.mode=b.dataset.mode;draw()}
+ input.oninput=()=>{queue.keyword=input.value;draw()}
+ reason.onchange=()=>{queue.reason=reason.value;draw()}
+ order.onchange=()=>{queue.order=order.value;draw()}
+ reset.onclick=()=>{queue=freshQueue();sync();input.focus()}
+ sync()
+}
 function render(){
  const available=[0,8,1,2,3,4,9,5,6,7].filter(i=>i===9?!!D.admins:can(views[i]))
  if(!available.includes(tab))tab=available[0]??-1
@@ -818,13 +884,14 @@ function render(){
  const rate=pct(c.accepted,c.sent);
  view.innerHTML=note+tiles(['joined','senders','sent','pairs'].map(k=>[dayLabels[k],c[k],delta(k)]))+
  '<div class="grid">'+card('Xu hướng kết nối',chart)+card('Tỷ lệ chấp nhận',`<div class="ring" style="--p:${c.sent?100*c.accepted/c.sent:0}%"><b>${rate}</b></div><p>${c.sent?c.accepted+' trong '+c.sent+' lời mời gửi trong kỳ được chấp nhận.':'Chưa có lời mời mới trong kỳ.'}</p>`)+'</div>'+
- tiles([['Thành viên',a.members,a.visible+' hồ sơ hiển thị'],['Có hoạt động 5 phút qua',D.growth?.recent[0]??profiles.filter(p=>p.seen&&p.seen<=s.now&&s.now-p.seen<300000).length,'Theo thao tác đã ghi'],['Đang kết nối',a.active,a.chatting+' cặp có trao đổi hai chiều'],['Cần xem xét',pending,'Báo cáo chưa xử lý']])+
+ tiles([['Thành viên',a.members,a.visible+' hồ sơ hiển thị'],['Có hoạt động 5 phút qua',D.growth?.recent[0]??profiles.filter(p=>p.seen&&p.seen<=s.now&&s.now-p.seen<300000).length,'Theo thao tác đã ghi'],['Đang kết nối',a.active,a.chatting+' cặp có trao đổi hai chiều'],...(can('flags')?[['Cần xem xét',pending,'Báo cáo chưa xử lý']]:[])])+
  '<div class="grid">'+card('Phòng hiện có',table(['Nội dung','Số lượng'],inventory))+card('Phòng theo khu vực',byArea.length?bars(byArea):'<p>Chưa có phòng hiển thị.</p>')+'</div>'+
  card('Tích lũy từ khi bật thống kê',table(['Người mời','Lời mời','Chấp nhận','Tỷ lệ','Cặp thành công','Lời mời chưa được nhận'],[[a.senders,a.invitations,a.accepted,pct(a.accepted,a.invitations),a.pairs,a.pending]]))+
  '<p>Người mời và cặp được đếm duy nhất trong kỳ. Tỷ lệ tính theo ngày gửi, cặp tính theo ngày chấp nhận. Có tính tài khoản quản trị, không gồm hồ sơ mẫu và tài khoản đã xóa.</p>';
  if(can('traffic'))view.insertAdjacentHTML('beforeend',trafficPanel(true))
  const brief=executive()
  view.innerHTML=printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
+ view.querySelector('.qbFour')?.insertAdjacentHTML('afterend',actionPanel())
  view.querySelectorAll('[data-tab]').forEach(btn=>{if(!available.includes(+btn.dataset.tab))btn.remove()})
  exportRows=[...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
@@ -882,9 +949,7 @@ function render(){
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
  exportRows=[['Kỳ',s.from,s.today],...headStats,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  }else if(tab===4){
- const head=['Thời gian','Người báo','Hồ sơ','Lý do','Trạng thái'];
- const rows=flags.sort((a,b)=>Number(!!a.closed)-Number(!!b.closed)||b.at-a.at).map((f,i)=>[time(f.at),name(f.by),name(f.to),esc(f.reason),f.closed?'Đã xử lý':`<button data-flag="${i}">Xem xét</button>`]);
- view.innerHTML=card(pending+' báo cáo đang chờ',table(head,rows));exportRows=[head,...rows.map((r,i)=>[...r.slice(0,4),flags[i].closed?'Đã xử lý':'Chờ'])];
+ renderReports()
  }else if(tab===5){
  const head=['Thời gian','Thao tác','Hồ sơ','Lý do','Quản trị viên'];
  const rows=D.audit.sort((a,b)=>b.at-a.at).map(a=>[time(a.at),op[a.op],name(a.to),esc(a.reason),String(a.actor).startsWith('operator')?'Quản trị viên · '+esc(a.actor.slice(-6)):name(a.actor)]);
@@ -910,7 +975,7 @@ function inspect(id,f){
  dlg.innerHTML='<button id="close">Đóng ×</button><h2>'+name(id)+'</h2><p>#'+id.slice(0,8)+' / '+p.state+'</p>'+
  (D.previewAdmin?'<p class="pvTip" role="status">Xem trước · '+esc(D.previewAdmin)+' · Chỉ đọc</p>':'')+
  (p.protected?'<p>Tài khoản được bảo vệ.</p>':'')+
- (f?'<p>Báo cáo từ '+name(f.by)+'</p><p>'+esc(f.reason)+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
+ (f?'<p>Báo cáo từ '+name(f.by)+' · '+time(f.at)+'</p><p>'+esc(f.reason)+'</p><p>'+(f.closed?'Đã xử lý lúc '+time(f.closed):'Đã chờ '+waitText(f))+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
  (can('history')?'<h3>Lịch sử hoạt động</h3>'+table(['Ngày','Thao tác khác','Lọc','Homie AI'],(p.history||[]).map(([d,...v])=>[dt(d),...v])):'')+
  (id===D.self||p.protected||![visibility,invites,action].some(can)?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
  dlg.showModal();$('#close').onclick=()=>dlg.close();
@@ -926,7 +991,7 @@ function inspect(id,f){
   await load()
  }
  for(const [id,key] of [['visibility',visibility],['limit',invites],['lock',action],['resolve','resolve']])if(!can(key))$('#'+id)?.remove()
- if(id===D.self||p.protected)$('#resolve')?.remove()
+ if(id===D.self||p.protected||f?.closed)$('#resolve')?.remove()
  if($('#resolve'))$('#resolve').onclick=()=>submit('resolve');
  if($('#visibility'))$('#visibility').onclick=()=>submit(visibility)
  if($('#limit'))$('#limit').onclick=()=>submit(invites)
@@ -934,6 +999,11 @@ function inspect(id,f){
 }
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b||!D)return;
+ if(b.dataset.queue){
+  if(b.dataset.queue==='alert'){search='';state='Cần xem xét';tab=1}
+  else{queue={...freshQueue(),mode:b.dataset.queue};tab=4}
+  render();view.scrollIntoView({block:'start'});return
+ }
  if(b.dataset.window&&['1','2','7','14'].includes(b.dataset.window)){
    const day=n=>new Date(Date.parse(adminDate(D.s.now))-86400000*n).toISOString().slice(0,10)
    load({from:day(+b.dataset.window),until:day(1)})

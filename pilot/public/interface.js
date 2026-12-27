@@ -201,7 +201,28 @@ function threadSearch(){
  find(false)
  new MutationObserver(()=>{if(!bar.hidden)find(false)}).observe(thread,{childList:true})
 }
+function filterShortcuts(){
+ const form=main.querySelector('#filters')
+ if(!form||form.querySelector('.rmFilterJumps'))return
+ const groups=form.querySelectorAll('fieldset')
+ const results=form.querySelector('[data-a="goMatches"]')
+ if(groups.length!==3||!results)return
+ const links=document.createElement('div')
+ links.className='rmFilterJumps'
+ links.setAttribute('role','group')
+ links.setAttribute('aria-label','Đi nhanh đến nhóm bộ lọc')
+ groups.forEach((group,i)=>{
+   links.append(button(['Khu vực và giá','Nếp sống','Ưu tiên khác'][i],()=>{
+    group.tabIndex=-1
+    group.focus({preventScroll:true})
+    group.scrollIntoView({block:'start'})
+   }))
+ })
+ links.append(button(results.textContent.trim(),()=>results.click()))
+ form.prepend(links)
+}
 function refresh(){
+ filterShortcuts()
  threadSearch()
  quickNavigation()
  pagingAndMessages()
