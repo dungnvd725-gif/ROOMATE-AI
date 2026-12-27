@@ -231,6 +231,26 @@ function refresh(){
  mail()
  const heading=main.querySelector('.resultsList h2:has(.rmTotal)')
  const phrase=main.querySelector('#phrase')
+ if(heading&&!main.querySelector('.rmTalkIdeas')&&!main.querySelector('.resultsList .noResults')){
+   const ideas=document.createElement('details')
+   ideas.className='rmTalkIdeas'
+   ideas.innerHTML='<summary>Chưa biết mở lời thế nào?</summary><p>Chọn một câu để sao chép rồi chỉnh lại khi nhắn tin.</p>'
+   const status=document.createElement('p')
+   status.setAttribute('role','status')
+   for(const line of [
+     'Chào bạn, mình đang tìm người ở ghép. Bạn dự tính chi bao nhiêu mỗi tháng nếu tính cả điện, nước và phí dịch vụ?',
+     'Bạn thường ngủ lúc mấy giờ? Nếu một trong hai cần học hoặc làm việc khuya thì mình sắp xếp thế nào cho tiện nhỉ?',
+     'Nếu ở cùng nhau, bạn thích chia lịch dọn phòng theo tuần hay mỗi người phụ trách một việc?'
+   ]){
+     const item=button(line,async()=>{
+       try{await navigator.clipboard.writeText(line);status.textContent='Đã sao chép. Bạn có thể sửa câu này trước khi gửi.'}
+       catch{const range=document.createRange();range.selectNodeContents(item);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);status.textContent='Hãy chọn Sao chép để lưu câu vừa chọn.'}
+     })
+     ideas.append(item)
+   }
+   ideas.append(status)
+   heading.after(ideas)
+ }
  if(heading&&phrase&&phrase.getClientRects().length&&!heading.querySelector('.rmRefine')){
    const refine=button('Sửa tìm kiếm',()=>focusSearch(phrase))
    refine.className='rmRefine'

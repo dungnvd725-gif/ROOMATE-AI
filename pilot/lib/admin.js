@@ -66,6 +66,10 @@ export function overview(users,me,b,now,check){
     cohorts:[1,7,14].map(day=>({day,eligible:0,returned:0,waiting:0})),
     pending:[0,0,0], unknownWait:0
   };
+  // Aggregate day-level signals without exposing identifiers or storing additional events.
+  const segment=()=>({base:0,search:0,view:0,invite:0,accepted:0,message:0,repeat:0,viewInvite:0,sameDay:0});
+  const segments=usage.segments=[segment(),segment(),segment()];
+  const windows=usage.activation=[3,7].map(days=>({days,waiting:0,eligible:0,view:0,invite:0,returning:0}));
   const daily=new Map(usage.days.map(row=>[row.date,row]));
   let searches=0,assistant=0,active=0,returning=0;
   const ids=new Map(users.map(u=>[u.id,u]));
@@ -111,7 +115,26 @@ export function overview(users,me,b,now,check){
       if(since<date(now-59*86400000)||since<s.launch) usage.windows[i]=null;
       else if(history.some(([key])=>key>=since&&key<=s.today)) usage.windows[i]++;
     }
-    if(Object.values(u.activity||{}).some(item=>Object.entries(item.days||{}).some(([key,r])=>daily.has(key)&&r.accepted)))usage.sendersMatched++;
+    const invites=new Set();
+    let matched=false;
+    for(const item of Object.values(u.activity||{})){
+      for(const [day,row] of Object.entries(item.days||{})){
+        if(!daily.has(day))continue;
+        if(row.sent)invites.add(day);
+        if(row.accepted)matched=true;
+      }
+    }
+    if(matched)usage.sendersMatched++;
+    const joined=u.joinedAt>0&&u.joinedAt<=now?date(u.joinedAt):null;
+    if(daily.has(joined))for(const w of windows){
+      const end=date(u.joinedAt+(w.days-1)*86400000);
+      if(end>s.today||end>=date(now)){w.waiting++;continue}
+      w.eligible++;
+      const first=history.filter(([day])=>day>=joined&&day<=end);
+      if(first.some(([,d])=>d.features?.profile))w.view++;
+      if([...invites].some(day=>day>=joined&&day<=end))w.invite++;
+      if(first.some(([day])=>day>joined))w.returning++;
+    }
     const activeHours=new Set();
     let count=0;
     for(const [key,d] of history) if(key>=s.from&&key<=s.today){
@@ -129,9 +152,23 @@ export function overview(users,me,b,now,check){
       count++;add(hours,d.hours);add(areas,d.areas);add(filters,d.filters);
       searches+=d.search||0;assistant+=d.assistant||0;
     }
+    const viewed=used.has('profile'),sentInPeriod=invites.size>0;
+    const sameDay=viewed&&[...invites].some(day=>u.usage[day]?.features?.profile);
+    if(count||sentInPeriod)for(const group of [segments[0],daily.has(joined)?segments[1]:joined&&joined<s.from?segments[2]:null]){
+      if(!group)continue;
+      group.base++;
+      if(used.has('search'))group.search++;
+      if(viewed)group.view++;
+      if(sentInPeriod)group.invite++;
+      if(sentInPeriod&&matched)group.accepted++;
+      if(used.has('message'))group.message++;
+      if(count>1)group.repeat++;
+      if(viewed&&sentInPeriod)group.viewInvite++;
+      if(sameDay)group.sameDay++;
+    }
     if(used.has('profile')){
       if(used.has('search'))usage.overlap[0]++;
-      if(Object.values(u.activity||{}).some(item=>Object.entries(item.days||{}).some(([key,r])=>daily.has(key)&&r.sent)))usage.overlap[1]++;
+      if(sentInPeriod)usage.overlap[1]++;
     }
     if(used.has('inbox')&&used.has('message'))usage.overlap[2]++;
     if(used.has('district')&&used.has('map'))usage.overlap[3]++;

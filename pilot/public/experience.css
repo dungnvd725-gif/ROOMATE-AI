@@ -41,3 +41,9 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
  #filters fieldset{scroll-margin-top:110px}
  #filters fieldset:focus-visible{outline:2px solid #218c78;outline-offset:2px}
 }
+
+.resultsList .rmTalkIdeas{grid-column:1/-1;min-width:0;border:1px solid #cde5dd;border-radius:16px;background:#f3faf7;color:#164d43;padding:0 14px;margin:8px 0 16px;text-align:left}
+.resultsList .rmTalkIdeas summary{cursor:pointer;line-height:1.5;padding:12px 0;font-weight:650;font-size:15px}
+.resultsList .rmTalkIdeas button{display:block;width:100%;white-space:normal;height:auto;min-height:44px;padding:12px 14px;background:white;color:#1c493f;border:1px solid #d3e7df;border-radius:12px;font-size:15px;line-height:1.55;margin:8px 0;text-align:left;user-select:text}
+.resultsList .rmTalkIdeas button:hover{border-color:#1c8670}
+.resultsList .rmTalkIdeas p{font-size:14px;color:#375c53;margin:0 0 12px}

@@ -461,7 +461,7 @@ titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
 function trafficPanel(compact){
  const t=D.traffic
- if(!t)return card('Lượt truy cập','<p>Chưa tải được thống kê. Hãy thử Làm mới.</p>')
+ if(!Array.isArray(t?.rows))return card('Lượt truy cập','<p>Chưa tải được thống kê. Hãy thử Làm mới.</p>')
  const rows=t.rows.filter(r=>r.opens)
  if(!rows.length)return card('Lượt truy cập','<p>Chưa có lượt mở đồng ý thống kê trong kỳ. Số đăng ký thực tế nằm ở Tổng quan.</p>')
  const sum=k=>rows.reduce((a,r)=>a+r[k],0)
@@ -626,6 +626,32 @@ function printOverview(brief){
   '<p>Tối đa 5 khu vực, xếp theo lượt tìm trong kỳ rồi đến số hồ sơ. Một người có thể tìm nhiều lần. Hồ sơ, phòng và chỗ trống phản ánh thời điểm tải báo cáo.</p>'+
   '<div class="rpCall">Hồ sơ đủ ba mục gồm tình trạng phòng, lời giới thiệu và ít nhất ba câu trả lời về sống chung. Báo cáo tính cả quản trị viên, loại tài khoản đã xóa.</div>')
  return '<div class="rmPrint">'+first+second+'</div>'
+}
+function adoption(){
+ const {segments,activation}=D.usage
+ if(!segments||!activation)return {html:'',rows:[]}
+ const labels=['Tất cả','Mới trong kỳ','Đã tham gia trước kỳ']
+ const metrics=[['Tìm và lọc','search'],['Xem hồ sơ','view'],['Gửi lời mời','invite'],['Gửi tin nhắn','message'],['Hoạt động từ 2 ngày','repeat'],['Cũng gửi lời mời','viewInvite','view'],['Xem và mời cùng ngày','sameDay','view'],['Có lời mời được đồng ý','accepted','invite']]
+ const breakdown=metrics.map(([title,key,den='base'])=>[title,...segments.map(g=>[g[key],g[den],pct(g[key],g[den])])])
+ const total=segments[0],unknown=total.base-segments[1].base-segments[2].base
+ const explain='Mỗi tài khoản có hoạt động hoặc gửi lời mời trong kỳ được tính một lần. '+(unknown?'Có '+unknown+' tài khoản chỉ tính trong tổng do thiếu ngày tham gia hợp lệ. ':'')+'Năm dòng đầu tính trên từng nhóm. Hai dòng tiếp tính trên người xem hồ sơ. Dòng cuối tính trên người gửi lời mời, kể cả khi được đồng ý sau kỳ báo cáo.'
+ const note='Các hành động có thể khác đối tượng và không xác định thứ tự. Mẫu nhỏ chỉ dùng để đặt giả thuyết.'
+ const cells=breakdown.map(([title,...groups])=>'<div><strong>'+title+'</strong>'+groups.map(([n,d,rate],i)=>
+   '<div><small>'+labels[i]+'</small><b>'+rate+'</b><progress aria-label="'+title+' · '+labels[i]+'" max="'+(d||1)+'" value="'+n+'"></progress><span>'+n+' / '+d+'</span></div>').join('')+'</div>').join('')
+ const tips=[
+  [total.view-total.viewInvite,'người xem hồ sơ chưa gửi lời mời','Thử đưa điểm hợp nhau và một câu hỏi gợi ý lên đầu hồ sơ. Theo dõi tỷ lệ người xem cũng gửi lời mời.'],
+  [total.invite-total.accepted,'người gửi chưa có lời mời được đồng ý','Kiểm tra thời gian chờ phản hồi trước khi thử ưu tiên hồ sơ mới hoạt động. So sánh tỷ lệ được đồng ý sau cùng thời gian chờ.']
+ ].sort((a,b)=>b[0]-a[0])
+ const [gap,what,tip]=tips[0]
+ const focus=!total.view&&!total.invite?'Chưa ghi nhận lượt xem hồ sơ hoặc lời mời trong kỳ':gap?gap+' '+what:'Chưa thấy khoảng trống giữa xem hồ sơ, gửi lời mời và được đồng ý'
+ const suggestion=gap?tip:'Kiểm tra thêm bằng một kỳ dài hơn và phỏng vấn người dùng trước khi thay đổi sản phẩm.'
+ const early='Chỉ xét người đăng ký trong kỳ, từ ngày đăng ký đến hết ngày thứ 3 hoặc 7 theo giờ Việt Nam. Cần đủ ngày trọn vẹn trong kỳ. Hoạt động sau ngày đầu là có thao tác vào ít nhất một ngày tiếp theo trong khoảng đó. Hai nhóm có thể khác quy mô.'
+ const cards=activation.map(w=>'<div><strong>'+w.days+' ngày đầu</strong><p>'+w.eligible+' đủ thời gian · '+w.waiting+' chưa đủ</p>'+
+ (w.eligible?[['Xem hồ sơ',w.view],['Gửi lời mời',w.invite],['Hoạt động sau ngày đầu',w.returning]].map(([t,n])=>'<div><span>'+t+'</span><b>'+pct(n,w.eligible)+' <small>('+n+'/'+w.eligible+')</small></b></div>').join(''):'<p>Chưa đủ dữ liệu. Thử mở rộng kỳ báo cáo.</p>')+'</div>').join('')
+ const html=card('Hành vi theo thời điểm tham gia','<aside class="rmInsight"><small>Gợi ý thử nghiệm · Toàn kỳ</small><strong>'+focus+'</strong><p>'+suggestion+'</p></aside><p>'+explain+'</p><div class="rmSegments">'+cells+'</div><p>'+note+'</p>')+
+ card('Những ngày đầu sau đăng ký','<div class="rmEarly">'+cards+'</div><p>'+early+'</p>')
+ const rows=[['Gợi ý',focus,suggestion],[explain],[note],['Hành vi',...labels.flatMap(l=>[l,'Mẫu số','Tỷ lệ'])],...breakdown.map(([title,...parts])=>[title,...parts.flat()]),[early],['Số ngày đầu','Đủ thời gian','Chưa đủ','Xem hồ sơ','Tỷ lệ xem','Gửi mời','Tỷ lệ mời','Hoạt động sau ngày đầu','Tỷ lệ hoạt động sau ngày đầu'],...activation.map(w=>[w.days,w.eligible,w.waiting,w.view,pct(w.view,w.eligible),w.invite,pct(w.invite,w.eligible),w.returning,pct(w.returning,w.eligible)])]
+ return {html,rows}
 }
 function behavior(){
  const {features,overlap}=D.usage
@@ -939,7 +965,8 @@ function render(){
  const plot='<div class="columns activityPlot">'+trend.map(r=>'<div title="'+dt(r.date)+'"><span>'+r.people+'</span><div><i style="height:'+Math.round(124*r.people/peak)+'px"></i></div><small>'+dt(r.date).slice(0,5)+'</small></div>').join('')+'</div>';
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
- view.innerHTML=note+tiles(headStats)+
+ const adoptionReport=adoption()
+ view.innerHTML=note+tiles(headStats)+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -947,7 +974,7 @@ function render(){
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  }else if(tab===4){
  renderReports()
  }else if(tab===5){
