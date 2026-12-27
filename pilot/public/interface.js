@@ -76,7 +76,21 @@ function mail(){
  watcher.observe(list,{childList:true})
  update()
 }
+function enhanceSearch(){
+ for(const input of main.querySelectorAll('#rmThreadFind,#hubSearch')){
+   if(input.dataset.hasClear)continue
+   input.dataset.hasClear='1'
+   const clear=button('Xóa tìm kiếm',()=>{
+     input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()
+   })
+   clear.className='rmClearQuery'
+   const update=()=>{clear.hidden=!input.value}
+   input.addEventListener('input',update)
+   input.parentElement.after(clear);update()
+ }
+}
 function refresh(){
+ enhanceSearch()
  sections()
  mail()
  const heading=main.querySelector('.resultsList h2:has(.rmTotal)')
@@ -137,6 +151,11 @@ function connectivity(){
  network.textContent=navigator.onLine?'Đã có mạng. Hãy thử lại thao tác vừa rồi.':'Đang ngoại tuyến. Hãy giữ trang mở nếu bạn chưa lưu.'
  if(navigator.onLine)onlineTimer=setTimeout(()=>network.hidden=true,5000)
 }
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!dialog.open&&!e.isComposing&&e.target.matches('#rmThreadFind,#hubSearch')&&e.target.value){
+   e.preventDefault();e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+})
 if(!navigator.onLine)connectivity()
 window.addEventListener('offline',connectivity)
 window.addEventListener('online',connectivity)

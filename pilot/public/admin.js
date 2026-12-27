@@ -1,3 +1,4 @@
+import {groups,rules,keys,views} from './permissions.js'
 import {duration,waits} from './duration.js'
 import {fields} from './model.js';
 const $=q=>document.querySelector(q),view=$('#view'),dlg=$('dialog'),range=$('#range'),[period,start,end]=range.elements;
@@ -26,6 +27,65 @@ async function api(action,data){
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
  const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tải báo cáo');return d
 }
+const can=k=>!!D?.admins||!!D?.rights?.includes(k)
+function editPermissions(entry){
+ const {email,permissions,revision}=entry
+ const presets=[
+  ['Chỉ báo cáo',['summary','behavior','traffic']],
+  ['Hỗ trợ thành viên',['members','flags','resolve']],
+  ['Kiểm duyệt',['members','history','flags','audit','resolve','hide','restore','limit','allow']],
+  ['Tạm dừng',[]]
+ ]
+ dlg.innerHTML=`<div class="grantEditor"><button type="button" id="goBack">← Quay lại</button>
+ <h2>Phân quyền</h2><strong>${esc(email)}</strong>
+ <p>Chọn mẫu để thay thế các lựa chọn bên dưới, sau đó chỉnh từng quyền và lưu.</p>
+ <div class="grantSets">${presets.map(([label],i)=>'<button data-set="'+i+'">'+label+'</button>').join('')}</div>
+ <form id="grants">${groups.map(([label,items])=>'<fieldset><legend>'+label+'</legend>'+
+ items.map(([key,title,parent])=>'<label><input type="checkbox" value="'+key+'"><span>'+title+(parent?'<small>Cần quyền '+rules.find(([k])=>k===parent)[1].toLowerCase()+'</small>':'')+'</span></label>').join('')+'</fieldset>').join('')}
+ <p>Quyền xuất chỉ áp dụng cho nút tải và in trên website. Người xem vẫn có thể sao chép nội dung đã hiển thị.</p>
+ <div class="grantSave"><span role="status"></span><button>Lưu quyền</button></div></form></div>`
+ dlg.scrollTop=0
+ const form=$('#grants'),status=form.querySelector('[role=status]'),save=form.querySelector('button')
+ const inputs=[...form.querySelectorAll('input')]
+ const selected=()=>inputs.filter(x=>x.checked).map(x=>x.value)
+ const set=list=>{
+  inputs.forEach(x=>x.checked=list.includes(x.value))
+  const diff=keys.filter(k=>list.includes(k)!==permissions.includes(k))
+  save.disabled=!diff.length
+  status.textContent=(list.length?list.length+' / '+keys.length+' quyền':'Tạm dừng mọi quyền')+(diff.length?' · '+diff.length+' thay đổi':'')
+ }
+ set(permissions)
+ $('#goBack').onclick=rolesButton.onclick
+ dlg.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>set(presets[b.dataset.set][1]))
+ form.onchange=e=>{
+   const chosen=new Set(selected())
+   if(e.target.checked){
+     for(const [k,,parent] of [...rules].reverse())if(parent&&chosen.has(k))chosen.add(parent)
+   }else{
+     for(const [k,,parent] of rules)if(parent&&!chosen.has(parent))chosen.delete(k)
+   }
+   if(!views.some(k=>chosen.has(k))){
+     if(e.target.checked)chosen.add('summary')
+     else chosen.clear()
+   }
+   set([...chosen])
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const list=selected()
+  const changes=rules.filter(([k])=>permissions.includes(k)!==list.includes(k)).map(([k,title])=>(list.includes(k)?'+ ':'− ')+title)
+  if(save.disabled||!confirm('Lưu thay đổi cho '+email+'?\\n\\n'+changes.join('\\n')))return
+  save.disabled=true;status.textContent='Đang lưu…'
+  const back=$('#goBack');back.disabled=true
+  try{
+    const result=await api('roles',{op:'permissions',email,revision,permissions:list})
+    if(!D)return
+    Object.assign(D,result)
+    if(form.isConnected&&dlg.open){rolesButton.onclick();$('#roleStatus').textContent='Đã lưu quyền cho '+email}
+    if(tab===9)showJournal()
+  }catch(err){status.textContent=err.message;save.disabled=false;back.disabled=false}
+ }
+}
 const rolesButton=document.createElement('button')
 rolesButton.textContent='Quản trị viên'
 rolesButton.hidden=true
@@ -33,7 +93,7 @@ $('#sync').before(rolesButton)
 rolesButton.onclick=()=>{
  if(!D?.admins)return
  dlg.innerHTML=`<button id="close">Đóng ×</button><h2>Quản trị viên</h2>
- <p><strong>Bạn là chủ sở hữu</strong><br>Chỉ bạn có thể thêm và gỡ quyền quản trị.</p>
+ <p><strong>Bạn là chủ sở hữu</strong><br>Chỉ bạn có thể thêm, gỡ và phân quyền. Người mới chỉ được xem báo cáo tổng hợp.</p>
  <form id="accessForm"><label for="adminEmail">Email đăng nhập Google</label>
  <input id="adminEmail" autocomplete="off" type="email" maxlength="254" required placeholder="ten@gmail.com">
  <button>Thêm quản trị viên</button></form>
@@ -58,19 +118,28 @@ rolesButton.onclick=()=>{
        dlg.close();filters={actor:email};pageNo=0;tab=9;render()
        view.scrollIntoView({block:'start'})
      }
+     const entry=D.grants?.find(g=>g.email===email)
+     if(entry){
+       const edit=document.createElement('button')
+       edit.className='editGrant'
+       edit.textContent='Phân quyền · '+entry.permissions.length+'/'+keys.length
+       edit.onclick=()=>editPermissions(entry)
+       const who=document.createElement('strong')
+       who.textContent=email;row.replaceChildren(who,edit)
+     }
      row.append(history,remove)
      list.append(row)
    }
  }
  let saving=false
  async function update(op,email){
-   if(saving||!confirm((op==='add'?'Cấp quyền xem báo cáo và quản lý thành viên cho ':'Gỡ quyền quản trị của ')+email+'?'))return
+   if(saving||!confirm((op==='add'?'Cấp quyền chỉ xem báo cáo tổng hợp cho ':'Gỡ quyền quản trị của ')+email+'?'))return
    saving=true
    status.textContent='Đang lưu…'
    try{
      const result=await api('roles',{op,email})
      if(!D)return
-     D.admins=result.admins
+     Object.assign(D,result)
      if(!status.isConnected)return
      draw()
      if(op==='add')form.reset()
@@ -80,7 +149,8 @@ rolesButton.onclick=()=>{
  }
  form.onsubmit=e=>{e.preventDefault();update('add',field.value.trim().toLowerCase())}
  draw()
- dlg.showModal()
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
 }
 let nextQuery=null,interval=60,receivedAt=0,lastTry=0
 const rateSelect=document.createElement('select')
@@ -102,6 +172,9 @@ async function load(q=query,auto=false){
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
+ if(D&&JSON.stringify(D.rights)!==JSON.stringify(data.rights)){
+   dlg.close();dlg.replaceChildren();exportRows=[];search='';state=''
+ }
  D=data;rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
  period.value=String(q.period||0);
  const s=D.s;
@@ -364,8 +437,8 @@ function executive(){
 titles[5]='Kiểm duyệt'
 titles.push('Nhật ký quản trị')
 symbols.push('M4 4h16v16H4zM8 8h8M8 12h8M8 16h4')
-const actions={...op,login:'Đăng nhập Google',logout:'Đăng xuất',delete:'Xóa tài khoản cá nhân',dashboard:'Mở trang quản trị',archive:'Xem bản sao báo cáo',grant:'Cấp quyền',revoke:'Gỡ quyền',denied:'Đổi quyền bị từ chối',csv:'Yêu cầu CSV',excel:'Yêu cầu Excel',print:'Yêu cầu in / PDF',backupCsv:'Yêu cầu CSV bản sao'}
-const category=k=>['grant','revoke','denied'].includes(k)?'Phân quyền':Object.hasOwn(op,k)?'Kiểm duyệt':['login','logout','delete'].includes(k)?'Tài khoản':'Báo cáo'
+const actions={...op,permissions:'Thay đổi quyền',login:'Đăng nhập Google',logout:'Đăng xuất',delete:'Xóa tài khoản cá nhân',dashboard:'Mở trang quản trị',archive:'Xem bản sao báo cáo',grant:'Cấp quyền',revoke:'Gỡ quyền',denied:'Đổi quyền bị từ chối',csv:'Yêu cầu CSV',excel:'Yêu cầu Excel',print:'Yêu cầu in / PDF',backupCsv:'Yêu cầu CSV bản sao'}
+const category=k=>['grant','revoke','denied','permissions'].includes(k)?'Phân quyền':Object.hasOwn(op,k)?'Kiểm duyệt':['login','logout','delete'].includes(k)?'Tài khoản':'Báo cáo'
 const actorName=a=>a==='owner'?'Chủ sở hữu':a
 let filters={},pageNo=0
 async function showJournal(){
@@ -435,11 +508,14 @@ async function requestExport(format,run){
  }catch(e){$('#notice').textContent=e.message}
 }
 function render(){
- if(tab===9&&!D.admins)tab=0
+ const available=[0,8,1,2,3,4,9,5,6,7].filter(i=>i===9?!!D.admins:can(views[i]))
+ if(!available.includes(tab))tab=available[0]??-1
+ for(const key of ['excel','csv','print'])$('#'+key).hidden=!can(key)
+ $('#backup').hidden=!can('archives')
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
  const pending=flags.filter(f=>!f.closed).length;
- $('nav').innerHTML=[0,8,1,2,3,4,...(D.admins?[9]:[]),5,6,7].map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
- $('h1').textContent=titles[tab];range.hidden=![0,3,6,7,8].includes(tab);
+ $('nav').innerHTML=available.map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
+ $('h1').textContent=titles[tab]||'Quyền truy cập';range.hidden=![0,3,6,7,8].includes(tab);
  let jump=$('#adminJump')
  if(!jump){
    jump=document.createElement('select');jump.id='adminJump'
@@ -448,6 +524,10 @@ function render(){
    jump.onchange=()=>$('nav [data-tab="'+jump.value+'"]')?.click()
  }
  jump.replaceChildren(...Array.from($('nav').children,b=>new Option(b.textContent,b.dataset.tab)))
+ jump.hidden=tab<0
+ if(tab<0){
+  exportRows=[];view.innerHTML=card('Quyền quản trị đang tạm dừng','<p>Liên hệ chủ sở hữu để được cấp quyền. Bạn vẫn có thể quay lại website.</p>');return
+ }
  jump.value=String(tab)
  const days=[['Ngày',...Object.values(dayLabels)],...s.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])];
  exportRows=days;
@@ -471,9 +551,10 @@ function render(){
  '<div class="grid">'+card('Phòng hiện có',table(['Nội dung','Số lượng'],inventory))+card('Phòng theo khu vực',byArea.length?bars(byArea):'<p>Chưa có phòng hiển thị.</p>')+'</div>'+
  card('Tích lũy từ khi bật thống kê',table(['Người mời','Lời mời','Chấp nhận','Tỷ lệ','Cặp thành công','Lời mời chưa được nhận'],[[a.senders,a.invitations,a.accepted,pct(a.accepted,a.invitations),a.pairs,a.pending]]))+
  '<p>Người mời và cặp được đếm duy nhất trong kỳ. Tỷ lệ tính theo ngày gửi, cặp tính theo ngày chấp nhận. Có tính tài khoản quản trị, không gồm hồ sơ mẫu và tài khoản đã xóa.</p>';
- view.insertAdjacentHTML('beforeend',trafficPanel(true))
+ if(can('traffic'))view.insertAdjacentHTML('beforeend',trafficPanel(true))
  const brief=executive()
  view.innerHTML=printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
+ view.querySelectorAll('[data-tab]').forEach(btn=>{if(!available.includes(+btn.dataset.tab))btn.remove()})
  exportRows=[...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
@@ -557,8 +638,8 @@ function inspect(id,f){
  const action=p.state==='Đã khóa'?'unlock':'lock';
  dlg.innerHTML='<button id="close">Đóng ×</button><h2>'+name(id)+'</h2><p>#'+id.slice(0,8)+' / '+p.state+'</p>'+
  (f?'<p>Báo cáo từ '+name(f.by)+'</p><p>'+esc(f.reason)+'</p><button id="resolve">Đánh dấu đã xử lý</button>':'')+
- '<h3>Lịch sử hoạt động</h3>'+table(['Ngày','Thao tác khác','Lọc','Homie AI'],p.history.map(([d,...v])=>[dt(d),...v]))+
- (id===D.self?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
+ (can('history')?'<h3>Lịch sử hoạt động</h3>'+table(['Ngày','Thao tác khác','Lọc','Homie AI'],(p.history||[]).map(([d,...v])=>[dt(d),...v])):'')+
+ (id===D.self||![visibility,invites,action].some(can)?'':'<h3>Quản lý tài khoản</h3><select id="reason" aria-label="Lý do"><option value="">Chọn lý do</option>'+[...D.reasons,...(p.adminHidden||p.inviteLimited?['Đã xác minh']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select><p>Ẩn hồ sơ sẽ tạm dừng cả trò chuyện và xem phòng. Gỡ ẩn vẫn giữ lựa chọn riêng tư của thành viên.</p><div class="modTools"><button id="visibility">'+op[visibility]+'</button><button id="limit">'+op[invites]+'</button></div><button id="lock">'+op[action]+' tài khoản</button>')+'<p id="feedback" role="alert"></p>';
  dlg.showModal();$('#close').onclick=()=>dlg.close();
  async function submit(type){
   const reason=$('#reason')?.value;
@@ -570,7 +651,8 @@ function inspect(id,f){
   finally{busy=false}
   await load()
  }
- if(f)$('#resolve').onclick=()=>submit('resolve');
+ for(const [id,key] of [['visibility',visibility],['limit',invites],['lock',action],['resolve','resolve']])if(!can(key))$('#'+id)?.remove()
+ if($('#resolve'))$('#resolve').onclick=()=>submit('resolve');
  if($('#visibility'))$('#visibility').onclick=()=>submit(visibility)
  if($('#limit'))$('#limit').onclick=()=>submit(invites)
  if($('#lock'))$('#lock').onclick=()=>submit(action);
@@ -597,6 +679,7 @@ $('#backup').onclick=async()=>{
     const {items}=await api('archives',{});
     dlg.innerHTML='<button id="close">Đóng ×</button><h2>Bản sao báo cáo</h2><p>Tự lưu khi có thay đổi hoặc mở báo cáo, cách nhau ít nhất 6 giờ. Giữ tối đa 28 bản. Mỗi bản gồm số tổng hợp tại thời điểm lưu và hoạt động tối đa 30 ngày.</p>'+table(['Thời điểm','Tài khoản','Cặp hiện tại','Tải về'],items.map((x,i)=>[time(x.at),x.all.members,x.all.active,'<button data-copy="'+i+'">CSV</button>']));
     dlg.showModal();$('#close').onclick=()=>dlg.close();
+    if(!can('csv'))dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.remove())
     dlg.querySelectorAll('[data-copy]').forEach(btn=>btn.onclick=()=>{
       const x=items[btn.dataset.copy];
       requestExport('backupCsv',()=>download([['Thời điểm',time(x.at)],['Thành viên',x.all.members],['Hiển thị',x.all.visible],['Lời mời tích lũy',x.all.invitations],['Người mời',x.all.senders],['Chấp nhận',x.all.accepted],['Cặp tích lũy',x.all.pairs],['Đang kết nối',x.all.active],['Chat hai chiều',x.all.chatting],['Chờ',x.all.pending],[],['Ngày',...Object.values(dayLabels)],...x.daily.map(r=>[dt(r.date),...Object.keys(dayLabels).map(k=>r[k])])],'Ban-sao-'+x.at));

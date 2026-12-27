@@ -1,3 +1,4 @@
+import {rules,views,validRules,effective} from '../public/permissions.js'
 import {initialRoles,authorize,hasAccess,changeRoles,protectTarget} from '../lib/access.js'
 import {changeDuo,duoView,sweepDuos} from '../lib/duo.js'
 import {withMemberWrite,avatarMembers} from '../lib/backend.js';
@@ -329,6 +330,10 @@ export async function run(req, res, path) {
         entries.unshift({at:now,actor,op,target,reason});
         await put(logPath,JSON.stringify(entries.slice(0,2000)),{ifMatch:version});
       }
+      const settings=()=>({
+        admins:roles.members.map(m=>m.email),
+        grants:roles.members.map(m=>({email:m.email,permissions:effective(m),revision:hash(JSON.stringify([m.key,m.revision||0]))}))
+      });
       const signIn=async account=>{
         authorize(account,identity,roles);
         await audit(account,'login');
@@ -538,6 +543,10 @@ export async function run(req, res, path) {
       } else {
         check(me, "Vui lòng đăng nhập lại.", 401);
         check(!me.locked,"Tài khoản đã bị khóa.",403);
+        const owner=allowed(me);
+        const rights=owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
+        const can=k=>owner||rights.includes(k);
+        const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
         if(action==="journal"){
           check(allowed(me),"Chỉ chủ sở hữu được xem nhật ký quản trị.",403);
           return res.json({entries:(await journal()).entries});
@@ -547,6 +556,9 @@ export async function run(req, res, path) {
           check(["csv","excel","print","backupCsv"].includes(b.format));
           check(Number.isInteger(b.section)&&b.section>=0&&b.section<=9);
           check(b.section!==9||allowed(me),"Chỉ chủ sở hữu được xuất nhật ký.",403);
+          if(b.format==="backupCsv")requireRight("archives");
+          else requireRight(views[b.section]);
+          requireRight(b.format==="backupCsv"?"csv":b.format);
           await audit(me,b.format,String(b.section));
           return ()=>res.json({ok:true});
         }
@@ -555,11 +567,27 @@ export async function run(req, res, path) {
             await audit(me,"denied");
             return ()=>res.status(403).json({error:"Chỉ chủ sở hữu được thay đổi quyền."});
           }
-          changeRoles(me,roles,b,check);
-          await audit(me,b.op==="add"?"grant":"revoke",b.email.trim().toLowerCase());
+          check(owner,"Chỉ chủ sở hữu được phân quyền.",403);
+          const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
+          if(b.op==="permissions"){
+            const entry=roles.members.find(m=>m.email===email);
+            check(entry&&settings().grants.find(g=>g.email===email).revision===b.revision,"Quyền đã thay đổi. Hãy đóng cửa sổ và làm mới trang.",409);
+            check(validRules(b.permissions),"Danh sách quyền không hợp lệ.");
+            const before=effective(entry);
+            const changes=rules.filter(([k])=>before.includes(k)!==b.permissions.includes(k))
+              .map(([k,label])=>(before.includes(k)?"Gỡ: ":"Thêm: ")+label);
+            check(changes.length,"Chưa có thay đổi.");
+            entry.permissions=[...b.permissions];
+            entry.revision=(entry.revision||0)+1;
+            await audit(me,"permissions",email,changes.join(" · "));
+          }else{
+            changeRoles(me,roles,b,check);
+            if(b.op==="add")roles.members.find(m=>m.email===email).permissions=["summary"];
+            await audit(me,b.op==="add"?"grant":"revoke",email,b.op==="add"?"Chỉ xem báo cáo tổng hợp":"");
+          }
           roles.ownerSub=me.googleSub;
           await persistRoles();
-          return ()=>res.json({admins:roles.members.map(m=>m.email)});
+          return ()=>res.json(settings());
         }
         if(action==="album")return res.json(await readAlbum(users,me,b,check));
         if(action==="flash"){
@@ -574,16 +602,35 @@ export async function run(req, res, path) {
         }else if(action==="overview"||action==="moderate"||action==="archives"){
           check(hasAccess(me,roles),"Đăng nhập bằng Google quản trị.",403);
           if(action==="archives"){
+            requireRight("archives");
             const {items}=await readArchive(archivePath);
             await audit(me,"archive");
             return ()=>res.json({items});
           }
           if(action==="overview"){
-            const result=overview(users,me,b,now,check);
-            if(allowed(me))result.admins=roles.members.map(m=>m.email);
-            try{result.traffic=trafficReport(await trafficStore(trafficFile),result.s)}
-            catch{result.traffic=null}
-            try{result.archivedAt=await snapshot(users,now,archivePath)}
+            const full=overview(users,me,b,now,check);
+            const {now:stamp,from,today,launch}=full.s;
+            const result={rights,s:{now:stamp,from,today,launch,daily:[]},profiles:[],links:[],flags:[],audit:[]};
+            if(owner)Object.assign(result,settings());
+            if(can("summary")){
+              for(const k of ["s","growth","areas","hours","active","returning"])result[k]=full[k];
+              const {days,rooms,outcomes,windows,frequency}=full.usage;
+              result.usage={days,rooms,outcomes,windows,frequency};
+              if(can("behavior"))Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
+            }
+            if(can("members")){
+              result.profiles=can("history")?full.profiles:full.profiles.map(({history,...p})=>p);
+              result.self=me.id;
+              result.reasons=full.reasons;
+              if(can("pairs"))result.links=full.links;
+              if(can("flags"))result.flags=full.flags;
+              if(can("audit"))result.audit=full.audit;
+            }
+            if(can("traffic")){
+              try{result.traffic=trafficReport(await trafficStore(trafficFile),full.s)}
+              catch{result.traffic=null}
+            }
+            try{const at=await snapshot(users,now,archivePath);if(can('archives'))result.archivedAt=at}
             catch{result.archiveFailed=true}
             if(b.open===true){
               await audit(me,"dashboard");
@@ -591,6 +638,8 @@ export async function run(req, res, path) {
             }
             return res.json(result);
           }
+          check(["resolve","hide","restore","limit","allow","lock","unlock"].includes(b.op));
+          requireRight(b.op);
           protectTarget(users.find(u=>u.id===b.to),me,roles,check);
           moderate(users,me,b,now,check);
           await audit(me,b.op,b.to,b.op==="resolve"?"Đã xem xét":b.reason);
@@ -598,6 +647,7 @@ export async function run(req, res, path) {
           check(["assistant","search","profile","inbox","district","map","bill","living","route","compare","fitVote","fitSort","pairAnalysis"].includes(b.kind));
         } else if (action === "stats") {
           check(hasAccess(me,roles), "Cần đăng nhập bằng Google quản trị.", 403);
+          requireRight("summary");
           return res.json({stats:b.period ? report(users,b.period,now) : stats(users)});
         }
         else if (action === "linkGoogle" || action === "unlinkGoogle") {
