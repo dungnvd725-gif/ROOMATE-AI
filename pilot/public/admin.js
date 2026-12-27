@@ -19,6 +19,7 @@ const op={hide:'Ẩn hồ sơ với mọi người',restore:'Gỡ ẩn của qu�
 const label={zone:'Khu vực nhỏ',room:'Có phòng',eligible:'Đạt điều kiện',noise:'Tiếng ồn',guest:'Khách',clean:'Dọn dẹp',area:'Khu vực',budget:'Ngân sách',gender:'Giới tính',score:'Điểm ghép',sleep:'Giờ ngủ',smoke:'Thuốc lá',school:'Trường',photo:'Ảnh',pets:'Thú cưng',age:'Tuổi',home:'Quê quán'};
 const dayLabels={joined:'Đăng ký',senders:'Người mời',sent:'Lời mời',accepted:'Được nhận',pairs:'Cặp ghép',connections:'Lượt ghép',declines:'Từ chối',withdrawals:'Rút lời',ended:'Ngắt',messages:'Tin nhắn'};
 function deny(){
+ $('#matrix')?.close()
  previewBar.hidden=true;pvSelect.replaceChildren();filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
  $('#gate h2').textContent='Cần đăng nhập Google bằng tài khoản quản trị';
 }
@@ -29,7 +30,7 @@ async function api(action,data,target=D?.previewAdmin){
  }
  const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})});
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
- const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tải báo cáo');return d
+ const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Không thể tải báo cáo'),{status:r.status});return d
 }
 const previewBar=document.createElement('div')
 previewBar.id='previewBar'
@@ -74,6 +75,138 @@ $('#pvRights').onclick=()=>{
  $('#close').onclick=()=>dlg.close();dlg.showModal();dlg.scrollTop=0
 }
 const can=k=>!!D?.admins||!!D?.rights?.includes(k)
+function adjustRights(selected,checked){
+ const chosen=new Set(selected)
+ if(checked){
+   for(const [k,,parent] of [...rules].reverse())if(parent&&chosen.has(k))chosen.add(parent)
+ }else{
+   for(const [k,,parent] of rules)if(parent&&!chosen.has(parent))chosen.delete(k)
+ }
+ if(!views.some(k=>chosen.has(k))){
+   if(checked)chosen.add('summary')
+   else chosen.clear()
+ }
+ return keys.filter(k=>chosen.has(k))
+}
+function comparePermissions(){
+ if(!D?.admins||!D.grants.length||document.querySelector('#matrix'))return
+ let records=D.grants,draft=records.map(g=>new Set(g.permissions)),saving=false,review=false
+ const box=document.createElement('dialog')
+ box.id='matrix';box.setAttribute('aria-labelledby','mxTitle')
+ document.body.append(box)
+ const el=q=>box.querySelector(q)
+ box.innerHTML=`<div class="mxHead"><div><h2 id="mxTitle">So sánh quyền</h2>
+ <small>${records.length} quản trị viên · ${keys.length} quyền · Chỉ chủ sở hữu được chỉnh</small></div>
+ <button id="mxClose">Đóng ×</button></div>
+ <div class="mxTools"><input type="search" aria-label="Tìm quyền" placeholder="Tìm quyền…">
+ <select aria-label="Lọc quyền"><option value="all">Tất cả quyền</option><option value="diff">Chỉ hiện quyền khác nhau</option><option value="edit">Chỉ hiện quyền vừa sửa</option></select>
+ <button id="mxReset">Hoàn tác tất cả</button></div>
+ <div class="mxGrid" tabindex="0" role="region" aria-label="Bảng quyền có thể cuộn">
+ <table><thead><tr><th scope="col">Quyền truy cập</th>${records.map(({email},i)=>'<th scope="col"><strong>'+esc(email).replace('@','<wbr>@')+'</strong><span class="mxCount"></span><button data-reset="'+i+'" aria-label="Hoàn tác cho '+esc(email)+'">Hoàn tác</button></th>').join('')}</tr></thead>
+ ${groups.map(([title,items])=>'<tbody><tr class="mxGroup"><th scope="rowgroup" colspan="'+(1+records.length)+'">'+title+'</th></tr>'+
+ items.map(([k,label,parent])=>'<tr data-key="'+k+'"><th scope="row">'+label+(parent?'<small>Cần '+rules.find(([key])=>key===parent)[1].toLowerCase()+'</small>':'')+'</th>'+
+ records.map(({email},i)=>'<td><label><input type="checkbox" data-person="'+i+'" value="'+k+'" aria-label="'+esc(email+' · '+label)+'"><small></small></label></td>').join('')+'</tr>').join('')+'</tbody>').join('')}</table>
+ <p id="mxEmpty" hidden>Không có quyền phù hợp với bộ lọc.</p></div>
+ <div class="mxReview" hidden></div>
+ <div class="mxFoot"><span role="status"></span><button id="mxBack" hidden>Chỉnh tiếp</button><button id="mxSave">Xem thay đổi</button></div>`
+ const grid=el('.mxGrid'),receipt=el('.mxReview'),status=el('[role=status]'),save=el('#mxSave'),back=el('#mxBack')
+ el('table').style.setProperty('--people',String(records.length))
+ const query=el('input[type=search]'),mode=el('select'),reset=el('#mxReset')
+ const normalize=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
+ const delta=(i,k)=>draft[i].has(k)!==records[i].permissions.includes(k)
+ const changes=()=>records.map((g,i)=>rules.filter(([k])=>delta(i,k)))
+ const dirty=()=>changes().some(list=>list.length)
+ function draw(message){
+   const diff=changes(),count=diff.flat().length,people=diff.filter(list=>list.length).length
+   const term=normalize(query.value.trim())
+   let visible=0
+   box.querySelectorAll('.mxCount').forEach((span,i)=>{
+     span.textContent=draft[i].size?draft[i].size+'/'+keys.length+' quyền':'Tạm dừng'
+     span.nextElementSibling.disabled=!diff[i].length
+   })
+   for(const body of box.querySelectorAll('tbody')){
+     let n=0
+     for(const row of body.querySelectorAll('[data-key]')){
+       const k=row.dataset.key,hasDiff=draft.some(set=>set.has(k)!==draft[0].has(k)),edited=records.some((_,i)=>delta(i,k))
+       row.hidden=!(normalize(body.rows[0].textContent+' '+row.cells[0].firstChild.textContent).includes(term)&&
+        (mode.value==='all'||(mode.value==='diff'?hasDiff:edited)))
+       if(!row.hidden)n++
+       row.classList.toggle('mxDifferent',hasDiff)
+       row.querySelectorAll('input').forEach((input,i)=>{
+         input.checked=draft[i].has(k)
+         const change=delta(i,k)?input.checked?'Thêm':'Gỡ':''
+         input.parentElement.dataset.change=change
+         input.nextElementSibling.textContent=change
+       })
+     }
+     body.hidden=!n;visible+=n
+   }
+   el('#mxEmpty').hidden=!!visible
+   reset.disabled=save.disabled=!count
+   status.textContent=message||(count?count+' thay đổi · '+people+' người · Chưa lưu':'Tích ô để cấp quyền. Bỏ tích để gỡ quyền.')
+ }
+ function showReview(open){
+   review=open
+   grid.hidden=el('.mxTools').hidden=open
+   back.hidden=receipt.hidden=!open
+   save.textContent=open?'Xác nhận lưu':'Xem thay đổi'
+   if(!open){draw();return}
+   receipt.innerHTML='<h3>Kiểm tra trước khi lưu</h3><p>Bao gồm các quyền liên quan được tự động điều chỉnh và những ô đang bị bộ lọc ẩn.</p>'+
+    changes().map((items,i)=>!items.length?'':'<section><strong>'+esc(records[i].email)+'</strong>'+
+    (!draft[i].size?'<p>Tài khoản này sẽ bị tạm dừng toàn bộ quyền quản trị.</p>':'')+
+    items.map(([k,label])=>'<div><b class="'+(draft[i].has(k)?'mxAdd':'mxRemove')+'">'+(draft[i].has(k)?'Thêm':'Gỡ')+'</b> '+label+'</div>').join('')+'</section>').join('')
+   receipt.scrollTop=0;back.focus()
+ }
+ grid.onchange=e=>{
+   const input=e.target,i=Number(input.dataset.person),key=input.value
+   const prev=new Set(draft[i])
+   if(input.checked)draft[i].add(key);else draft[i].delete(key)
+   draft[i]=new Set(adjustRights(draft[i],input.checked))
+   const extra=keys.filter(k=>k!==key&&draft[i].has(k)!==prev.has(k))
+   draw(extra.length?'Đã điều chỉnh thêm '+extra.length+' quyền liên quan. Chưa lưu.':null)
+ }
+ grid.onclick=e=>{
+   const which=e.target.dataset.reset
+   if(which===undefined)return
+   draft[which]=new Set(records[which].permissions);draw()
+ }
+ query.oninput=mode.onchange=()=>{draw();grid.scrollTop=0}
+ reset.onclick=()=>{draft=records.map(g=>new Set(g.permissions));draw()}
+ back.onclick=()=>showReview(false)
+ const leave=()=>{if(!saving&&(!dirty()||confirm('Bỏ tất cả thay đổi chưa lưu?')))box.close()}
+ el('#mxClose').onclick=leave
+ box.oncancel=e=>{e.preventDefault();leave()}
+ box.onclose=()=>{box.remove();window.removeEventListener('beforeunload',warn)}
+ function warn(e){if(dirty()){e.preventDefault();e.returnValue=''}}
+ window.addEventListener('beforeunload',warn)
+ save.onclick=async()=>{
+   if(saving||!dirty())return
+   if(!review)return showReview(true)
+   const updates=changes().flatMap((items,i)=>items.length?[{email:records[i].email,revision:records[i].revision,permissions:[...draft[i]]}]:[])
+   saving=save.disabled=back.disabled=true;status.textContent='Đang lưu…'
+   try{
+     const result=await api('roles',{op:'matrix',updates})
+     if(!D?.admins||!box.isConnected)return
+     Object.assign(D,result)
+     draft=records.map(g=>new Set(g.permissions))
+     box.close();rolesButton.onclick()
+     $('#roleStatus').textContent='Đã cập nhật quyền cho '+updates.length+' quản trị viên.'
+     if(tab===9)showJournal()
+   }catch(err){
+     status.textContent=err.message
+     if(err.status===409){
+       save.textContent='Tải lại bảng'
+       save.onclick=async()=>{
+         if(!confirm('Tải quyền mới nhất và bỏ các thay đổi chưa lưu?'))return
+         box.close();dlg.close();await load()
+         if(D?.admins){rolesButton.onclick();comparePermissions()}
+       }
+       back.hidden=true
+     }
+   }finally{saving=save.disabled=back.disabled=false}
+ }
+ draw();box.showModal();el('#mxClose').focus({preventScroll:true})
+}
 function editPermissions(entry){
  const {email,permissions,revision}=entry
  const presets=[
@@ -104,17 +237,7 @@ function editPermissions(entry){
  $('#goBack').onclick=rolesButton.onclick
  dlg.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>set(presets[b.dataset.set][1]))
  form.onchange=e=>{
-   const chosen=new Set(selected())
-   if(e.target.checked){
-     for(const [k,,parent] of [...rules].reverse())if(parent&&chosen.has(k))chosen.add(parent)
-   }else{
-     for(const [k,,parent] of rules)if(parent&&!chosen.has(parent))chosen.delete(k)
-   }
-   if(!views.some(k=>chosen.has(k))){
-     if(e.target.checked)chosen.add('summary')
-     else chosen.clear()
-   }
-   set([...chosen])
+   set(adjustRights(selected(),e.target.checked))
  }
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -140,14 +263,17 @@ rolesButton.onclick=()=>{
  if(!D?.admins)return
  dlg.innerHTML=`<button id="close">Đóng ×</button><h2>Quản trị viên</h2>
  <p><strong>Bạn là chủ sở hữu</strong><br>Chỉ bạn có thể thêm, gỡ và phân quyền. Người mới chỉ được xem báo cáo tổng hợp.</p>
+ <button id="compareGrants">So sánh quyền</button>
  <form id="accessForm"><label for="adminEmail">Email đăng nhập Google</label>
  <input id="adminEmail" autocomplete="off" type="email" maxlength="254" required placeholder="ten@gmail.com">
  <button>Thêm quản trị viên</button></form>
  <p role="status" id="roleStatus"></p><div id="adminList"></div>
  <small>Người mới cần đăng nhập lại bằng Google. Gỡ quyền vẫn giữ nguyên hồ sơ thành viên.</small>`
  $('#close').onclick=()=>dlg.close()
+ $('#compareGrants').onclick=()=>{if(!saving)comparePermissions()}
  const list=$('#adminList'),status=$('#roleStatus'),field=$('#adminEmail'),form=$('#accessForm')
  const draw=()=>{
+   $('#compareGrants').disabled=!D.admins.length
    list.replaceChildren()
    if(!D.admins.length)list.textContent='Chưa có quản trị viên khác.'
    for(const email of D.admins){

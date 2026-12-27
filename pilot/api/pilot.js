@@ -575,17 +575,27 @@ export async function run(req, res, path) {
           }
           check(owner,"Chỉ chủ sở hữu được phân quyền.",403);
           const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
-          if(b.op==="permissions"){
-            const entry=roles.members.find(m=>m.email===email);
-            check(entry&&settings().grants.find(g=>g.email===email).revision===b.revision,"Quyền đã thay đổi. Hãy đóng cửa sổ và làm mới trang.",409);
-            check(validRules(b.permissions),"Danh sách quyền không hợp lệ.");
-            const before=effective(entry);
-            const changes=rules.filter(([k])=>before.includes(k)!==b.permissions.includes(k))
-              .map(([k,label])=>(before.includes(k)?"Gỡ: ":"Thêm: ")+label);
-            check(changes.length,"Chưa có thay đổi.");
-            entry.permissions=[...b.permissions];
-            entry.revision=(entry.revision||0)+1;
-            await audit(me,"permissions",email,changes.join(" · "));
+          if(b.op==="permissions"||b.op==="matrix"){
+            const updates=b.op==="matrix"?b.updates:[{email,revision:b.revision,permissions:b.permissions}];
+            check(Array.isArray(updates)&&updates.length>0&&updates.length<=roles.members.length,"Danh sách cập nhật không hợp lệ.");
+            const revisions=new Map(settings().grants.map(g=>[g.email,g.revision]));
+            const events=[];
+            for(const edit of updates){
+              check(edit&&typeof edit.email==="string"&&validRules(edit.permissions),"Danh sách quyền không hợp lệ.");
+              const entry=roles.members.find(m=>m.email===edit.email);
+              check(entry&&revisions.has(edit.email)&&revisions.get(edit.email)===edit.revision,
+                "Quyền đã thay đổi ở phiên khác. Chưa lưu thay đổi nào. Hãy làm mới trước khi chỉnh lại.",409);
+              revisions.delete(edit.email);
+              const before=effective(entry);
+              const changes=rules.filter(([key])=>before.includes(key)!==edit.permissions.includes(key))
+                .map(([key,label])=>(before.includes(key)?"Gỡ: ":"Thêm: ")+label);
+              check(changes.length,"Chưa có thay đổi.");
+              entry.permissions=[...edit.permissions];
+              entry.revision=(entry.revision||0)+1;
+              events.push({at:now,actor:"owner",op:"permissions",target:entry.email,reason:changes.join(" · ")});
+            }
+            const {entries,version}=await journal();
+            await put(logPath,JSON.stringify([...events,...entries].slice(0,2000)),{ifMatch:version});
           }else{
             changeRoles(me,roles,b,check);
             if(b.op==="add")roles.members.find(m=>m.email===email).permissions=["summary"];

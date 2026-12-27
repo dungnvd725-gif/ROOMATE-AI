@@ -32,24 +32,24 @@ function sections(){
  }
  if(links.children.length)finder.after(links)
 }
-let watcher
+let watcher,inboxMode=0
 function mail(){
 
  const list=main.querySelector('#mailList'),input=main.querySelector('#rmThreadFind')
  if(main.querySelector('.mailModes'))return
  watcher?.disconnect()
- if(!list||!input)return
+ if(!list||!input){inboxMode=0;return}
  const choices=document.createElement('div')
  choices.className='mailModes'
  choices.setAttribute('role','group')
  choices.setAttribute('aria-label','Lọc cuộc trò chuyện')
- let mode=0
+ let mode=inboxMode
  const empty=document.createElement('div')
  empty.className='mailNone'
  empty.innerHTML='<p role="status"></p>'
  empty.append(button('Xem tất cả',()=>{
   input.value=''
-  mode=0
+  mode=inboxMode=0
   input.dispatchEvent(new Event('input',{bubbles:true}))
   update()
   choices.firstChild.focus()
@@ -69,7 +69,7 @@ function mail(){
   empty.hidden=!!visible||!mode||!!list.querySelector('.rmNoThread')
   empty.firstChild.textContent=input.value.trim()?'Không tìm thấy tên trong nhóm này.':mode===1?'Bạn đã đọc hết tin nhắn.':'Không có kết nối nào chưa nhắn.'
  }
- ;['Tất cả','Chưa đọc','Chưa nhắn'].forEach((t,i)=>choices.append(button(t,()=>{mode=i;update()})))
+ ;['Tất cả','Chưa đọc','Chưa nhắn'].forEach((t,i)=>choices.append(button(t,()=>{mode=inboxMode=i;update()})))
  list.before(choices)
  list.after(empty)
  watcher=new MutationObserver(update)
@@ -123,7 +123,35 @@ function pagingAndMessages(){
  tools.addEventListener('click',()=>requestAnimationFrame(update))
  update()
 }
+function quickNavigation(){
+ const thread=main.querySelector('#msgs'),tools=main.querySelector('.mailTools')
+ if(thread&&tools&&!tools.querySelector('.rmLatest')){
+   let latest=Number(thread.dataset.lastAt||0),pending=false
+   const jump=button('↓ Tin gần nhất',()=>thread.scrollTo({top:thread.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'}))
+   jump.className='rmLatest'
+   tools.prepend(jump)
+   function update(){
+     const next=Number(thread.dataset.lastAt||0)
+     if(next>latest&&!thread.lastElementChild?.classList.contains('mine'))pending=true
+     latest=next
+     jump.hidden=thread.scrollHeight-thread.scrollTop-thread.clientHeight<72
+     if(jump.hidden)pending=false
+     jump.textContent=pending?'↓ Có tin mới':'↓ Tin gần nhất'
+     jump.classList.toggle('hasNew',pending)
+   }
+   thread.addEventListener('scroll',update,{passive:true})
+   new MutationObserver(update).observe(thread,{childList:true})
+   update()
+ }
+ const results=main.querySelector('.resultsList'),search=main.querySelector('#phrase')
+ if(results&&search&&search.getClientRects().length&&results.querySelectorAll('.grid > *').length>=4&&!results.querySelector('.rmReturnSearch')){
+   const back=button('↑ Quay lại tìm kiếm',()=>focusSearch(search))
+   back.className='rmReturnSearch'
+   results.append(back)
+ }
+}
 function refresh(){
+ quickNavigation()
  pagingAndMessages()
  enhanceSearch()
  sections()

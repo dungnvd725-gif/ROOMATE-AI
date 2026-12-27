@@ -442,3 +442,67 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  #adminList p button{margin:0;padding:7px 3px;font-size:14px}
 }
 @media(max-height:560px){#workspace #previewBar:not([hidden]){position:static}}
+
+#compareGrants{display:block;width:100%;margin:10px 0 18px;background:#07594f;color:white;border:0;min-height:46px}
+#matrix[open]{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:min(1060px,96vw);max-width:96vw;height:min(900px,94dvh);max-height:94dvh;padding:20px;overflow:hidden;color:#133e3d;border:0;border-radius:22px;text-align:left}
+#matrix::backdrop{background:#022f32a8}
+#matrix :is(button,input,select){margin:0;min-width:0;min-height:44px}
+#matrix button:disabled{opacity:.5;cursor:default}
+.mxHead,.mxTools,.mxFoot{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.mxHead h2{font-size:25px;line-height:1.25;margin:0 0 3px}
+.mxHead small,.mxFoot span{color:#436562;font-size:14px;overflow-wrap:anywhere}
+#mxClose{flex:none}
+#matrix .mxTools :is(input,select){flex:1;width:0;font-size:16px;box-sizing:border-box}
+.mxGrid,.mxReview{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;border:1px solid #d2e5df;border-radius:14px}
+#matrix table{width:100%;white-space:normal;table-layout:fixed;border-spacing:0}
+#matrix th,#matrix td{padding:6px 10px;border:0;border-bottom:1px solid #dceae5;border-right:1px solid #e5efeb;text-align:center;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#matrix thead th{position:sticky;top:0;z-index:3;background:#073e39;color:white;padding:10px}
+#matrix thead th:first-child{left:0;z-index:4;text-align:left}
+#matrix thead strong{display:block;font-size:14px}
+#matrix .mxCount{display:block;color:#b8f0d9;font-weight:600;font-size:13px;margin:4px 0}
+#matrix [data-reset]{min-height:32px;font-size:13px;padding:3px 10px;border:1px solid #7cb3a8;background:#155b54;color:white}
+#matrix tbody th{position:sticky;left:0;top:auto;z-index:1;background:white;color:#184744;font-size:14px;text-align:left}
+#matrix tbody th small{display:block;font-weight:400;color:#58716f;line-height:1.3;margin-top:2px;font-size:12px}
+#matrix .mxGroup th{position:static;background:#e3f3ed;color:#06554a;font-weight:800;padding:9px 12px}
+#matrix .mxDifferent th{box-shadow:inset 4px 0 #db8b38}
+#matrix td{padding:0}
+#matrix td label{display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;min-height:52px;margin:0;gap:1px}
+#matrix td label:hover{background:#eff9f5}
+#matrix td input[type=checkbox]{appearance:auto;accent-color:#07695c;cursor:pointer;width:21px;height:21px;min-height:0;padding:0}
+#matrix label[data-change="Thêm"],.mxAdd{background:#d8f4e6;color:#04583f}
+#matrix label[data-change="Gỡ"],.mxRemove{background:#ffe7dd;color:#9b3519}
+#matrix label small{font-weight:700;color:inherit;font-size:12px}
+#matrix label small:empty{display:none}
+#mxEmpty{padding:18px;text-align:center}
+.mxFoot span{flex:1}
+#matrix #mxSave{background:#066253;color:white;border:0;font-weight:750}
+.mxReview{padding:16px;overflow-wrap:anywhere}
+.mxReview section{padding:12px;margin:10px 0;background:#f5f9f8}
+.mxReview section div{margin:9px 0}
+.mxReview b{display:inline-block;font-size:13px;padding:3px 9px;border-radius:9px}
+@media(max-width:700px){
+ #matrix[open]{padding:10px;width:100vw;max-width:100vw;height:98dvh;max-height:98dvh;border-radius:14px;gap:8px}
+ #matrix .mxHead h2{font-size:20px}
+ #matrix .mxHead small{font-size:12px}
+ #matrix .mxTools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ #matrix .mxTools input{grid-column:1/-1}
+ #matrix .mxTools :is(input,select){width:100%;padding:6px}
+ #matrix button{padding:6px 8px;font-size:14px}
+ #matrix .mxFoot{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+ #matrix .mxFoot span{flex-basis:100%;font-size:13px}
+ #matrix #mxSave{flex:1}
+ #matrix th,#matrix td{font-size:13px;padding:4px}
+ #matrix thead th{padding:6px 3px}
+ #matrix thead strong{font-size:12px}
+ #matrix tbody th{font-size:13px}
+ #matrix td{padding:0}
+ #matrix .mxCount{font-size:12px}
+ #matrix [data-reset]{font-size:12px;min-height:38px;padding:4px}
+}
+@media(max-height:510px){#matrix .mxHead small,#matrix .mxTools input,#matrix [data-reset]{display:none}#matrix[open]{gap:4px;padding:5px}#matrix .mxFoot{flex-wrap:nowrap}#matrix .mxFoot span{flex:1}}
+
+#matrix[open]{animation:none;background:#fff}
+#matrix table{--first:242px;--col:165px;min-width:calc(var(--first) + var(--people)*var(--col))}
+#matrix thead th:first-child{width:var(--first)}
+@media(max-width:700px){#matrix table{--first:114px;--col:91px}#matrix .mxGrid{scroll-padding-left:114px}}
+#matrix .mxGrid{scroll-padding-top:136px}
