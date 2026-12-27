@@ -19,7 +19,7 @@ const op={hide:'Ẩn hồ sơ với mọi người',restore:'Gỡ ẩn của qu�
 const label={zone:'Khu vực nhỏ',room:'Có phòng',eligible:'Đạt điều kiện',noise:'Tiếng ồn',guest:'Khách',clean:'Dọn dẹp',area:'Khu vực',budget:'Ngân sách',gender:'Giới tính',score:'Điểm ghép',sleep:'Giờ ngủ',smoke:'Thuốc lá',school:'Trường',photo:'Ảnh',pets:'Thú cưng',age:'Tuổi',home:'Quê quán'};
 const dayLabels={joined:'Đăng ký',senders:'Người mời',sent:'Lời mời',accepted:'Được nhận',pairs:'Cặp ghép',connections:'Lượt ghép',declines:'Từ chối',withdrawals:'Rút lời',ended:'Ngắt',messages:'Tin nhắn'};
 function deny(){
- $('#matrix')?.close()
+ $('#matrix')?.close();$('#rightsPast')?.close()
  previewBar.hidden=true;pvSelect.replaceChildren();filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
  $('#gate h2').textContent='Cần đăng nhập Google bằng tài khoản quản trị';
 }
@@ -87,6 +87,84 @@ function adjustRights(selected,checked){
    else chosen.clear()
  }
  return keys.filter(k=>chosen.has(k))
+}
+function openRightsHistory(email){
+ if(!D?.admins||$('#rightsPast'))return
+ const box=document.createElement('dialog')
+ box.id='rightsPast';box.setAttribute('aria-labelledby','pastTitle')
+ document.body.append(box)
+ const el=q=>box.querySelector(q)
+ box.innerHTML=`<div class="pastTop"><div><h2 id="pastTitle">Lịch sử quyền</h2><strong>${esc(email)}</strong></div>
+ <button id="pastClose">Đóng ×</button></div>
+ <div id="pastBody"></div>
+ <div class="pastBottom"><span role="status"></span><button id="pastReload">Làm mới</button>
+ <button id="pastRestore" hidden>Khôi phục</button></div>`
+ const content=el('#pastBody'),status=el('[role=status]'),close=el('#pastClose'),reload=el('#pastReload'),restore=el('#pastRestore')
+ let saving=false
+ close.onclick=()=>box.close()
+ box.oncancel=e=>{if(saving)e.preventDefault()}
+ box.showModal()
+ const source=v=>({grant:'Cấp quyền lần đầu',baseline:'Mốc ban đầu',matrix:'Bảng so sánh',permissions:'Chỉnh riêng',legacy:'Đối chiếu từ nhật ký',restoreRights:'Khôi phục từ bản '+v.restoredFrom})[v.source]
+ const differences=(a,b)=>rules.filter(([k])=>a.includes(k)!==b.includes(k))
+ const describe=v=>'Bản '+v.number+' · '+(v.at?time(v.at):'Chưa rõ thời điểm')+' · '+v.permissions.length+'/'+keys.length+' quyền'
+ async function read(message=''){
+   reload.disabled=true;restore.hidden=true;content.replaceChildren();status.textContent='Đang tải lịch sử…'
+   try{
+    const {revision,versions}=await api('rightsHistory',{email})
+    if(!box.open||!D?.admins)return
+    const current=versions[0]
+    const account=D.grants.find(g=>g.email===email)
+    if(account)Object.assign(account,{permissions:current.permissions,revision})
+    content.innerHTML=`<div class="pastNow"><strong>Đang áp dụng · Bản ${current.number}</strong><b>${current.permissions.length} / ${keys.length} quyền</b>
+    <small>${source(current)} · ${current.at?time(current.at):'Chưa có thời gian ghi nhận'}</small></div>
+    <label for="pastVersion">Phiên bản theo giờ Việt Nam</label>
+    <select id="pastVersion"></select><div id="pastDiff"></div>
+    <p class="pastNote">Giữ tối đa 100 phiên bản của lần cấp quyền này. Chỉ hiện các mốc có thể xác minh. Khôi phục sẽ tạo phiên bản mới.</p>`
+    const picker=el('#pastVersion'),detail=el('#pastDiff')
+    versions.forEach((v,i)=>picker.add(new Option(describe(v)+(i===0?' · Hiện tại':''),String(i))))
+    picker.selectedIndex=versions.length>1?1:0
+    function show(){
+      const index=Number(picker.value),v=versions[index],prior=versions[index+1]
+      const delta=differences(current.permissions,v.permissions)
+      const changed=prior?differences(prior.permissions,v.permissions):[]
+      status.textContent=delta.length?delta.length+' quyền sẽ thay đổi':versions.length===1?'Chưa có phiên bản cũ để khôi phục.':'Quyền giống bản đang áp dụng.'
+      restore.hidden=!delta.length
+      restore.textContent='Khôi phục bản '+v.number
+      const item=([key,title])=>'<div><b class="'+(v.permissions.includes(key)?'addRight':'dropRight')+'">'+(v.permissions.includes(key)?'Thêm':'Gỡ')+'</b><span>'+title+'</span></div>'
+      detail.innerHTML='<p class="pastSource">'+source(v)+(v.at?' · '+time(v.at):'')+'</p>'+
+       (prior?'<details><summary>Thay đổi so với bản '+prior.number+' ('+changed.length+')</summary>'+changed.map(item).join('')+'</details>':'')+
+       (delta.length?'<h3>Nếu khôi phục bản '+v.number+'</h3>'+(v.permissions.length?'':'<p>Toàn bộ quyền quản trị sẽ tạm dừng.</p>')+delta.map(item).join(''):'')+
+       '<details '+(!delta.length?'open':'')+'><summary>Xem đủ '+keys.length+' quyền ở bản '+v.number+'</summary>'+
+       rules.map(([k,title])=>'<div><b class="'+(v.permissions.includes(k)?'addRight':'offRight')+'">'+(v.permissions.includes(k)?'Có':'Không')+'</b><span>'+title+'</span></div>').join('')+'</details>'
+      restore.onclick=async()=>{
+        if(saving||!delta.length)return
+        const list=delta.map(([k,t])=>(v.permissions.includes(k)?'+ ':'− ')+t).join('\\n')
+        if(!confirm('Khôi phục quyền của '+email+' về bản '+v.number+'?\\n'+list+'\\nQuyền hiện tại vẫn được lưu trong lịch sử.'))return
+        saving=true;restore.disabled=picker.disabled=reload.disabled=close.disabled=true
+        status.textContent='Đang khôi phục…'
+        try{
+          const result=await api('roles',{op:'restoreRights',email,revision,versionId:v.id})
+          if(!D?.admins)return
+          Object.assign(D,result)
+          if(tab===9)showJournal()
+          await read('Đã khôi phục bản '+v.number+'. Quyền cũ vẫn có trong lịch sử.')
+        }catch(e){
+          status.textContent=e.message
+          if(e.status===409){restore.hidden=true;picker.disabled=true;return}
+          picker.disabled=false
+        }finally{saving=false;close.disabled=restore.disabled=reload.disabled=false}
+      }
+    }
+    picker.onchange=show
+    show()
+    if(message)status.textContent=message
+    content.scrollTop=0
+   }catch(e){status.textContent=e.message}
+   finally{reload.disabled=false}
+ }
+ reload.onclick=()=>read()
+ box.onclose=()=>{box.remove();if(D?.admins&&dlg.open&&$('#adminList'))rolesButton.onclick()}
+ read()
 }
 function comparePermissions(){
  if(!D?.admins||!D.grants.length||document.querySelector('#matrix'))return
@@ -303,7 +381,11 @@ rolesButton.onclick=()=>{
        preview.onclick=()=>{if(!saving)switchView(email)}
        who.textContent=email;row.replaceChildren(who,preview,edit)
      }
-     row.append(history,remove)
+     const past=document.createElement('button')
+     past.className='rightsTimeline';past.textContent='Lịch sử quyền'
+     past.setAttribute('aria-label','Lịch sử quyền của '+email)
+     past.onclick=()=>{if(!saving)openRightsHistory(email)}
+     row.append(past,history,remove)
      list.append(row)
    }
  }
@@ -625,8 +707,8 @@ function executive(){
 titles[5]='Kiểm duyệt'
 titles.push('Nhật ký quản trị')
 symbols.push('M4 4h16v16H4zM8 8h8M8 12h8M8 16h4')
-const actions={...op,permissions:'Thay đổi quyền',login:'Đăng nhập Google',logout:'Đăng xuất',delete:'Xóa tài khoản cá nhân',dashboard:'Mở trang quản trị',archive:'Xem bản sao báo cáo',grant:'Cấp quyền',revoke:'Gỡ quyền',denied:'Đổi quyền bị từ chối',csv:'Yêu cầu CSV',excel:'Yêu cầu Excel',print:'Yêu cầu in / PDF',backupCsv:'Yêu cầu CSV bản sao'}
-const category=k=>['grant','revoke','denied','permissions'].includes(k)?'Phân quyền':Object.hasOwn(op,k)?'Kiểm duyệt':['login','logout','delete'].includes(k)?'Tài khoản':'Báo cáo'
+const actions={...op,restoreRights:'Khôi phục quyền',permissions:'Thay đổi quyền',login:'Đăng nhập Google',logout:'Đăng xuất',delete:'Xóa tài khoản cá nhân',dashboard:'Mở trang quản trị',archive:'Xem bản sao báo cáo',grant:'Cấp quyền',revoke:'Gỡ quyền',denied:'Đổi quyền bị từ chối',csv:'Yêu cầu CSV',excel:'Yêu cầu Excel',print:'Yêu cầu in / PDF',backupCsv:'Yêu cầu CSV bản sao'}
+const category=k=>['grant','revoke','denied','permissions','restoreRights'].includes(k)?'Phân quyền':Object.hasOwn(op,k)?'Kiểm duyệt':['login','logout','delete'].includes(k)?'Tài khoản':'Báo cáo'
 const actorName=a=>a==='owner'?'Chủ sở hữu':a
 let filters={},pageNo=0
 async function showJournal(){

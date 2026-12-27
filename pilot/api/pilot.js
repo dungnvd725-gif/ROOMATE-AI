@@ -314,7 +314,7 @@ export async function run(req, res, path) {
       // The operator session cannot perform member actions or claim an old profile.
       const operatorPath=path+".operator.json";
       const rolePath=path+".roles.json";
-      const management=["overview","moderate","archives","stats","roles","journal","exportRequest","logout"].includes(action);
+      const management=["overview","moderate","archives","stats","roles","journal","rightsHistory","exportRequest","logout"].includes(action);
       const roleFile=(identity||management||me?.delegate)?await get(rolePath):null;
       const roles=roleFile?await new Response(roleFile.stream).json():
         initialRoles(path.startsWith("checks/")?"":process.env.RM_INITIAL_ADMINS);
@@ -325,6 +325,54 @@ export async function run(req, res, path) {
         const file=await get(logPath);
         const entries=file?await new Response(file.stream).json():[];
         return {entries,version:file?.blob.etag};
+      }
+      // History belongs to a particular grant. Re-adding an email creates a new key.
+      const historyPath=m=>path+".rights-"+hash(m.key)+".json";
+      const versionOf=(m,number,permissions,at,source,restoredFrom=null)=>({
+        id:hash(JSON.stringify(["rights",m.key,number,permissions])),
+        number,permissions:[...permissions],at,source,restoredFrom
+      });
+      function legacyVersions(m,entries){
+        const current=effective(m),number=m.revision||0;
+        const fallback=[versionOf(m,number,current,null,"baseline")];
+        const changes=[];
+        let grant;
+        for(const event of entries){
+          if(event.target!==m.email||event.actor!=="owner")continue;
+          if(event.op==="grant"){grant=event;break}
+          if(event.op==="revoke"||event.op==="restoreRights")return fallback;
+          if(event.op==="permissions")changes.push(event);
+        }
+        if(changes.length!==number)return fallback;
+        const versions=[],selected=new Set(current);
+        const ordered=()=>rules.filter(([key])=>selected.has(key)).map(([key])=>key);
+        for(const [i,event] of changes.entries()){
+          if(!Number.isFinite(event.at)||typeof event.reason!=="string")return fallback;
+          versions.push(versionOf(m,number-i,ordered(),event.at,"legacy"));
+          const seen=new Set();
+          for(const part of event.reason.split(" · ")){
+            const item=rules.find(([,label])=>part==="Thêm: "+label||part==="Gỡ: "+label);
+            if(!item||seen.has(item[0]))return fallback;
+            const key=item[0],added=part.startsWith("Thêm: ");
+            if(selected.has(key)!==added)return fallback;
+            seen.add(key);
+            if(added)selected.delete(key);else selected.add(key);
+          }
+          if(!validRules(ordered()))return fallback;
+        }
+        // Earlier grants started either with all delegate rights or summary only.
+        if(selected.size!==rules.length&&!(selected.size===1&&selected.has("summary")))return fallback;
+        versions.push(versionOf(m,0,ordered(),grant?.at||null,grant?"grant":"baseline"));
+        return versions;
+      }
+      async function rightsHistory(m,entries){
+        const file=await get(historyPath(m));
+        const versions=file?await new Response(file.stream).json():legacyVersions(m,entries);
+        const current=effective(m);
+        check(versions.length&&versions[0].number===(m.revision||0)&&
+          versions[0].permissions.length===current.length&&current.every(k=>versions[0].permissions.includes(k)),
+          "Lịch sử chưa khớp quyền hiện tại. Hãy làm mới để kiểm tra.",409);
+        return {versions,etag:file?.blob.etag};
       }
       async function audit(user,op,target="",reason=""){
         if(!hasAccess(user,roles))return;
@@ -553,6 +601,14 @@ export async function run(req, res, path) {
         const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
         const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
+        if(action==="rightsHistory"){
+          check(owner,"Chỉ chủ sở hữu được xem lịch sử quyền.",403);
+          const entry=roles.members.find(m=>m.email===b.email);
+          check(entry,"Quản trị viên không còn trong danh sách.",409);
+          const {versions}=await rightsHistory(entry,(await journal()).entries);
+          const {revision}=settings().grants.find(g=>g.email===entry.email);
+          return res.json({versions,revision});
+        }
         if(action==="journal"){
           check(allowed(me),"Chỉ chủ sở hữu được xem nhật ký quản trị.",403);
           return res.json({entries:(await journal()).entries});
@@ -575,30 +631,44 @@ export async function run(req, res, path) {
           }
           check(owner,"Chỉ chủ sở hữu được phân quyền.",403);
           const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
-          if(b.op==="permissions"||b.op==="matrix"){
+          if(["permissions","matrix","restoreRights"].includes(b.op)){
+            const restore=b.op==="restoreRights";
             const updates=b.op==="matrix"?b.updates:[{email,revision:b.revision,permissions:b.permissions}];
             check(Array.isArray(updates)&&updates.length>0&&updates.length<=roles.members.length,"Danh sách cập nhật không hợp lệ.");
             const revisions=new Map(settings().grants.map(g=>[g.email,g.revision]));
-            const events=[];
+            const {entries,version}=await journal();
+            const events=[],writes=[];
             for(const edit of updates){
-              check(edit&&typeof edit.email==="string"&&validRules(edit.permissions),"Danh sách quyền không hợp lệ.");
+              check(edit&&typeof edit.email==="string","Danh sách quyền không hợp lệ.");
               const entry=roles.members.find(m=>m.email===edit.email);
               check(entry&&revisions.has(edit.email)&&revisions.get(edit.email)===edit.revision,
                 "Quyền đã thay đổi ở phiên khác. Chưa lưu thay đổi nào. Hãy làm mới trước khi chỉnh lại.",409);
               revisions.delete(edit.email);
+              const {versions,etag}=await rightsHistory(entry,entries);
+              const prior=restore?versions.slice(1).find(v=>v.id===b.versionId):null;
+              if(restore)check(prior,"Không tìm thấy phiên bản có thể khôi phục.",409);
+              const next=restore?prior.permissions:edit.permissions;
+              check(validRules(next),"Danh sách quyền không hợp lệ.");
               const before=effective(entry);
-              const changes=rules.filter(([key])=>before.includes(key)!==edit.permissions.includes(key))
+              const changes=rules.filter(([key])=>before.includes(key)!==next.includes(key))
                 .map(([key,label])=>(before.includes(key)?"Gỡ: ":"Thêm: ")+label);
               check(changes.length,"Chưa có thay đổi.");
-              entry.permissions=[...edit.permissions];
+              entry.permissions=[...next];
               entry.revision=(entry.revision||0)+1;
-              events.push({at:now,actor:"owner",op:"permissions",target:entry.email,reason:changes.join(" · ")});
+              const latest=versionOf(entry,entry.revision,next,now,b.op,prior?.number??null);
+              writes.push({name:historyPath(entry),etag,body:JSON.stringify([latest,...versions].slice(0,100))});
+              events.push({at:now,actor:"owner",op:restore?"restoreRights":"permissions",target:entry.email,
+                reason:(restore?"Khôi phục bản "+prior.number+" · ":"")+changes.join(" · ")});
             }
-            const {entries,version}=await journal();
+            for(const write of writes)await put(write.name,write.body,{ifMatch:write.etag});
             await put(logPath,JSON.stringify([...events,...entries].slice(0,2000)),{ifMatch:version});
           }else{
             changeRoles(me,roles,b,check);
-            if(b.op==="add")roles.members.find(m=>m.email===email).permissions=["summary"];
+            if(b.op==="add"){
+              const added=roles.members.find(m=>m.email===email);
+              added.permissions=["summary"];
+              await put(historyPath(added),JSON.stringify([versionOf(added,0,added.permissions,now,"grant")]),{});
+            }
             await audit(me,b.op==="add"?"grant":"revoke",email,b.op==="add"?"Chỉ xem báo cáo tổng hợp":"");
           }
           roles.ownerSub=me.googleSub;
@@ -962,7 +1032,7 @@ export async function run(req, res, path) {
         });
       };
     };
-    const readOnly = preview||["read","album","journal","stats"].includes(action)||(action==="overview"&&b.open!==true);
+    const readOnly = preview||["read","album","journal","rightsHistory","stats"].includes(action)||(action==="overview"&&b.open!==true);
     const result = readOnly ? await processMembers() : await withMemberWrite(path,processMembers,{action,token,to:b.to,archiveDue});
     return typeof result === "function" ? await result() : result;
   } catch (e) {

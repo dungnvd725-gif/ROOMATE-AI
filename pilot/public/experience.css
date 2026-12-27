@@ -22,3 +22,13 @@ main :is(input,textarea,select){scroll-margin-block:100px}
 .mailTools button.rmLatest:not([hidden]),.resultsList button.rmReturnSearch{min-height:44px;display:flex;justify-content:center;align-items:center;padding:8px 15px;border-radius:24px;border:1px solid #b9dcd5;background:#ebf8f5;color:#07584e;font-size:14px;font-weight:700}
 .mailTools button.rmLatest.hasNew:not([hidden]){background:#075f54;color:white}
 .resultsList button.rmReturnSearch{margin:18px auto;max-width:100%}
+
+body .mailbox .mailTop .rmFindChat,body .mailbox .findMessages button{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;background:#e6f4ee;color:#07594a;border:0;border-radius:50%}
+body .mailbox .mailTop.isSearching>:not(.findMessages),.mailTop .findMessages[hidden]{display:none!important}
+.mailTop .findMessages{width:100%;display:flex;align-items:center;gap:5px;min-width:0}
+body .mailbox .findMessages input{flex:1;width:0;min-width:0;height:44px;padding:6px 9px;font-size:16px;margin:0}
+body .mailbox .findMessages :is(button,small){margin:0;white-space:nowrap}
+body .mailbox .findMessages button{font-size:21px}
+body .mailbox .findMessages button:disabled{opacity:.5}
+body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
+@media(max-width:420px){body .mailbox .mailTop .findMessages{gap:2px;flex-wrap:wrap}body .mailbox .mailTop .findMessages input{flex-basis:100%}}

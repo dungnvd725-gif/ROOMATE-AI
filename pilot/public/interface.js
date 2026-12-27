@@ -150,7 +150,59 @@ function quickNavigation(){
    results.append(back)
  }
 }
+function threadSearch(){
+ const thread=main.querySelector('#msgs'),top=main.querySelector('.mailTop')
+ if(!thread||!top||top.querySelector('.findMessages'))return
+ const bar=document.createElement('div')
+ bar.className='findMessages';bar.hidden=true
+ const input=document.createElement('input')
+ input.type='search';input.placeholder='Tìm tin nhắn';input.setAttribute('aria-label','Tìm trong tin nhắn đang hiển thị')
+ const status=document.createElement('small')
+ status.setAttribute('role','status')
+ const toggle=button('',()=>{
+  bar.hidden=false;top.classList.add('isSearching');input.focus()
+ })
+ toggle.className='rmFindChat'
+ toggle.title='Tìm trong cuộc trò chuyện'
+ toggle.setAttribute('aria-label',toggle.title)
+ toggle.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'
+ const normalize=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
+ let hits=[],index=-1
+ const prev=button('↑',()=>move(-1)),next=button('↓',()=>move(1)),close=button('×',end)
+ for(const [b,label] of [[prev,'Tin trước'],[next,'Tin sau'],[close,'Đóng tìm kiếm']])b.setAttribute('aria-label',label)
+ function move(step,scroll=true){
+  thread.querySelector('.rmHit')?.classList.remove('rmHit')
+  index=hits.length?(index+step+hits.length)%hits.length:-1
+  const hit=hits[index]
+  prev.disabled=next.disabled=hits.length<2
+  status.textContent=!input.value.trim()?'':hit?(index+1)+'/'+hits.length:'0/0'
+  if(hit){
+   hit.classList.add('rmHit')
+   if(scroll)hit.scrollIntoView({block:'center',behavior:'instant'})
+  }
+ }
+ function find(fresh){
+  const q=normalize(input.value.trim())
+  hits=q?[...thread.querySelectorAll('p')].filter(p=>normalize(p.firstChild?.textContent||'').includes(q)):[]
+  if(fresh||index<0||index>=hits.length)index=hits.length-1
+  move(0,fresh)
+ }
+ function end(){
+  input.value='';find(false);bar.hidden=true;top.classList.remove('isSearching');toggle.focus()
+ }
+ input.oninput=()=>find(true)
+ bar.onkeydown=e=>{
+   if(e.isComposing)return
+   if(e.key==='Escape'){e.preventDefault();end()}
+   if(e.key==='Enter'&&e.target===input){e.preventDefault();move(e.shiftKey?-1:1)}
+ }
+ bar.append(input,status,prev,next,close)
+ top.append(toggle,bar)
+ find(false)
+ new MutationObserver(()=>{if(!bar.hidden)find(false)}).observe(thread,{childList:true})
+}
 function refresh(){
+ threadSearch()
  quickNavigation()
  pagingAndMessages()
  enhanceSearch()
