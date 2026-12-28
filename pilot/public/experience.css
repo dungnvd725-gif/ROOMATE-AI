@@ -97,3 +97,15 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .moveLink button{width:100%;margin:8px 0;font-weight:650}
 .moveStatus:focus{outline:2px solid #128470}
 :is(.shareReach,.introGuide,.firstSteps,.moveLink) button:hover{background:#d6f5e9;color:#06493f}
+
+.inviteKit,.viewSteps{display:grid;gap:14px;min-width:0;text-align:left}
+.inviteKit h2,.inviteKit p,.viewSteps h3,.viewSteps p{margin:0}
+.inviteKit label{display:grid;gap:6px;min-width:0}
+.inviteKit textarea,.inviteKit input{max-width:100%;width:100%;box-sizing:border-box;font-size:16px;line-height:1.45}
+.inviteKit small,.viewSteps small{display:block;line-height:1.5;color:#41645f}
+.viaButtons{display:flex;gap:8px;flex-wrap:wrap}
+.viaButtons button,.viewSteps button{min-height:44px;white-space:normal;line-height:1.4}
+.viewSteps{background:#eef9f5;border:1px solid #bcded7;padding:clamp(12px,3vw,22px);border-radius:18px;margin:12px 0 20px;overflow-wrap:anywhere}
+.viewSteps>small:first-child{color:#006253;font-weight:750;font-size:12px;letter-spacing:.06em}
+.visitStep{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #c4e2db;padding-top:14px}
+@media(max-width:480px){.visitStep button,.viaButtons button{flex:1 1 auto}.visitStep>div{width:100%}.inviteKit{gap:10px}}

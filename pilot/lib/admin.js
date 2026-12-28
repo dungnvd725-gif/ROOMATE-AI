@@ -92,6 +92,8 @@ export function overview(users,me,b,now,check){
   // Exposure is restricted to signup day, before any measured return.
   const featureReturn=usage.featureReturn=retention().map(({day})=>({day,n:0,y:0,waiting:0,by:Object.create(null)}));
   const localToday=date(now);
+  const journey=usage.journey={none:0,one:0,planned:0,visited:0,slots:Math.max(0,100-users.length)};
+  const sources=usage.sources=Object.fromEntries(['friends','campus','housing','other'].map(k=>[k,{joined:0,complete:0,connected:0}]));
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
   const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
   const growth={
@@ -139,7 +141,9 @@ export function overview(users,me,b,now,check){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
-    if(u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))){
+    const source=u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))?sources[['friends','campus','housing'].includes(u.inviteVia)?u.inviteVia:'other']:null;
+    if(source){
+      source.joined++;
       // The report interval selects signups. Observe completed local days up to now.
       const signup=date(u.joinedAt),initial=u.usage?.[signup];
       const seen=new Set(Object.keys(initial?.features||{}).filter(k=>initial.features[k]>0));
@@ -187,7 +191,7 @@ export function overview(users,me,b,now,check){
       if(intro)growth.intro++;
       if(scenarios)growth.scenarios++;
       if(housing&&intro&&scenarios){
-        growth.complete++;
+        growth.complete++;if(source)source.complete++;
         growth.byArea[p.area]=(growth.byArea[p.area]||0)+1;
       }
     }
@@ -299,7 +303,12 @@ export function overview(users,me,b,now,check){
         if(e?.since&&daily.has(date(e.since))){
           outcomes.pairs++;
           const n=u.notes?.[v.id];
-          if(u.messages.some(m=>m.to===v.id&&m.at>=e.since)&&v.messages.some(m=>m.to===u.id&&m.at>=e.since))outcomes.chat++;
+          const left=u.messages.some(m=>m.to===v.id&&m.at>=e.since),right=v.messages.some(m=>m.to===u.id&&m.at>=e.since);
+          if(left&&right)outcomes.chat++;
+          else if(left||right)journey.one++;
+          else journey.none++;
+          if(n?.planned?.includes(u.id)&&n.planned.includes(v.id))journey.planned++;
+          if(n?.visited?.includes(u.id)&&n.visited.includes(v.id))journey.visited++;
           if(n?.residents?.length===2)outcomes.moved++;
           if(n?.approved?.length===2)outcomes.agreement++;
           if(n?.tasks?.some(t=>t.done))outcomes.chores++;
@@ -308,6 +317,7 @@ export function overview(users,me,b,now,check){
         links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p).score,chat:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),since:e?.since??null,delay:e?.delay??null});
       }
     }
+    if(source&&connected)source.connected++;
     profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
       adminHidden:!!u.adminHidden,inviteLimited:!!u.inviteLimited,
       state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',

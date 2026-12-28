@@ -557,6 +557,7 @@ export async function run(req, res, path) {
 
           me = {
             joinedAt:now,
+            ...(b.traffic?.visit&&['friends','campus','housing'].includes(b.inviteVia)?{inviteVia:b.inviteVia}:{}),
             permissions:{revision,acceptedAt:now,account:true,matching:true},
             login,
             salt,
@@ -705,7 +706,10 @@ export async function run(req, res, path) {
               for(const k of ["s","growth","areas","hours","active","returning"])result[k]=full[k];
               const {days,rooms,outcomes,windows,frequency}=full.usage;
               result.usage={days,rooms,outcomes,windows,frequency};
-              if(can("behavior"))Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
+              if(can("behavior")){
+                Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
+                if(!can("traffic"))delete result.usage.sources;
+              }
             }
             if(can("members")){
               result.profiles=can("history")?full.profiles:full.profiles.map(({history,...p})=>p);
@@ -841,7 +845,12 @@ export async function run(req, res, path) {
               const today=new Date(now+25200000).toISOString().slice(0,10);
               const validDay=d=>typeof d==="string"&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
               const ledger=space.ledger??=[];
-              if(b.op==="moveIn"){
+              if(b.op==="viewing"){
+                check(['planned','visited'].includes(b.stage)&&typeof b.value==='boolean');
+                const list=(space[b.stage]||[]).filter(id=>id!==me.id);
+                if(b.value)list.push(me.id);
+                space[b.stage]=list;
+              }else if(b.op==="moveIn"){
                 check(typeof b.value==="boolean");
                 const wasTogether=space.residents?.length===2;
                 space.residents=(space.residents||[]).filter(id=>id!==me.id);
@@ -998,6 +1007,8 @@ export async function run(req, res, path) {
             const note = n
               ? {
                   version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
+                  planned:!!n.planned?.includes(me.id),bothPlanned:n.planned?.length===2,
+                  visited:!!n.visited?.includes(me.id),bothVisited:n.visited?.length===2,
                   text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,togetherAt:n.residents?.length===2?n.togetherAt:null,
                   mine: n.approved.includes(me.id),
                   both: n.approved.length === 2,

@@ -494,8 +494,24 @@ function featureExport(){
  const sets=D.usage.featureReturn
  if(!sets)return []
  const m=D.usage.moveWindow
- return [...(m?[[ 'Xác nhận tự khai • cặp còn kết nối và hiển thị',m.from,m.until],['Cùng xác nhận trong 30 ngày',m.recent],['Tổng đang cùng xác nhận',m.total],['Trong đó chưa rõ ngày',m.unknown],['Chỉ một bên xác nhận',m.waiting]]:[]),[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
+ return [...(D.usage.journey?[['Kết nối trong kỳ','Số cặp','Tổng cặp'],...outreach().map(r=>[...r,D.usage.outcomes.pairs])]:[]),...(D.usage.sources?[['Nguồn mời','Đăng ký','Hiển thị đủ 3 mục','Còn kết nối'],...channelRows()]:[]),...(m?[[ 'Xác nhận tự khai • cặp còn kết nối và hiển thị',m.from,m.until],['Cùng xác nhận trong 30 ngày',m.recent],['Tổng đang cùng xác nhận',m.total],['Trong đó chưa rõ ngày',m.unknown],['Chỉ một bên xác nhận',m.waiting]]:[]),[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
  ...sets.flatMap(s=>featureStats(s).map(r=>['D'+s.day,r.name,r.y,r.n,pct(r.y,r.n),r.z,r.m,pct(r.z,r.m),r.gap??'—',s.waiting]))]
+}
+const acquisition={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ',other:'Khác hoặc chưa rõ'}
+function outreach(){
+ const {journey:j,outcomes:o,sources}=D.usage
+ if(!j)return []
+ return [['Chưa nhắn',j.none],['Chỉ một bên nhắn',j.one],['Nhắn hai chiều',o.chat],['Đã hẹn xem phòng',j.planned],['Đã cùng xem phòng',j.visited],['Đã ở cùng',o.moved]]
+}
+function channelRows(){
+ return Object.entries(D.usage.sources||{}).map(([key,x])=>[acquisition[key],x.joined,x.complete,x.connected])
+}
+function outreachPanel(){
+ const {journey:j,outcomes:o,sources}=D.usage
+ if(!j)return ''
+ const rows=outreach().map(([label,n])=>'<div><span>'+label+'</span><b>'+n+' / '+o.pairs+'</b><meter min="0" max="'+(o.pairs||1)+'" value="'+n+'" aria-label="'+label+'"></meter><strong>'+(o.pairs?pct(n,o.pairs):'—')+'</strong></div>')
+ return card('Từ kết nối đến ở cùng','<p>'+o.pairs+' cặp kết nối trong kỳ và còn kết nối. Mỗi tỷ lệ tính trên toàn bộ nhóm này.</p><div class="growRows"><h4>Trò chuyện</h4>'+rows.slice(0,3).join('')+'<h4>Hai người cùng xác nhận</h4>'+rows.slice(3).join('')+'</div><p>Tin nhắn dựa trên lịch sử còn lưu. Các mốc tự khai độc lập, có thể bỏ qua. Chưa xác nhận không có nghĩa là chưa gặp.</p>')+
+ card('Hồ sơ mới theo nguồn mời','<p><b>Còn '+j.slots+' chỗ đăng ký</b> trong đợt thử nghiệm 100 tài khoản.</p>'+(sources?'<div class="growSources"><b>Nguồn</b><b>Đăng ký</b><b>Đủ 3 mục</b><b>Kết nối</b>'+channelRows().map(row=>row.map(x=>'<span>'+x+'</span>').join('')).join('')+'</div><p>Đếm tài khoản đăng ký trong kỳ, hồ sơ hiện đang hiển thị đủ 3 mục và người còn ít nhất một kết nối. Nguồn theo loại liên kết đã chọn, chỉ ghi khi có đồng ý phân tích. Liên kết có thể được chuyển tiếp.</p>':'<p>Cần quyền xem lưu lượng truy cập để xem nguồn đăng ký.</p>'))
 }
 function movePanel(){
  const m=D.usage.moveWindow
@@ -511,7 +527,7 @@ function featurePanel(){
  if(!D.usage.featureReturn)return ''
  const o=D.usage.outcomes,g=D.growth
  const stat=(title,n,d,sub)=>'<div><span>'+title+'</span><b>'+n+' / '+d+'</b><small>'+pct(n,d)+' · '+sub+'</small></div>'
- return movePanel()+card('Từ hồ sơ đến ở cùng',`<div class="fxSteps">
+ return movePanel()+outreachPanel()+card('Từ hồ sơ đến ở cùng',`<div class="fxSteps">
  ${stat('Hồ sơ đủ 3 mục',g.complete,g.visible,'đang hiển thị')}
  ${stat('Nhắn tin hai chiều',o.chat,o.pairs,'cặp còn kết nối')}
  ${stat('Cùng xác nhận ở chung',o.moved,o.pairs,'cặp còn kết nối')}
