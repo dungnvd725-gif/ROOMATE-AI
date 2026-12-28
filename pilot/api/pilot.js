@@ -1,12 +1,12 @@
 import {rules,views,validRules,effective} from '../public/permissions.js'
 import {initialRoles,authorize,hasAccess,changeRoles,protectTarget} from '../lib/access.js'
 import {changeDuo,duoView,sweepDuos} from '../lib/duo.js'
-import {withMemberWrite,avatarMembers} from '../lib/backend.js';
+import {withMemberWrite,avatarMembers,readRoster} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
 import {visible,readAlbum,editRoom,discardAlbum} from '../lib/room.js'
 import {snapshot,interval,readArchive} from "../lib/archive.js";
-import {record,flag,overview,moderate} from "../lib/admin.js";
+import {record,flag,overview,moderate,memberLimit} from "../lib/admin.js";
 import {invite,track,prune,report,stats,allowed} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
@@ -302,8 +302,8 @@ export async function run(req, res, path) {
     // cookies, analytics, AI and response rendering runs after COMMIT.
     const archiveDue=users=>users.length>0&&Date.now()-(users[0].archiveAttempt||0)>=interval;
     const processMembers = async () => {
-      const old = await get(path, {access, useCache:false});
-      const users = old ? await new Response(old.stream).json() : [];
+      const old = action==="read"?null:await get(path, {access, useCache:false});
+      const users = action==="read"?await readRoster(path):old?await new Response(old.stream).json():[];
       const now = Date.now();
       let me = users.find((u) => u.session === token && u.expire > now),
         cookie,
@@ -552,7 +552,7 @@ export async function run(req, res, path) {
                 !users.some((u) => u.googleSub === identity.sub),
               "Tài khoản Google đã được dùng hoặc email không khớp.",
             );
-          check(users.length < 100, "Đợt thử nghiệm đã đủ 100 thành viên.");
+          check(users.length < memberLimit(), "Đợt thử nghiệm đã đủ "+memberLimit()+" thành viên.");
           check(b.consent === true && b.terms===true && b.matchConsent===true && b.revision===revision,"Hãy tải lại trang và xem lại các lựa chọn đồng ý.");
 
           me = {
@@ -708,6 +708,8 @@ export async function run(req, res, path) {
               result.usage={days,rooms,outcomes,windows,frequency};
               if(can("behavior")){
                 Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
+                result.usage.journey.limit=memberLimit();
+                result.usage.journey.registered=users.length;
                 if(!can("traffic"))delete result.usage.sources;
               }
             }
@@ -986,9 +988,8 @@ export async function run(req, res, path) {
           );
         }
         if (!me) return res.json({});
-        const people = users
-          .filter(u=>visible(u,me))
-          .map((u) => {
+        const visibleUsers=users.filter(u=>visible(u,me));
+        const people=visibleUsers.map((u) => {
             const sent = me.sent.includes(u.id),
               received = u.sent.includes(me.id);
             const messages =
@@ -1016,7 +1017,7 @@ export async function run(req, res, path) {
               : null;
             return {
               ...u.p,
-              ...(b.pagedPhotos===true&&u.p.photo?{photo:true,avatarTag:avatarTag(u,token)}:{}),
+              ...(b.pagedPhotos===true&&u.p.photo?{photo:true}:{}),
               room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
               note, duo:sent&&received?duoView(me,u,now):undefined,
               saved: !!me.saved?.includes(u.id),
@@ -1026,12 +1027,20 @@ export async function run(req, res, path) {
               messages,
             };
           });
+        // A tag only suppresses a redundant response after authentication and visibility checks.
+        const syncTag=b.pagedPhotos===true?hash(JSON.stringify([
+          token,me.id,!!me.paused,!!me.adminHidden,!!me.inviteLimited,me.profileVersion,
+          people.map((p,i)=>[p.id,visibleUsers[i].profileVersion,p.editedAt,p.room?.version,p.sent,p.received,p.saved,
+            p.messages.length,p.messages.at(-1)?.at,p.note?.rev,p.note?.version,p.note?.both,p.duo?.id,p.duo?.done,p.duo?.ready])
+        ])):undefined;
+        if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         if(action==="read"&&typeof b.pulse==="string"){
           const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]));
           if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         }
+        if(b.pagedPhotos===true)people.forEach((p,i)=>{if(p.photo)p.avatarTag=avatarTag(visibleUsers[i],token)});
         return res.json({
-          avatarViewer: b.pagedPhotos===true?me.id:undefined,
+          syncTag,avatarViewer: b.pagedPhotos===true?me.id:undefined,
           profileVersion: me.profileVersion||0,
           draftKey:hash("draft:"+me.id),
           admin: hasAccess(me,roles),

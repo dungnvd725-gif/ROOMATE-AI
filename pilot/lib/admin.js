@@ -80,6 +80,10 @@ function addJourney(user,history,joined,end,result){
   for(let i=1;i<=best;i++)result.counts[i]++;
   for(let i=1;i<=verified;i++)result.confirmed[i]++;
 }
+// Expand in steps only after checking backups and capacity. Never truncate existing data.
+export function memberLimit(value=process.env.RM_MEMBER_LIMIT){
+ return ['100','150','250','500','750','1000'].includes(value)?Number(value):100;
+}
 export function overview(users,me,b,now,check){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
@@ -92,7 +96,7 @@ export function overview(users,me,b,now,check){
   // Exposure is restricted to signup day, before any measured return.
   const featureReturn=usage.featureReturn=retention().map(({day})=>({day,n:0,y:0,waiting:0,by:Object.create(null)}));
   const localToday=date(now);
-  const journey=usage.journey={none:0,one:0,planned:0,visited:0,slots:Math.max(0,100-users.length)};
+  const journey=usage.journey={none:0,one:0,planned:0,visited:0,slots:Math.max(0,memberLimit()-users.length)};
   const sources=usage.sources=Object.fromEntries(['friends','campus','housing','other'].map(k=>[k,{joined:0,complete:0,connected:0}]));
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
   const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
@@ -135,6 +139,11 @@ export function overview(users,me,b,now,check){
   }
   usage.signupWeeks=[...weeks.values()];
   const ids=new Map(users.map(u=>[u.id,u]));
+  const order=new Map(users.map((u,i)=>[u.id,i]));
+  const receivedBy=new Map();
+  for(const sender of users)for(const [id,entry] of Object.entries(sender.activity||{})){
+    if(ids.has(id)&&entry?.sent)receivedBy.set(id,(receivedBy.get(id)||0)+entry.sent);
+  }
   const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
   for(const u of users){
     if(u.lastSeen>0&&u.lastSeen<=now){
@@ -277,16 +286,18 @@ export function overview(users,me,b,now,check){
     for(const h of activeHours)growth.hourPeople[h]++;
     if(count){active++;usage.frequency[count===1?0:count<=3?1:count<=6?2:3]++}
     if(count>1)returning++;
-    let sent=0,received=0,connected=0;
-    for(const v of users){
+    let sent=0,received=receivedBy.get(u.id)||0,connected=0;
+    for(const [id,entry] of Object.entries(u.activity||{}))if(ids.has(id))sent+=entry?.sent||0;
+    for(const peer of [...new Set(u.sent)].filter(id=>ids.has(id)).sort((a,b)=>order.get(a)-order.get(b))){
+      const v=ids.get(peer);
+      if(!v)continue;
       if(u.sent.includes(v.id)&&!v.sent.includes(u.id)&&!u.blocked.includes(v.id)&&!v.blocked.includes(u.id)&&
          !u.paused&&!v.paused&&!u.locked&&!v.locked&&!u.adminHidden&&!v.adminHidden){
         const t=u.activity?.[v.id]?.started;
         if(!(t>0&&t<=now))growth.unknownWait++;
         else growth.pending[now-t<86400000?0:now-t<259200000?1:2]++;
       }
-      sent+=u.activity?.[v.id]?.sent||0;
-      received+=v.activity?.[u.id]?.sent||0;
+
       if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.adminHidden||v.adminHidden||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
       connected++;
       if(u.id<v.id){

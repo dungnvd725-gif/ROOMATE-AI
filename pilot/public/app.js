@@ -2804,7 +2804,7 @@ function threadList(value=$('#rmThreadFind')?.value||''){
  }).join('')
 }
 function inbox(){
- clearTimeout(mailTimer);mailTimer=setTimeout(watchMail,4500)
+ scheduleMail()
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
@@ -2854,18 +2854,21 @@ function messages(p){
  const mark=()=>{if(!document.hidden&&!modal.open&&el.scrollHeight-el.clientHeight-el.scrollTop<72){unread(p,true);counters();$('#mailList').innerHTML=threadList()}}
  el.onscroll=mark;mark()
 }
-function signature(list){
- return JSON.stringify(list.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]))
-}
+let syncTag,quietPolls=0,mailErrors=0
 async function pollMail(force=false,full=false){
  if(!me||document.hidden||pollBusy||checking||paused)return
  pollBusy=true
  const seq=latestRequest, key=draftKey
  try{
- const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,roster:people.map(p=>p.id),hiddenByAdmin,limited,pulse:full?undefined:signature(people)}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,syncTag:full||force?undefined:syncTag}),signal:AbortSignal.timeout(12000)})
  const data=await res.json()
  if(seq!==latestRequest||!me)return
- if(!res.ok||data.draftKey!==key){if(res.status===401||res.ok&&data.draftKey!==key)location.reload();return}
+ if(!res.ok||data.draftKey!==key){
+  if(res.status===401||res.ok&&data.draftKey!==key){location.reload();return}
+  throw Error('Refresh failed')
+ }
+ mailErrors=0
+ quietPolls=data.unchanged?Math.min(quietPolls+1,5):0
  if(data.me&&(profileSteps(data.me).complete||data.me.extra?.hidden||data.paused||data.hiddenByAdmin))$('.pfTip')?.remove()
  if(!data.unchanged){
  const old=new Map(people.map(p=>[p.id,p]))
@@ -2873,7 +2876,7 @@ async function pollMail(force=false,full=false){
  if(full&&page==='connections'&&data.paused!==undefined)paused=!!data.paused
  const restricted=hiddenByAdmin!==!!data.hiddenByAdmin||limited!==!!data.limited
  hiddenByAdmin=!!data.hiddenByAdmin;limited=!!data.limited
- avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
+ syncTag=data.syncTag;avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
  const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
   if(modal.querySelector('.profileSheet,.roomTour,.rcBoard,.hnIndex,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
@@ -2901,15 +2904,24 @@ async function pollMail(force=false,full=false){
  if($('#mailStatus'))$('#mailStatus').textContent='Đã cập nhật '+stamp(Date.now())
  if(force)note('Đã cập nhật hộp thư.')
  return true
- }catch{if($('#mailStatus'))$('#mailStatus').textContent='Đang kết nối lại…'}
+ }catch{mailErrors=Math.min(5,mailErrors+1);if($('#mailStatus'))$('#mailStatus').textContent='Đang kết nối lại…'}
  finally{pollBusy=false}
 }
-let mailTimer;
-async function watchMail(){
- await pollMail()
- clearTimeout(mailTimer);mailTimer=setTimeout(watchMail,page==='inbox'?4500:20000)
+let mailTimer
+function scheduleMail(){
+ clearTimeout(mailTimer)
+ if(document.hidden||!navigator.onLine)return
+ const base=page==='inbox'?4500:page==='connections'?15000:quietPolls>=3?60000:20000
+ const delay=mailErrors?Math.min(120000,5000*2**mailErrors):base
+ mailTimer=setTimeout(watchMail,delay+Math.random()*750)
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollMail()})
+async function watchMail(){
+ if(!document.hidden&&navigator.onLine)await pollMail()
+ scheduleMail()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?clearTimeout(mailTimer):watchMail())
+window.addEventListener('online',()=>{mailErrors=0;watchMail()})
+window.addEventListener('offline',()=>clearTimeout(mailTimer))
 function note(s) {
   const a = $("[role=alert]");
   (modal.open ? modal : document.body).append(a);
@@ -2948,7 +2960,7 @@ async function request(action, data = {}) {
   hasKey = d.hasKey;
   me = d.me;hiddenByAdmin=!!d.hiddenByAdmin;limited=!!d.limited;
   searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
-  avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
+  syncTag=d.syncTag;quietPolls=0;mailErrors=0;avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
   if(d.paused){temporary.clear();resetRoom(draftKey)}
   if(d.serverTime)clockOffset=d.serverTime-Date.now()
   for(const [id,vote] of votes){
@@ -3634,4 +3646,4 @@ function checkPreview(){
  if(location.hash==='#hop-gu'&&!modal.open)previewFit()
 }
 window.addEventListener('hashchange',checkPreview)
-start().then(()=>{watchMail();checkPreview()});
+start().then(()=>{scheduleMail();checkPreview()});

@@ -60,6 +60,19 @@ export async function avatarMembers(path,viewer,ids){
    where m.member_id=any(${[viewer,...ids]}::text[]) order by position_no`;
  return rows.map(r=>JSON.parse(r.account));
 }
+// Only parse the existing snapshot directly for read-only requests. No cross-request cache.
+export async function readRoster(path){
+ if(path===root){
+  const row=await readMembers(await client(path));
+  const users=JSON.parse(row.body);
+  if(!Array.isArray(users))throw Error("Invalid roster");
+  return users;
+ }
+ if(!path.startsWith('checks/'))throw Error('Invalid roster path');
+ if(!tests.getStore())return JSON.parse(memory.get(path)?.body??'[]');
+ const saved=await get(path);
+ return saved?new Response(saved.stream).json():[];
+}
 export async function get(path){
  const sql=await client(path);
  if(path===root){
