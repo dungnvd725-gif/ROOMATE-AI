@@ -843,8 +843,11 @@ export async function run(req, res, path) {
               const ledger=space.ledger??=[];
               if(b.op==="moveIn"){
                 check(typeof b.value==="boolean");
+                const wasTogether=space.residents?.length===2;
                 space.residents=(space.residents||[]).filter(id=>id!==me.id);
                 if(b.value)space.residents.push(me.id);
+                if(space.residents.length!==2)delete space.togetherAt;
+                else if(!wasTogether)space.togetherAt=now;
               }else if(b.op==="expense"){
                 check(ledger.length<80,"Sổ thử nghiệm đã đủ 80 khoản.");
                 check(validDay(b.day)&&b.day<=today,"Ngày chi không hợp lệ.");
@@ -995,7 +998,7 @@ export async function run(req, res, path) {
             const note = n
               ? {
                   version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
-                  text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,
+                  text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,togetherAt:n.residents?.length===2?n.togetherAt:null,
                   mine: n.approved.includes(me.id),
                   both: n.approved.length === 2,
                 }

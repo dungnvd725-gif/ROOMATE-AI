@@ -92,6 +92,8 @@ export function overview(users,me,b,now,check){
   // Exposure is restricted to signup day, before any measured return.
   const featureReturn=usage.featureReturn=retention().map(({day})=>({day,n:0,y:0,waiting:0,by:Object.create(null)}));
   const localToday=date(now);
+  const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
+  const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
   const growth={
     recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
     byArea:{}, hourPeople:Array(24).fill(0),
@@ -285,6 +287,15 @@ export function overview(users,me,b,now,check){
       connected++;
       if(u.id<v.id){
         const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
+        const home=u.notes?.[v.id];
+        const count=Number(!!home?.residents?.includes(u.id))+Number(!!home?.residents?.includes(v.id));
+        if(count===1)move.waiting++;
+        if(count===2){
+          move.total++;
+          const at=home.togetherAt;
+          if(!windowTime(at)||at<e?.since)move.unknown++;
+          else if(date(at)>=move.from)move.recent++;
+        }
         if(e?.since&&daily.has(date(e.since))){
           outcomes.pairs++;
           const n=u.notes?.[v.id];

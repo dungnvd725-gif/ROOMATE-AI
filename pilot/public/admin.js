@@ -493,14 +493,25 @@ const actionNote='Hành vi trong ngày đăng ký (D0). So sánh số tài kho�
 function featureExport(){
  const sets=D.usage.featureReturn
  if(!sets)return []
- return [[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
+ const m=D.usage.moveWindow
+ return [...(m?[[ 'Xác nhận tự khai • cặp còn kết nối và hiển thị',m.from,m.until],['Cùng xác nhận trong 30 ngày',m.recent],['Tổng đang cùng xác nhận',m.total],['Trong đó chưa rõ ngày',m.unknown],['Chỉ một bên xác nhận',m.waiting]]:[]),[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
  ...sets.flatMap(s=>featureStats(s).map(r=>['D'+s.day,r.name,r.y,r.n,pct(r.y,r.n),r.z,r.m,pct(r.z,r.m),r.gap??'—',s.waiting]))]
+}
+function movePanel(){
+ const m=D.usage.moveWindow
+ if(!m)return ''
+ const fmt=d=>d.split('-').reverse().join('/')
+ return card('Cặp xác nhận ở cùng trong 30 ngày qua',`<div class="moveWindow">
+ <div><strong>${m.recent} cặp</strong><span>Hai bên cùng xác nhận từ ${fmt(m.from)} đến ${fmt(m.until)} · Giờ Hà Nội</span></div>
+ <dl><dt>Cả hai đang xác nhận ở cùng</dt><dd>${m.total}</dd><dt>Trong đó, chưa rõ ngày xác nhận</dt><dd>${m.unknown}</dd><dt>Mới có một bên xác nhận</dt><dd>${m.waiting}</dd></dl></div>
+ <p>Chỉ tính các cặp còn kết nối và hiển thị. Mỗi cặp tính một lần theo lần xác nhận chung gần nhất, kể cả khi đã kết nối từ trước. Cặp thiếu ngày được tách khỏi số liệu 30 ngày.</p>
+ <p>Khoảng này luôn tính đến hôm nay, độc lập với bộ lọc. Đây là ngày xác nhận trên ứng dụng, có thể khác ngày dọn vào thực tế.</p>`)
 }
 function featurePanel(){
  if(!D.usage.featureReturn)return ''
  const o=D.usage.outcomes,g=D.growth
  const stat=(title,n,d,sub)=>'<div><span>'+title+'</span><b>'+n+' / '+d+'</b><small>'+pct(n,d)+' · '+sub+'</small></div>'
- return card('Từ hồ sơ đến ở cùng',`<div class="fxSteps">
+ return movePanel()+card('Từ hồ sơ đến ở cùng',`<div class="fxSteps">
  ${stat('Hồ sơ đủ 3 mục',g.complete,g.visible,'đang hiển thị')}
  ${stat('Nhắn tin hai chiều',o.chat,o.pairs,'cặp còn kết nối')}
  ${stat('Cùng xác nhận ở chung',o.moved,o.pairs,'cặp còn kết nối')}
