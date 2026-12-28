@@ -1,6 +1,7 @@
 import {rules,views,validRules,effective} from '../public/permissions.js'
 import {initialRoles,authorize,hasAccess,changeRoles,protectTarget} from '../lib/access.js'
 import {changeDuo,duoView,sweepDuos} from '../lib/duo.js'
+import {discovery,validQuery} from '../lib/discovery.js';
 import {withMemberWrite,avatarMembers,readRoster} from '../lib/backend.js';
 import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
@@ -258,6 +259,8 @@ export async function run(req, res, path) {
     const b = req.body,
       action = b.action,
       now = Date.now();
+    const query=b.pagedPhotos===true?b.discovery:undefined;
+    if(query!==undefined)check(validQuery(query),"Yêu cầu phân trang không hợp lệ.");
     const preview=Object.hasOwn(b,"previewAdmin");
     if(preview)check(["overview","archives"].includes(action)&&typeof b.previewAdmin==="string"&&b.previewAdmin.length<=254,
       "Chế độ xem trước chỉ cho phép đọc.",403);
@@ -1010,9 +1013,11 @@ export async function run(req, res, path) {
         }
         if (!me) return res.json({});
         const visibleUsers=users.filter(u=>visible(u,me));
-        const syncTag=b.pagedPhotos===true?rosterTag(visibleUsers,me,token,now):undefined;
+        const baseTag=b.pagedPhotos===true?rosterTag(visibleUsers,me,token,now):undefined;
+        const syncTag=query?hash(baseTag+JSON.stringify(query)):baseTag;
         if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
-        const people=visibleUsers.map((u) => {
+        const {rows:pageRows,meta}=discovery(visibleUsers,me,query,action==="read"?undefined:b.to);
+        const people=pageRows.map((u) => {
             const sent = me.sent.includes(u.id),
               received = u.sent.includes(me.id);
             const messages =
@@ -1050,13 +1055,13 @@ export async function run(req, res, path) {
               messages,
             };
           });
-        if(action==="read"&&typeof b.pulse==="string"){
+        if(!query&&action==="read"&&typeof b.pulse==="string"){
           const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]));
           if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         }
-        if(b.pagedPhotos===true)people.forEach((p,i)=>{if(p.photo)p.avatarTag=avatarTag(visibleUsers[i],token)});
+        if(b.pagedPhotos===true)people.forEach((p,i)=>{if(p.photo)p.avatarTag=avatarTag(pageRows[i],token)});
         return res.json({
-          syncTag,avatarViewer: b.pagedPhotos===true?me.id:undefined,
+          discovery:meta,syncTag,avatarViewer: b.pagedPhotos===true?me.id:undefined,
           profileVersion: me.profileVersion||0,
           draftKey:hash("draft:"+me.id),
           admin: hasAccess(me,roles),

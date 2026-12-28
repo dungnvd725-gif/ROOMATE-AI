@@ -117,7 +117,7 @@ function rcRooms(){
 function rcSync(){
  const owner=me&&!paused&&!hiddenByAdmin?(me.id||avatarViewer||me):null
  if(!owner||owner!==rcOwner){rcIds=[];rcOwner=owner;rcDiff=false;rcBudget="";rcCosts.clear();rcExpanded=false}
- if(rcIds.length){
+ if(rcIds.length&&!pageMeta){
   const rooms=rcRooms()
   rcIds=rcIds.filter(id=>rooms.some(p=>p.id===id))
   for(const id of rcCosts.keys())if(!rcIds.includes(id))rcCosts.delete(id)
@@ -159,6 +159,7 @@ function rcToggle(id){
  modal.querySelector('.rcBar [data-a=rcToggle]').focus({preventScroll:true})
 }
 function rcOpen(){
+ if(pageMeta)return loadPage(true,()=>rcOpen())
  rcRefresh()
  if(!me||paused||hiddenByAdmin)return
  const rooms=rcRooms(),chosen=rcIds.map(id=>rooms.find(p=>p.id===id)),others=rooms.filter(p=>!rcIds.includes(p.id))
@@ -865,6 +866,7 @@ function tags(c){
  return '<div class="tags">'+Object.entries(cleanCriteria(c)).map(([key,v])=>btn('untag',esc(describe(key,v))+' ×','',key)).join('')+(Object.keys(cleanCriteria(c)).length?btn('clearFind','Xóa tất cả'):'')+'</div>'
 }
 function fallback(c){
+ if(pageMeta)return btn('clearFind','Xem tất cả hồ sơ','primary')
  const fewer=Object.keys(c).map(key=>{const next={...c};delete next[key];return [key,countMatches(next)]}).filter(([,n])=>n).sort((a,b)=>b[1]-a[1])[0]
  return fewer?btn('untag','Bỏ “'+esc(describe(fewer[0],c[fewer[0]]))+'” để xem '+fewer[1]+' hồ sơ','primary',fewer[0]):btn('clearFind','Xem tất cả hồ sơ','primary')
 }
@@ -876,7 +878,7 @@ function quickResults(c){
  normalizeZone(c)
  signal("search",c)
  c=cleanCriteria(c)
- if(me){filter=c;filtersOpen=false;page='discover';render();if(!people.length&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
+ if(me){filter=c;filtersOpen=false;page='discover';render();if(!(pageMeta?.all??people.length)&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
  else{sampleFilter=c;tested=false;trialMode=false;landing()}
  const target=me?$('.matches'):$('#examples')
  if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',behavior:reduceMotion()?'instant':'smooth'})}
@@ -905,7 +907,7 @@ function previewSearch(e){
  box.hidden=false;input.setAttribute('aria-expanded','true')
  }
  const {criteria,error}=queryDraft()
- $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+', '+countMatches(criteria)+' kết quả'
+ $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+(pageMeta?' · Nhấn tìm để xem kết quả':', '+countMatches(criteria)+' kết quả')
 }
 document.addEventListener('keydown',e=>{
  if(e.target.id!=='phrase'||$('#hints').hidden)return
@@ -1101,6 +1103,7 @@ function showExamples() {
 const placeIds=[0,1,7,11,2,3,4,5,8,10,6,9,12,13,14,15,16,17,18]
 const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Hồ Hoàn Kiếm','Royal City','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng','Công viên Hòa Bình','Công viên Yên Sở','Làng gốm Bát Tràng','An Khánh','Chợ Văn Điển','Cổ Loa','Khu vực Hòa Lạc','Thành cổ Sơn Tây','Hồ Đồng Quan']
 function areaCount(id){
+ if(pageMeta)return pageMeta.areas[id]||0
  return people.filter(p=>p.area===id).length
 }
 import {campus} from './campus.js'
@@ -1144,6 +1147,10 @@ function localPhoto(i,guide=false){
 }
 function areaFacts(id){
  if(!me)return ''
+ if(pageMeta){
+  const r=pageMeta.rooms[id]
+  return r?'<div class="areaFacts"><b>'+r.count+' phòng, còn '+r.slots+' chỗ</b>'+(r.min?'<br>Giá thấp nhất đã đăng '+vnd(r.min)+' mỗi người một tháng':'')+'<br>'+btn('areaRooms','Xem phòng tại đây','outline',id)+'</div>':''
+ }
  const rooms=people.map(p=>p.room).filter(r=>r?.area===id)
  if(!rooms.length)return ''
  const slots=rooms.reduce((n,r)=>n+r.slots,0)
@@ -1193,7 +1200,7 @@ function embeddedArea(name){
 function localGuide(id){
  const areas=zones[id]||[]
  if(!areas.length)return ''
- const counts=areas.map(z=>people.filter(p=>p.area===id&&p.extra?.zone===z).length)
+ const counts=areas.map(z=>pageMeta?(pageMeta.zones[id+'|'+z]||0):people.filter(p=>p.area===id&&p.extra?.zone===z).length)
  return '<section class="nearby"><h3>Phố và khu dân cư</h3><div>'+areas.map((z,i)=>me&&counts[i]?btn('zoneSearch',z+' ('+counts[i]+')','outline',z):mapLink(z+', '+fields.area[1][id],z)).join('')+'</div></section>'
 }
 function districtButton(id,i){
@@ -1231,6 +1238,7 @@ function districts(){
 </section>`
 }
 function allAreas(){
+ if(pageMeta)return loadPage(true,()=>allAreas())
  const owner=me?.id
  const allowed=()=>!!me&&me.id===owner&&!paused&&!hiddenByAdmin
  const arrow=icon('M9 5L16 12L9 19')
@@ -1711,7 +1719,7 @@ function respond(text){
  if(area>=0)criteria.area=String(area)
  if(price)criteria.budget=String(budget)
  const description=[area>=0?fields.area[1][area]:'',price?(me?'tối đa ':'')+fields.budget[1][budget]:''].filter(Boolean).join(', ')
- answer=me?(!people.length?'Chưa có thành viên khác để ghép. Bạn có thể mời bạn bè cùng tham gia.'+action('share','Mời bạn bè'):'Tìm trong '+people.length+' hồ sơ đang hiển thị'+(description?' với lựa chọn '+description:'')+'?'+action('search','Xem kết quả',encodeURIComponent(JSON.stringify(criteria)))):'Ghép thử với 4 hồ sơ minh họa, dùng '+(description||'lựa chọn hiện tại')+'. Các mục còn lại giữ theo trang chủ.'+action('search','Ghép thử',encodeURIComponent(JSON.stringify(criteria)))
+ answer=me?(!(pageMeta?.all??people.length)?'Chưa có thành viên khác để ghép. Bạn có thể mời bạn bè cùng tham gia.'+action('share','Mời bạn bè'):'Tìm trong '+people.length+' hồ sơ đang hiển thị'+(description?' với lựa chọn '+description:'')+'?'+action('search','Xem kết quả',encodeURIComponent(JSON.stringify(criteria)))):'Ghép thử với 4 hồ sơ minh họa, dùng '+(description||'lựa chọn hiện tại')+'. Các mục còn lại giữ theo trang chủ.'+action('search','Ghép thử',encodeURIComponent(JSON.stringify(criteria)))
  }else answer='Mình hỗ trợ tìm theo khu vực ở Hà Nội và ngân sách, giải thích điểm hoặc soạn lời chào. Bạn thử “Hà Đông 2,5 triệu” nhé!'+action('help','Mở trợ giúp')
  thread.insertAdjacentHTML('beforeend','<p class="mine">'+esc(text)+'</p><div class="reply">'+answer+'</div>')
  thread.scrollTop=thread.scrollHeight
@@ -1793,6 +1801,9 @@ function dashboard() {
  return
  }
  if(page==="inbox"&&!paused)return inbox()
+ pageBusy++;main.removeAttribute('aria-busy')
+ fullView=false
+ if(pagedAvailable&&!paused&&['discover','connections','places'].includes(page)&&loadedKey!==JSON.stringify(pageSpec()))return loadPage()
  if(page==='places'){main.innerHTML='<div class="wrap panel rmPlaces">'+districts()+'</div>';return}
  if(page==='living'){main.innerHTML='<div class="wrap panel rmLiving">'+livingTools()+weekBanner()+labCard()+toolbox()+stories()+'</div>';return}
   if (page === "edit") {
@@ -1807,6 +1818,10 @@ function dashboard() {
     return
   }
   if(page==="connections")return connectionsPage()
+  if(pageMeta){
+   const byId=new Map(people.map(p=>[p.id,p]))
+   return discover(pageMeta.ids.map(id=>byId.get(id)).filter(Boolean),match,null)
+  }
   const {list,score,model}=rankedProfiles(people,filter,sortBy)
   discover(list,score,model)
 }
@@ -2002,6 +2017,52 @@ function rankedProfiles(rows,criteria,mode){
 }
 const narrowResults=window.matchMedia('(max-width: 650px)')
 let resultPage=0, resultKey=''
+let pageMeta=null, pagedAvailable=false, loadedKey='', pageBusy=0, fullView=false
+function pageSpec(){
+ if(fullView||page==='connections'||page==='places'||mapMode||sortBy==='fit')return
+ const size=narrowResults.matches?4:12
+ const key=JSON.stringify([filter,sortBy,size])
+ if(key!==resultKey){resultKey=key;resultPage=0}
+ return {size,index:resultPage,sort:sortBy,filter:{...filter}}
+}
+function rememberPage(data,spec){
+ pageMeta=data.discovery||null
+ if(!data.me){pagedAvailable=false;fullView=false;resultPage=0;resultKey=''}
+ else if(spec)pagedAvailable=!!pageMeta
+ if(pageMeta){
+  resultPage=pageMeta.index
+  loadedKey=JSON.stringify({...spec,index:resultPage})
+ }else loadedKey=undefined
+}
+async function loadPage(all=false,openFull){
+ const ticket=++pageBusy, owner=draftKey, origin=page
+ const spec=all?undefined:pageSpec()
+ const focused=document.activeElement?.closest('#filters')?document.activeElement.name:null
+ const y=window.scrollY
+ if(!openFull){
+  if(!$('.matches')||page!=='discover')main.innerHTML='<div class="wrap panel matches" role="status">Đang tải hồ sơ…</div>'
+  main.setAttribute('aria-busy','true')
+ }
+ try{
+  const data=await request('read',{}, {ticket,spec,owner,origin})
+  if(data&&owner!==draftKey){location.reload();return}
+  if(!data||owner!==draftKey||origin!==page||ticket!==pageBusy)return
+  if(openFull&&!paused&&!hiddenByAdmin){fullView=true;openFull();return}
+  dashboard()
+  if(focused){window.scrollTo(0,y);$('#filters')?.elements.namedItem(focused)?.focus({preventScroll:true})}
+  else if(page==='discover'){
+   const title=$('.resultsList h2')
+   title?.focus({preventScroll:true});title?.scrollIntoView({block:'start'})
+  }
+ }catch(e){
+  if(ticket!==pageBusy||!me||origin!==page)return
+  if(openFull)return note('Chưa tải được danh sách. Vui lòng thử lại.')
+  main.innerHTML='<div class="wrap panel matches" role="alert">Chưa tải được hồ sơ. '+btn('retryResults','Thử lại','primary')+'</div>'
+ }finally{
+  if(ticket===pageBusy)main.removeAttribute('aria-busy')
+ }
+}
+
 narrowResults.addEventListener?.('change',()=>{
  if(me&&page==='discover'&&$('.resultsList'))dashboard()
 })
@@ -2014,6 +2075,10 @@ function pageSlice(list,pageIndex,action,small=narrowResults.matches){
  return {index,visible:list.slice(start,end),controls};
 }
 function resultWindow(list){
+ if(pageMeta){
+  const section=pageSlice({length:pageMeta.total,slice:()=>list},pageMeta.index,'resultPage',pageMeta.size===4)
+  return section
+ }
  const key=JSON.stringify([draftKey,filter,sortBy,mapMode,narrowResults.matches])
  if(resultKey!==key){resultKey=key;resultPage=0}
  const slice=pageSlice(list,resultPage,'resultPage');
@@ -2022,6 +2087,7 @@ function resultWindow(list){
 }
 let browsePage=0;
 function showBrowse(index){
+ if(pageMeta)return loadPage(true,()=>showBrowse(index))
  const {list,score}=rankedProfiles(people,{},'match');
  const {visible,controls,index:current}=pageSlice(list,index,'browsePage');
  browsePage=current;
@@ -2033,7 +2099,7 @@ function shareReach(){
 }
 function discover(list,score,model){
  rcSync()
- const {visible,controls}=resultWindow(list)
+ const {visible,controls}=resultWindow(list), total=pageMeta?.total??list.length
  const active=Object.keys(cleanCriteria(filter)).length
  const filterFields=keys=>keys.map(k=>select(k,filter,true)).join('').replace('Ngân sách mỗi người','Ngân sách tối đa')
  const warning=me.extra?.hidden?'<div class="warn">Bạn đã tạm ẩn hồ sơ '+btn('edit','Bật lại trong Hồ sơ')+'</div>':profileProgress()
@@ -2046,12 +2112,12 @@ function discover(list,score,model){
  <fieldset><legend>${moon} Người ở cùng và nếp sống</legend><div>${filterFields(['gender','sleep','smoke','noise','clean','guest'])}</div></fieldset>
  <fieldset><legend>${glyph.adjust} Ưu tiên khác</legend><div class="rmChecks">
  <label><input type="checkbox" name="room" ${filter.room?'checked':''}> Đã đăng phòng</label><label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Khớp mọi tiêu chí ghép</label><label><input type="checkbox" name="photo" ${filter.photo?'checked':''}> Có ảnh</label></div></fieldset>
- <div class="rmFilterEnd">${btn('reset','Xóa bộ lọc')}<div aria-live="polite">${btn('goMatches',list.length?'Xem '+list.length+' hồ sơ':'Xem gợi ý','primary')}</div></div></form></details>`
+ <div class="rmFilterEnd">${btn('reset','Xóa bộ lọc')}<div aria-live="polite">${btn('goMatches',total?'Xem '+total+' hồ sơ':'Xem gợi ý','primary')}</div></div></form></details>`
  const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">${icon('M4 6H5M9 6H20M4 12H5M9 12H20M4 18H5M9 18H20')}Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">${pin}Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
- <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
- <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
- main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!me.extra?.hidden&&!hiddenByAdmin&&!paused?shareReach():'')+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ <div class="searchActions">${(pageMeta?Object.keys(pageMeta.rooms).length:people.some(p=>p.room))?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
+ <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+total+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&total>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:(pageMeta?.all??people.length)?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
+ main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!me.extra?.hidden&&!hiddenByAdmin&&!paused?shareReach():'')+(!(pageMeta?.all??people.length)?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  updateReturnPanel()
  watchProfileTip()
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
@@ -2858,11 +2924,12 @@ let syncTag,quietPolls=0,mailErrors=0
 async function pollMail(force=false,full=false){
  if(!me||document.hidden||pollBusy||checking||paused)return
  pollBusy=true
- const seq=latestRequest, key=draftKey
+ if(main.hasAttribute('aria-busy')){pollBusy=false;return}
+ const seq=latestRequest, key=draftKey,spec=pageSpec()
  try{
- const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,syncTag:full||force?undefined:syncTag}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,discovery:spec,syncTag:full||force?undefined:syncTag}),signal:AbortSignal.timeout(12000)})
  const data=await res.json()
- if(seq!==latestRequest||!me)return
+ if(seq!==latestRequest||!me||JSON.stringify(spec)!==JSON.stringify(pageSpec()))return
  if(!res.ok||data.draftKey!==key){
   if(res.status===401||res.ok&&data.draftKey!==key){location.reload();return}
   throw Error('Refresh failed')
@@ -2876,8 +2943,9 @@ async function pollMail(force=false,full=false){
  if(full&&page==='connections'&&data.paused!==undefined)paused=!!data.paused
  const restricted=hiddenByAdmin!==!!data.hiddenByAdmin||limited!==!!data.limited
  hiddenByAdmin=!!data.hiddenByAdmin;limited=!!data.limited
+ const previousMeta=pageMeta;rememberPage(data,spec)
  syncTag=data.syncTag;avatarViewer=data.avatarViewer;people=data.people;syncPhotos(people)
- const rosterChanged=old.size!==people.length||people.some(p=>!old.has(p.id))
+ const rosterChanged=JSON.stringify(previousMeta)!==JSON.stringify(pageMeta)||old.size!==people.length||people.some(p=>!old.has(p.id))
  if((restricted||rosterChanged)&&page!=='edit'&&(restricted||['discover','connections','places'].includes(page))){
   if(modal.querySelector('.profileSheet,.roomTour,.rcBoard,.hnIndex,.mapGroup,.browse,.nest,#shared,.areaGuide,.livingLab'))modal.close()
   dashboard()
@@ -2933,19 +3001,21 @@ function note(s) {
   clearTimeout(timer);
   timer = setTimeout(() => (a.hidden = true), 5000);
 }
-async function request(action, data = {}) {
-  latestRequest++;
+async function request(action, data = {}, navigation) {
+  const seq=++latestRequest, spec=navigation?navigation.spec:pageSpec()
+  if(!navigation){pageBusy++;main.removeAttribute('aria-busy')}
   const r = await fetch("/api/pilot", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, action, pagedPhotos:true }),
+    body: JSON.stringify({ ...data, action, pagedPhotos:true, discovery:spec }),
   });
   const d = await r.json();
+  if(navigation&&(navigation.ticket!==pageBusy||seq!==latestRequest||navigation.owner!==draftKey||navigation.origin!==page))return
   if (r.status === 401) {
     temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);
     modal.close();
     me = null;
-    people = [];syncPhotos(people);
+    rememberPage({},null);people = [];syncPhotos(people);
     render();
   }
   if (!r.ok) throw Error(d.error || "Vui lòng thử lại.");
@@ -2963,11 +3033,12 @@ async function request(action, data = {}) {
   hasKey = d.hasKey;
   me = d.me;hiddenByAdmin=!!d.hiddenByAdmin;limited=!!d.limited;
   searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
-  syncTag=d.syncTag;quietPolls=0;mailErrors=0;avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
+  rememberPage(d,spec);syncTag=d.syncTag;quietPolls=0;mailErrors=0;avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
   if(d.paused){temporary.clear();resetRoom(draftKey)}
   if(d.serverTime)clockOffset=d.serverTime-Date.now()
   for(const [id,vote] of votes){
     const person=people.find(p=>p.id===id)
+    if(pageMeta&&!person&&!paused)continue
     if(!me||paused||!person)votes.delete(id)
     else vote.x=vector(match(person))
   }
@@ -3257,10 +3328,16 @@ document.onclick = async (e) => {
   }
   if(a==='pfLater'){quietProfile();$('.pfTip')?.remove();return}
   if(a==='pfGo')return profileJump()
+  if(a==='retryResults')return loadPage()
   if(a==='jumpProfile')return jumpProfile(b.dataset.id);
   if(a==='browsePage')return showBrowse(browsePage+Number(b.dataset.id));
   if(a==='resultPage'||a==='jumpAreas'){
-   if(a==='resultPage'){resultPage+=Number(b.dataset.id);dashboard()}
+   if(a==='resultPage'){
+    if(main.hasAttribute('aria-busy'))return
+    resultPage+=Number(b.dataset.id)
+    if(pageMeta)return dashboard()
+    dashboard()
+   }
    const target=$(a==='resultPage'?'.resultsList h2':'#areaTitle')
    if(target){target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
    return

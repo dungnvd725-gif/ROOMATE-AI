@@ -114,13 +114,16 @@ export function profileFor(p) {
     smoking: p.smoke > 0,
   };
 }
-export function fullScore(a, b) {
+export function fullScore(a, b, compact=false) {
   const A = profileFor(a),
     B = profileFor(b);
   const lifestyle = compareLifestyle(A.answers, B.answers);
   // Neutral date component when either member has not picked a date.
 
   const result = evaluate(A, B, lifestyle);
+  const max = 90 + (result.parts.school == null ? 0 : 4) + (result.parts.hometown == null ? 0 : 2);
+  const score=Math.max(0, Math.min(100, Math.round((result.score * 100) / max)));
+  if(compact===true)return {score,eligible:result.eligible,canInvite:result.canInvite};
   const rows = compare(a, b).rows.filter((_, i) => [0, 5, 6].includes(i));
   const add = (label, you, them) =>
     rows.push({ label, you, them, same: you === them });
@@ -133,14 +136,10 @@ export function fullScore(a, b) {
   for (const [k, [label, values]] of Object.entries(habits))
     add(label, values[A.habits[k] - 1], values[B.habits[k] - 1]);
   // Normalize the original 90 points, plus campus and hometown, to a percentage.
-  const max =
-    90 +
-    (result.parts.school == null ? 0 : 4) +
-    (result.parts.hometown == null ? 0 : 2);
   return {
     ...result,
     raw: result.score,
-    score: Math.max(0, Math.min(100, Math.round((result.score * 100) / max))),
+    score,
     rows,
     lifestyle,
     max,
