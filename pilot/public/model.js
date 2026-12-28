@@ -114,9 +114,16 @@ export function profileFor(p) {
     smoking: p.smoke > 0,
   };
 }
+// Read snapshots are shared only within a single batch. Cache by object identity,
+// never by member id. A new database snapshot has fresh profile objects.
+const prepared = new WeakMap();
+function prepareScore(p) {
+  if (!prepared.has(p)) prepared.set(p,profileFor(p));
+  return prepared.get(p);
+}
 export function fullScore(a, b, compact=false) {
-  const A = profileFor(a),
-    B = profileFor(b);
+  const A = compact===true?prepareScore(a):profileFor(a),
+    B = compact===true?prepareScore(b):profileFor(b);
   const lifestyle = compareLifestyle(A.answers, B.answers);
   // Neutral date component when either member has not picked a date.
 

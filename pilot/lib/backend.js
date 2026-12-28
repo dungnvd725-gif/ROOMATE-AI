@@ -89,14 +89,24 @@ export function readRoster(path){
    enqueueGroup(()=>resolve(readSnapshot(path)));
   },3);
  }
- if(++group.count>=32)pendingReads.delete(path);
+ if(++group.count>=64)pendingReads.delete(path);
  return group.promise;
 }
 // Only immutable strings are reused, never objects touched by request handlers.
 // Each read checks the complete membership, order and revisions in one MVCC snapshot.
 export function rosterReader(){
- let memo,timer
+ let memo,timer,warming
+ // Let only the first cold read populate the revision list. Waiters still
+ // perform their own SQL visibility check after the first read finishes.
  return async function(sql){
+  if(warming)await warming
+  if(memo&&memo.until>Date.now())return load(sql)
+  if(warming)return load(sql)
+  const first=load(sql)
+  warming=first.then(()=>{},()=>{})
+  try{return await first}finally{warming=undefined}
+ }
+ async function load(sql){
   const prev=memo&&memo.until>Date.now()?memo:null
   const known=prev?JSON.stringify(prev.versions):'[]'
   const rows=await sql`with known as (

@@ -15,8 +15,9 @@ export function validQuery(q){
 export function discovery(users,me,q,target){
  if(!q)return {rows:users}
  const areas=Object.create(null),zones=new Map(),rooms=Object.create(null),cache=new Map()
+ const sources=new Map()
  const score=p=>{
-  if(!cache.has(p))cache.set(p,fullScore(me.p,p,true))
+  if(!cache.has(p))cache.set(p,fullScore(me.p,sources.get(p),true))
   return cache.get(p)
  }
  const matches=[]
@@ -32,6 +33,7 @@ export function discovery(users,me,q,target){
    r.count++;r.slots+=p.room.slots||0
    if(p.room.price&&(!r.min||p.room.price<r.min))r.min=p.room.price
   }
+  sources.set(p,u.p)
   if(fits(p,q.filter,score))matches.push(p)
  }
  const recent=(a,b)=>b.postedAt-a.postedAt
