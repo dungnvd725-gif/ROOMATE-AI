@@ -213,7 +213,28 @@ export default async function handler(req, res) {
   return run(req, res, path);
 }
 // Scope the version to this login. It is never accepted as authorization.
-const avatarTag=(u,token)=>hash(token+':'+u.id+':'+u.p.photo).slice(0,24);
+// Reuse only the image digest within a snapshot. Tags are still bound to the viewer.
+const imageKeys=new WeakMap();
+function avatarTag(u,token){
+ let key=imageKeys.get(u);
+ if(!key){key=hash(u.p.photo);imageKeys.set(u,key)}
+ return hash(token+':'+u.id+':'+key).slice(0,24);
+}
+function rosterTag(rows,me,token,now){
+ const sent=new Set(me.sent),saved=new Set(me.saved||[]);
+ const parts=[token,me.id,!!me.paused,!!me.adminHidden,!!me.inviteLimited,me.profileVersion];
+ for(const u of rows){
+  const outgoing=sent.has(u.id),incoming=u.sent.includes(me.id);
+  parts.push(u.id,u.profileVersion,u.profileEditedAt,u.room?.version,
+    Number(outgoing)+2*Number(incoming)+4*Number(saved.has(u.id)));
+  if(!outgoing||!incoming)continue;
+  const n=me.id<u.id?me.notes?.[u.id]:u.notes?.[me.id];
+  const d=duoView(me,u,now);
+  const a=me.messages.filter(m=>m.to===u.id),b=u.messages.filter(m=>m.to===me.id);
+  parts.push(a.length,b.length,a.at(-1)?.at,b.at(-1)?.at,n?.rev,n?.version,n?.approved?.length,d?.id,d?.done,d?.ready);
+ }
+ return hash(JSON.stringify(parts));
+}
 export async function run(req, res, path) {
   const archivePath=path+".reports.json";
   res.setHeader("Cache-Control", "private, no-store");
@@ -989,6 +1010,8 @@ export async function run(req, res, path) {
         }
         if (!me) return res.json({});
         const visibleUsers=users.filter(u=>visible(u,me));
+        const syncTag=b.pagedPhotos===true?rosterTag(visibleUsers,me,token,now):undefined;
+        if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         const people=visibleUsers.map((u) => {
             const sent = me.sent.includes(u.id),
               received = u.sent.includes(me.id);
@@ -1027,13 +1050,6 @@ export async function run(req, res, path) {
               messages,
             };
           });
-        // A tag only suppresses a redundant response after authentication and visibility checks.
-        const syncTag=b.pagedPhotos===true?hash(JSON.stringify([
-          token,me.id,!!me.paused,!!me.adminHidden,!!me.inviteLimited,me.profileVersion,
-          people.map((p,i)=>[p.id,visibleUsers[i].profileVersion,p.editedAt,p.room?.version,p.sent,p.received,p.saved,
-            p.messages.length,p.messages.at(-1)?.at,p.note?.rev,p.note?.version,p.note?.both,p.duo?.id,p.duo?.done,p.duo?.ready])
-        ])):undefined;
-        if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         if(action==="read"&&typeof b.pulse==="string"){
           const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]));
           if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});

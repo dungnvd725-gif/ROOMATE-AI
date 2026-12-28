@@ -2913,14 +2913,17 @@ function scheduleMail(){
  if(document.hidden||!navigator.onLine)return
  const base=page==='inbox'?4500:page==='connections'?15000:quietPolls>=3?60000:20000
  const delay=mailErrors?Math.min(120000,5000*2**mailErrors):base
- mailTimer=setTimeout(watchMail,delay+Math.random()*750)
+ mailTimer=setTimeout(watchMail,delay+Math.random()*(page==='inbox'?900:Math.min(7000,delay*0.2)))
 }
 async function watchMail(){
  if(!document.hidden&&navigator.onLine)await pollMail()
  scheduleMail()
 }
 document.addEventListener('visibilitychange',()=>document.hidden?clearTimeout(mailTimer):watchMail())
-window.addEventListener('online',()=>{mailErrors=0;watchMail()})
+window.addEventListener('online',()=>{
+ mailErrors=0;clearTimeout(mailTimer)
+ if(!document.hidden)mailTimer=setTimeout(watchMail,Math.random()*2500)
+})
 window.addEventListener('offline',()=>clearTimeout(mailTimer))
 function note(s) {
   const a = $("[role=alert]");

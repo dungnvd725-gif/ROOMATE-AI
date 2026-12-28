@@ -61,7 +61,38 @@ export async function avatarMembers(path,viewer,ids){
  return rows.map(r=>JSON.parse(r.account));
 }
 // Only parse the existing snapshot directly for read-only requests. No cross-request cache.
-export async function readRoster(path){
+// Combine only reads already waiting BEFORE a database snapshot starts.
+// No cross-query cache. Never share transaction-scoped stores or responses.
+// Yield between groups so completed responses can leave the socket buffers.
+const readyGroups=[];
+function flushGroup(){
+ const send=readyGroups.shift();
+ if(send)send();
+ if(readyGroups.length)setImmediate(flushGroup);
+}
+function enqueueGroup(send){
+ readyGroups.push(send);
+ if(readyGroups.length===1)setImmediate(flushGroup);
+}
+const pendingReads=new Map();
+export function readRoster(path){
+ if(writes.getStore()||tests.getStore())return readSnapshot(path);
+ if(path!==root&&!path.startsWith('checks/'))throw Error('Invalid roster path');
+ let group=pendingReads.get(path);
+ if(!group){
+  let resolve;
+  const promise=new Promise(ok=>{resolve=ok});
+  group={promise,count:0};
+  pendingReads.set(path,group);
+  setTimeout(()=>{
+   if(pendingReads.get(path)===group)pendingReads.delete(path);
+   enqueueGroup(()=>resolve(readSnapshot(path)));
+  },3);
+ }
+ if(++group.count>=32)pendingReads.delete(path);
+ return group.promise;
+}
+async function readSnapshot(path){
  if(path===root){
   const row=await readMembers(await client(path));
   const users=JSON.parse(row.body);
