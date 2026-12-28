@@ -479,6 +479,66 @@ function trafficPanel(compact){
 titles.push('Tăng trưởng')
 symbols.push('M3 18L9 11L13 15L21 5M14 5H21V12')
 // Cohorts are aggregated by local signup week on the server.
+const featureNames={flash:'Yêu cầu Gemini Flash',room:'Cập nhật phòng',pairAnalysis:'Phân tích hai hồ sơ',moveIn:'Cập nhật tình trạng ở cùng',fitVote:'Phản hồi gợi ý',fitSort:'Chọn xếp theo phản hồi',ledger:'Thao tác sổ chi',search:'Tìm và lọc',profile:'Xem hồ sơ',save:'Lưu hoặc bỏ lưu',inbox:'Mở hộp thư',message:'Gửi tin nhắn',district:'Xem khu vực',map:'Mở bản đồ riêng',compare:'Đổi trường trên bản đồ',route:'Mở chỉ đường',living:'Mở trang Sống chung',house:'Thao tác việc nhà',agreement:'Gửi thỏa thuận',agree:'Duyệt thỏa thuận',bill:'Mở chia chi phí',assistant:'Trò chuyện với Homie AI'};
+const actionLabels={invite:'Chủ động gửi lời mời',...featureNames}
+let featureDay=1,featureMin=1,featureOrder='gap'
+const deltaText=v=>v==null?'—':(v>0?'+':'')+v.toLocaleString('vi-VN')+' đpt'
+function featureStats(set){
+ return Object.entries(actionLabels).map(([key,name])=>{
+   const [n,y]=set.by[key]||[0,0],m=set.n-n,z=set.y-y
+   return {name,n,y,m,z,rate:n?y/n:null,gap:n&&m?Math.round(1000*(y/n-z/m))/10:null}
+ })
+}
+const actionNote='Hành vi trong ngày đăng ký (D0). So sánh số tài khoản quay lại đúng ngày D+N với nhóm chưa ghi nhận hành vi đó. Kết quả mô tả mối liên hệ, chưa chứng minh nguyên nhân.'
+function featureExport(){
+ const sets=D.usage.featureReturn
+ if(!sets)return []
+ return [[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
+ ...sets.flatMap(s=>featureStats(s).map(r=>['D'+s.day,r.name,r.y,r.n,pct(r.y,r.n),r.z,r.m,pct(r.z,r.m),r.gap??'—',s.waiting]))]
+}
+function featurePanel(){
+ if(!D.usage.featureReturn)return ''
+ const o=D.usage.outcomes,g=D.growth
+ const stat=(title,n,d,sub)=>'<div><span>'+title+'</span><b>'+n+' / '+d+'</b><small>'+pct(n,d)+' · '+sub+'</small></div>'
+ return card('Từ hồ sơ đến ở cùng',`<div class="fxSteps">
+ ${stat('Hồ sơ đủ 3 mục',g.complete,g.visible,'đang hiển thị')}
+ ${stat('Nhắn tin hai chiều',o.chat,o.pairs,'cặp còn kết nối')}
+ ${stat('Cùng xác nhận ở chung',o.moved,o.pairs,'cặp còn kết nối')}
+ </div><p>Hồ sơ tính tại lúc tải. Hai chỉ số sau tính riêng trên các cặp kết nối trong kỳ và còn kết nối. Tin nhắn dựa trên lịch sử còn lưu. Việc ở chung do cả hai tự xác nhận, chưa được kiểm chứng độc lập.</p>`)+
+ card('Giữ chân theo hành vi ngày đăng ký',`<div class="fxReport">
+ <div class="fxControls">
+ <label>Ngày quay lại<select name="fxDay">${D.usage.featureReturn.map(x=>'<option value="'+x.day+'">D'+x.day+' · Sau '+x.day+' ngày</option>').join('')}</select></label>
+ <label>Sắp xếp<select name="fxOrder"><option value="gap">Chênh lệch tỷ lệ</option><option value="rate">Tỷ lệ quay lại</option><option value="y">Số người quay lại</option><option value="n">Số người dùng</option></select></label>
+ <label>Tối thiểu mỗi nhóm<select name="fxMin"><option value="1">1 người</option><option value="5">5 người</option><option value="10">10 người</option><option value="30">30 người</option></select></label>
+ </div><div class="fxLive" aria-live="polite"></div>
+ <details><summary>Phương pháp và giới hạn</summary><p>${actionNote}</p>
+ <p>Mốc ngày theo giờ Việt Nam. Chỉ xét người đăng ký trong kỳ và đã kết thúc ngày cần đo, kể cả khi ngày đó nằm sau kỳ. Một tài khoản có thể thuộc nhiều hàng, mỗi hàng chỉ đếm một lần. Nhóm chưa ghi nhận có thể bao gồm người dùng trước khi tính năng được đo. Người đăng ký muộn có ít thời gian hơn trong ngày đầu.</p>
+ <p>Chênh lệch tính bằng tỷ lệ có hành vi trừ tỷ lệ chưa ghi nhận, theo điểm phần trăm (đpt). Tệp xuất chứa đủ năm mốc và mọi hành vi, kể cả khi lọc. Để kiểm tra tác động, hãy thử thay đổi một tính năng rồi so sánh các tuần có thời gian theo dõi tương đương.</p></details></div>`)
+}
+function setupFeatures(){
+ const root=view.querySelector('.fxReport')
+ if(!root)return
+ const [day,order,min]=root.querySelectorAll('select'),live=root.querySelector('.fxLive')
+ day.value=featureDay;order.value=featureOrder;min.value=featureMin
+ function draw(){
+   featureDay=+day.value;featureMin=+min.value;featureOrder=order.value
+   const s=D.usage.featureReturn.find(x=>x.day===featureDay)
+   const all=featureStats(s),rows=all.filter(r=>Math.min(r.n,r.m)>=featureMin)
+   rows.sort((a,b)=>b[featureOrder]-a[featureOrder]||b.n-a.n)
+   const summary='<p><b>D'+s.day+' · '+s.y+' / '+s.n+' người quay lại ('+pct(s.y,s.n)+')</b> · '+s.waiting+' chưa đủ hạn</p>'
+   if(!s.n){live.innerHTML=summary+'<p>Chưa có người đủ thời gian theo dõi. Chọn mốc ngắn hơn hoặc mở rộng kỳ đăng ký.</p>';return}
+   const line=(label,v,n)=>'<div class="fxLine"><span>'+label+'</span><div aria-hidden="true"><i style="width:'+100*v/n+'%"></i></div><b>'+v+'/'+n+' · '+pct(v,n)+'</b></div>'
+   const item=r=>'<div class="fxItem"><div><strong>'+esc(r.name)+'</strong><b>'+deltaText(r.gap)+'</b></div>'+line('Có hành vi',r.y,r.n)+line('Chưa ghi nhận',r.z,r.m)+(Math.min(r.n,r.m)<10?'<small>Mẫu nhỏ · Có nhóm dưới 10 người</small>':'')+'</div>'
+   const other=all.filter(r=>r.n&&Math.min(r.n,r.m)<featureMin)
+   const missing=other.length?'<details><summary>Chưa đủ mẫu so sánh ('+other.length+')</summary>'+other.map(r=>'<p>'+esc(r.name)+' · '+r.y+'/'+r.n+' quay lại trong nhóm có hành vi, '+r.z+'/'+r.m+' trong nhóm còn lại.</p>').join('')+'</details>':''
+   live.innerHTML=summary+'<p>So sánh từng hành vi riêng. Người có nhu cầu cao có thể vừa dùng nhiều tính năng vừa quay lại thường xuyên hơn.</p>'+
+    (rows.length?rows.slice(0,5).map(item).join(''):'<p>Chưa đủ mẫu để xếp hạng. Thử giảm ngưỡng hoặc mở rộng kỳ đăng ký.</p>')+
+    (rows.length>5?'<details><summary>Xem thêm '+(rows.length-5)+' hành vi</summary>'+rows.slice(5).map(item).join('')+'</details>':'')+missing
+ }
+ root.onchange=draw
+ draw()
+}
+
 function weekRows(){
  const groups=D.usage?.signupWeeks
  if(!groups?.length)return []
@@ -1205,7 +1265,7 @@ function render(){
  const o=D.usage.outcomes
  const outcomeHeads=['Mốc hiện tại','Số cặp','Tỷ lệ']
  const outcomeRows=[['Còn kết nối',o.pairs],['Nhắn tin hai chiều',o.chat],['Cùng duyệt thỏa thuận',o.agreement],['Có việc hoàn tất',o.chores],['Cùng xác nhận chi phí',o.ledger],['Cả hai xác nhận đang ở cùng',o.moved]].map(([label,count])=>[label,count,o.pairs?pct(count,o.pairs):'—'])
- const names={flash:'Yêu cầu Gemini Flash',room:'Cập nhật phòng',pairAnalysis:'Phân tích hai hồ sơ',moveIn:'Cập nhật tình trạng ở cùng',fitVote:'Phản hồi gợi ý',fitSort:'Chọn xếp theo phản hồi',ledger:'Thao tác sổ chi',search:'Tìm và lọc',profile:'Xem hồ sơ',save:'Lưu hoặc bỏ lưu',inbox:'Mở hộp thư',message:'Gửi tin nhắn',district:'Xem khu vực',map:'Mở bản đồ riêng',compare:'Đổi trường trên bản đồ',route:'Mở chỉ đường',living:'Mở trang Sống chung',house:'Thao tác việc nhà',agreement:'Gửi thỏa thuận',agree:'Duyệt thỏa thuận',bill:'Mở chia chi phí',assistant:'Trò chuyện với Homie AI'};
+ const names=featureNames;
  const metrics=Object.entries(names).map(([k,t])=>{
    const {people=0,events=0}=features[k]||{};
    const repeat=D.usage.repeats?(D.usage.repeats[k]||0):null;
@@ -1224,7 +1284,7 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  const adoptionReport=adoption(),journey=journeyReport()
- view.innerHTML=note+tiles(headStats)+retentionPanel()+weekPanel()+journey.html+cohortPanel()+adoptionReport.html+
+ view.innerHTML=note+tiles(headStats)+featurePanel()+retentionPanel()+weekPanel()+journey.html+cohortPanel()+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -1232,7 +1292,8 @@ function render(){
  card('Mức sử dụng tính năng',table(heads,metrics)+'<p>Độ phủ tính trên thành viên hoạt động trong kỳ. Tỷ lệ dùng lại tính trên người dùng từng tính năng, cần ít nhất hai ngày khác nhau trong kỳ. Nhiều lượt cùng ngày chỉ tính một ngày. Dấu — cho biết chưa đủ dữ liệu. Các mục mới tính từ khi cập nhật, không hồi tố.</p>')+
  '<div class="grid">'+card('Số ngày hoạt động mỗi người',bars(freq))+groups.map(([title,items])=>card(title,bars(items))).join('')+'</div>'+
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
- exportRows=[['Kỳ',s.from,s.today],...headStats,...retentionExport(),...weekRows(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ exportRows=[['Kỳ',s.from,s.today],...headStats,...featureExport(),...retentionExport(),...weekRows(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
+ setupFeatures()
  setupRetention()
  setupWeeks()
  setupJourney()

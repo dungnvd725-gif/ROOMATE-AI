@@ -2019,6 +2019,9 @@ function showBrowse(index){
  open('<h2 tabindex="-1" id="browseTitle">Khám phá hồ sơ</h2>'+(list.length?controls+'<div class="grid browse">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:'<p>Chưa có hồ sơ mới để mời. Bạn có thể mời một người quen tham gia.</p>'+btn('share','Mời bạn bè','primary')),false);
  $('#browseTitle')?.focus({preventScroll:true});
 }
+function shareReach(){
+ return '<section class="shareReach"><div><small>ROOMMATEMATCH · HÀ NỘI</small><h3>Mở rộng tìm kiếm qua bạn bè</h3><p>Tạo ảnh đăng nhóm tìm trọ hoặc gửi đường dẫn cho bạn bè. Bạn tự chọn nơi chia sẻ.</p></div><div>'+btn('poster','Tạo poster ở ghép','primary')+btn('share','Mời bạn bè')+'</div></section>'
+}
 function discover(list,score,model){
  rcSync()
  const {visible,controls}=resultWindow(list)
@@ -2039,7 +2042,7 @@ function discover(list,score,model){
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${people.some(p=>p.room)?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
  <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+list.length+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&list.length>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:people.length?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
- main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
+ main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!me.extra?.hidden&&!hiddenByAdmin&&!paused?shareReach():'')+(!people.length?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  updateReturnPanel()
  watchProfileTip()
  main.querySelectorAll('#sortBy,#filters select').forEach(wrapChoice);
@@ -2284,6 +2287,9 @@ function form(type) {
  <div class="pairs">${join?select("gender",p).replace('<select name="gender">','<select name="gender" required><option value="" selected>Chọn giới tính</option>'):select("gender",p)}${pick("Muốn ở cùng", "preferred", ["Không quan trọng", ...genders], x.preferred)}</div>
  ${avatarEditor(p.photo, p.photo)}
  <label>Giới thiệu ngắn<textarea name="bio" maxlength="250" placeholder="Bạn thích làm gì khi ở nhà?">${esc(p.bio)}</textarea></label>
+ <details class="introGuide"><summary>Gợi ý viết giới thiệu</summary><p>Chọn ý đúng với bạn để thêm vào phần giới thiệu. Bạn có thể sửa trước khi lưu.</p>
+ <div>${['Mình thích phòng yên tĩnh sau 23 giờ.','Mình thường nấu ăn ở nhà.','Mình muốn chia lịch dọn dẹp theo tuần.','Mình thích trao đổi rõ các khoản chi ngay từ đầu.','Mình muốn cùng đi xem phòng trước khi quyết định.'].map(line=>btn('introLine',line)).join('')}</div>
+ <small role="status">Tránh ghi số điện thoại và địa chỉ cụ thể.</small></details>
  <details><summary>Trường học và quê quán (tùy chọn)</summary>${catalog(
    "Trường học",
    "school",
@@ -2634,7 +2640,7 @@ function room(id,rules=false){
  (tasks.length?tasks.map((t,i)=>'<div class="nestRow">'+btn('nestTick','<span>'+(t.done?'✓':'')+'</span><div>'+(t.done?'<s>'+esc(t.title)+'</s>':esc(t.title))+'<small>'+(t.who===null?'Cả hai':t.who===p.id?esc(p.name):'Bạn')+(t.due?'<br>'+(!t.done&&t.due<todayVN()?'<b class="pastDue">Quá hạn</b> ':'Hạn ')+t.due.split('-').reverse().join('/'):'')+'</small></div>','',i)+btn('nestRemove','Xóa','',i)+'</div>').join(''):'<p>Chưa có việc nào. Thử bắt đầu với một việc nhỏ hôm nay.</p>')+
  '<form id="house"><label>Việc cần làm<input name="title" placeholder="Ví dụ, lau bếp tối thứ Sáu" required maxlength="80"></label><label>Hạn hoàn thành (tùy chọn)<input name="due" type="date" min="2000-01-01" max="2099-12-31"></label><div class="nestPick"><label>Phụ trách<select aria-label="Người phụ trách" name="who"><option value="both">Cả hai</option><option value="self">Bạn</option><option value="other">'+esc(p.name)+'</option></select></label><button class="primary">Thêm việc</button></div></form>'+
  action('nestRules','Thỏa thuận sống chung<small>'+statusOf(n)+'</small>','nestPeer')+
- '<div class="fitBox"><b>'+(n.livingTogether?'Cả hai xác nhận đang ở cùng':n.moved?'Bạn đã xác nhận đang ở cùng':'Hai bạn đã dọn vào ở cùng chưa?')+'</b><p>Tùy chọn. Khi cả hai đồng ý, hai bạn thấy trạng thái chung và cặp được tính trong thống kê tổng hợp. Có thể rút bất cứ lúc nào.</p>'+action(n.moved?'nestLeave':'nestMove',n.moved?'Rút xác nhận':'Tôi đã dọn vào ở cùng','outline')+'</div>'
+ '<div class="fitBox moveStatus"><b>'+(n.livingTogether?'Cả hai xác nhận đang ở cùng':n.moved?'Bạn đã xác nhận đang ở cùng':'Hai bạn đã dọn vào ở cùng chưa?')+'</b><p>Tùy chọn. Khi cả hai đồng ý, hai bạn thấy trạng thái chung và cặp được tính trong thống kê tổng hợp. Có thể rút bất cứ lúc nào.</p>'+action(n.moved?'nestLeave':'nestMove',n.moved?'Rút xác nhận':'Tôi đã dọn vào ở cùng','outline')+'</div>'
  const topics=match(p).lifestyle.discuss
  const suggestions=prompts.filter(q=>topics.includes(q.id)).slice(0,3)
  const terms='<h3>Thỏa thuận sống chung</h3><b>'+statusOf(n)+'</b>'+
@@ -2694,6 +2700,7 @@ function detail(id,trackView=true) {
  ${connected?btn("talk","Nhắn tin","primary",p.id):""}
  ${me&&!p.sent&&!limitedFor(p)&&m.canInvite&&!me.extra?.hidden?btn("invite",p.received?"Chấp nhận lời mời":"Gửi lời mời","primary"):""}
  </div>${connected?agreement(p):invitationNotice(p,m)}
+ ${connected?'<div class="moveLink">'+btn('moveStatus','Tình trạng ở cùng →','',p.id)+'</div>':''}
  ${me?'<div id="pairPanel">'+btn('analyzePair','So sánh nếp sống của hai bạn','pairButton',p.id)+'</div>':''}
  ${me?'':'<h2 class="scoreTitle">'+score+'% tương thích</h2><p>Hồ sơ minh họa theo 3 lựa chọn trên trang chủ.</p>'}
  ${me ? breakdown(m,p)+feedback(p) : ""}
@@ -2741,12 +2748,14 @@ function updateReturnPanel(){
  const unreadCount=threads().reduce((sum,p)=>sum+unread(p),0)
  const waiting=people.filter(p=>p.received&&!p.sent).length
  const savedCount=people.filter(p=>p.saved).length
- const state=unreadCount+'-'+waiting+'-'+savedCount
+ const newCount=threads().filter(p=>!p.messages.length).length
+ const state=[unreadCount,waiting,savedCount,newCount].join('-')
  if(el.dataset.state===state)return
  el.dataset.state=state
- el.hidden=!unreadCount&&!waiting&&savedCount<2
+ el.hidden=!unreadCount&&!waiting&&savedCount<2&&!newCount
  el.innerHTML=(unreadCount?btn('inbox',unreadCount+' tin chưa đọc →'):'')+
    (waiting?btn('connections',waiting+' lời mời cần trả lời →'):'')+
+   (newCount?btn('startDialogues',newCount+' kết nối chưa nhắn →','helloNow'):'')+
    (savedCount>=2?btn('versus','So sánh hồ sơ đã lưu ('+savedCount+')'):'')
 }
 function counters(){
@@ -3153,6 +3162,23 @@ document.onclick = async (e) => {
   if (!b) return;
   const a = b.dataset.a;
   if(a==='rmMenu')return accountPanel()
+  if(a==='introLine'){
+    const field=b.closest('form')?.querySelector('textarea[name=bio]')
+    if(!field)return
+    const status=b.closest('details').querySelector('[role=status]'),line=b.textContent
+    if(field.value.includes(line)){status.textContent='Câu này đã có trong giới thiệu.';return}
+    const next=field.value.trimEnd()+(field.value.trim()?' ':'')+line
+    if(next.length>field.maxLength){status.textContent='Vượt 250 ký tự. Hãy rút gọn trước khi thêm.';return}
+    field.value=next;field.dispatchEvent(new Event('input',{bubbles:true}))
+    status.textContent='Đã thêm · '+next.length+'/250 ký tự. Hãy đọc lại trước khi lưu.'
+    return
+  }
+  if(a==='startDialogues'){
+    const ready=threads().filter(p=>!p.messages.length)
+    if(!ready.length){updateReturnPanel();return note('Không còn cuộc trò chuyện mới.')}
+    return open('<section class="firstSteps"><h2>Kết nối chưa nhắn tin</h2><p>Chọn một người để mở trò chuyện. Bạn có thể hỏi về ngày chuyển vào, ngân sách hoặc giờ nghỉ.</p>'+
+     ready.map(p=>btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+esc(fields.area[1][p.area])+' · '+(unsent.get(p.id)?.trim()?'Tiếp tục bản nháp':'Soạn lời chào')+'</small></span> →','startPeer',p.id)).join('')+'</section>',false)
+  }
   if(a==='poster')return posterStudio()
   if(a==='week')return weekGame()
   if(a==='previewFit')return previewFit()
@@ -3285,6 +3311,14 @@ document.onclick = async (e) => {
   if(a==="copySite"){
     try{await navigator.clipboard.writeText(location.origin+"/");note("Đã sao chép liên kết.")}
     catch{prompt("Sao chép liên kết này",location.origin+"/")}
+    return
+  }
+  if(a==='moveStatus'){
+    const peer=threads().find(p=>p.id===b.dataset.id)
+    if(!peer)return
+    room(peer.id)
+    const panel=modal.querySelector('.moveStatus')
+    if(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});panel.scrollIntoView({block:'center'})}
     return
   }
   if(a.startsWith("nest"))return roomAction(a,b);

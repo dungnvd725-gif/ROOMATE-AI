@@ -89,6 +89,8 @@ export function overview(users,me,b,now,check){
   const usage={repeats:{},overlap:[0,0,0,0],rooms,outcomes,windows:[0,0,0],features:{},days:s.daily.map(({date})=>({date,people:0,events:0})),frequency:[0,0,0,0],sendersMatched:0};
   // Aggregate only. Never include answers, bios or photos in the report.
   const retention=()=>[1,3,7,14,30].map(day=>({day,eligible:0,returned:0,waiting:0}));
+  // Exposure is restricted to signup day, before any measured return.
+  const featureReturn=usage.featureReturn=retention().map(({day})=>({day,n:0,y:0,waiting:0,by:Object.create(null)}));
   const localToday=date(now);
   const growth={
     recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
@@ -137,20 +139,33 @@ export function overview(users,me,b,now,check){
     }
     if(u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))){
       // The report interval selects signups. Observe completed local days up to now.
-      const week=bySignupDay.get(date(u.joinedAt));
+      const signup=date(u.joinedAt),initial=u.usage?.[signup];
+      const seen=new Set(Object.keys(initial?.features||{}).filter(k=>initial.features[k]>0));
+      if(initial?.search)seen.add('search');
+      if(initial?.assistant)seen.add('assistant');
+      if(Object.values(u.activity||{}).some(a=>a.days?.[signup]?.sent>0))seen.add('invite');
+      const week=bySignupDay.get(signup);
       week.total++;
       const mature=date(u.joinedAt+30*86400000)<localToday;
       for(const [index,row] of growth.cohorts.entries()){
+        const segment=featureReturn[index];
         const fixed=growth.sameCohort[index],each=week.each[index],same=week.same[index];
         const target=date(u.joinedAt+row.day*86400000);
         if(!mature){fixed.waiting++;same.waiting++}
         if(target>=localToday){
-          row.waiting++;each.waiting++;
+          row.waiting++;each.waiting++;segment.waiting++;
           const available=date(u.joinedAt+(row.day+1)*86400000);
           if(!row.available||available<row.available)row.available=available;
           continue;
         }
         const activeDay=!!u.usage?.[target];
+        segment.n++;
+        if(activeDay)segment.y++;
+        for(const key of seen){
+          const tally=segment.by[key]??=[0,0];
+          tally[0]++;
+          if(activeDay)tally[1]++;
+        }
         row.eligible++;each.eligible++;
         if(activeDay){row.returned++;each.returned++}
         if(mature){

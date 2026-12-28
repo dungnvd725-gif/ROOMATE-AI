@@ -77,3 +77,23 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .mailbox .mailModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .mailbox .mailModes button{min-height:44px;padding:6px 3px;white-space:normal;overflow-wrap:anywhere}
 .draftFlag{color:#904411;background:#fff0db;border-radius:6px;padding:1px 5px}
+
+.introGuide{background:#f0f8f5;border:1px solid #d3e7df;border-radius:14px;padding:6px 12px;margin:10px 0}
+.introGuide summary{cursor:pointer;padding:10px 0;font-weight:700}
+.introGuide>div,.firstSteps{display:grid;gap:8px}
+.introGuide button,.firstSteps button.startPeer{background:white;color:#15443e;white-space:normal;text-align:left;border:1px solid #bad9d0;padding:11px 14px;min-height:44px;border-radius:13px}
+.introGuide small,.firstSteps small{display:block;margin-top:5px}
+.firstSteps .startPeer{display:flex;align-items:center;gap:12px;width:100%}
+.firstSteps .startPeer>span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.firstSteps .startPeer img,.firstSteps .startPeer>:first-child{width:46px;height:46px;border-radius:50%;object-fit:cover}
+.shareReach{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;border-radius:22px;padding:clamp(16px,3vw,32px);margin:22px 0;background:radial-gradient(circle at 90% 10%,#246d60,transparent 42%),#0b413d;color:white}
+.shareReach h3,.shareReach p,.shareReach small{color:inherit;margin:6px 0}
+.shareReach h3{font-size:clamp(21px,3vw,27px)}
+.shareReach small{color:#99e4c5;font-weight:700;letter-spacing:1px}
+.shareReach>div:first-child{max-width:560px}
+.shareReach>div+div{display:flex;flex-wrap:wrap;gap:8px}
+.shareReach button,.moveLink button,.rmReturn .helloNow{min-height:44px;padding:11px 16px;background:#f2fbf6;color:#075448;border-radius:13px;border:0;white-space:normal}
+.shareReach button.primary,.rmReturn .helloNow{background:#ffda9c;color:#4f310a}
+.moveLink button{width:100%;margin:8px 0;font-weight:650}
+.moveStatus:focus{outline:2px solid #128470}
+:is(.shareReach,.introGuide,.firstSteps,.moveLink) button:hover{background:#d6f5e9;color:#06493f}

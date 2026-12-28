@@ -679,3 +679,23 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
  .wkRet button.wkCell{font-size:12px;overflow-wrap:anywhere}
 }
 @container(max-width:325px){.wkMatrix table tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.fxSteps,.fxControls{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,198px),1fr))}
+.fxSteps>div{background:#e6f7f1;color:#084c42;display:grid;gap:7px;border-radius:14px;padding:16px}
+.fxSteps>div:last-child{background:#074d45;color:#fff}
+.fxSteps>div b{font-size:26px;line-height:1.15}
+.fxSteps>div small{color:inherit}
+.fxReport{container-type:inline-size;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fxControls label{display:grid;gap:6px;min-width:0;font-size:13px}
+.fxControls select{width:100%;min-width:0;min-height:44px}
+.fxItem{padding:15px 0;border-top:1px solid #d5e5df}
+.fxItem>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fxItem>div:first-child b{padding:4px 10px;border-radius:18px;background:#edf4fa;color:#174a70}
+.fxItem small{display:block;margin-top:7px;color:#90521c}
+.fxItem .fxLine{margin-top:8px;font-size:13px;display:grid;grid-template-columns:112px 1fr 135px}
+.fxLine b{text-align:right}
+.fxLine div{border-radius:8px;height:11px;background:#edf1f4;overflow:hidden}
+.fxLine i{display:block;height:100%;background:#047665;border-radius:8px}
+.fxLine+.fxLine i{background:#5473ad}
+.fxReport summary{cursor:pointer;padding:12px 0;font-weight:650}
+@container(max-width:420px){.fxItem .fxLine{grid-template-columns:1fr auto}.fxLine div{grid-column:1/-1;grid-row:2}.fxLine b{grid-column:2;grid-row:1}}
