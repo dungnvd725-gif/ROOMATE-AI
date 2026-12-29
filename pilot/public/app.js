@@ -743,8 +743,16 @@ const examples = [
     id: String(i),
   }),
 );
-const match = (p) =>
-  me ? fullScore(me, p) : compare(choice, p, Object.keys(choice));
+function sampleMatch(p){
+  const input=tested?choice:sampleFilter
+  const keys=['area','budget','sleep']
+  const chosen=keys.filter(k=>input[k]!=null&&input[k]!==''&&fields[k][1][input[k]]!==undefined)
+  if(chosen.length===keys.length)return compare(input,p,keys)
+  const rows=keys.map(k=>chosen.includes(k)?compare(input,p,[k]).rows[0]:
+    {label:fields[k][0],you:'Chưa chọn',them:fields[k][1][p[k]],same:false})
+  return {rows,score:null,selected:chosen.length}
+}
+const match = p => me ? fullScore(me,p) : sampleMatch(p);
 function initials(name) {
   const words=String(name??'').normalize('NFC').match(/\p{L}[\p{L}\p{M}]*/gu)||[]
   if(!words.length)return ''
@@ -867,7 +875,7 @@ function setupPocket(f){
    if(!preview||!bio)return
    const first=f.elements.namedItem('name').value.trim()
    preview.querySelector('strong').textContent=first||'Tên hiển thị của bạn'
-   preview.querySelector('b').textContent=Array.from(first)[0]?.toLocaleUpperCase('vi')||'♡'
+   syncPortrait(f)
    preview.querySelector('p').textContent=bio.value.trim()||'Bạn thích không gian thế nào? Hãy kể một thói quen để người khác dễ bắt chuyện.'
    preview.querySelector('small').textContent=bio.value.length+' / '+bio.maxLength
  }
@@ -898,7 +906,7 @@ function quickPanel(){
  const opt=(key,items)=>'<option value="">Tất cả</option>'+opts(items,c[key])
  return `<section class="finder" aria-label="Tìm bạn ở ghép">
  ${me&&!paused?'<div class="rmReturn" hidden></div>':""}
- <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Tìm kiếm đã lưu ('+searches.length+')','toSaved'):btn('findMode','Tìm nhanh',trialMode?'':'selected','quick')+btn('findMode','Ghép thử',trialMode?'selected':'','try')}</div>
+ <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Đã lưu'+(searches.length?' ('+searches.length+')':''),'toSaved'):btn('findMode','Tìm nhanh',trialMode?'':'selected','quick')+btn('findMode','Ghép thử',trialMode?'selected':'','try')}</div>
  <div id="finderBody" ${!me&&trialMode?'hidden':''}>
  ${fitShortcut(c)}<form id="fast" autocomplete="off">
  <div class="qField">${lens}<label for="phrase">Bạn muốn ở cùng ai?</label><input id="phrase" name="phrase" type="search" aria-describedby="searchHelp" aria-controls="hints" aria-autocomplete="list" aria-expanded="false" role="combobox" maxlength="100" placeholder="${me?'Khu vực, trường, tên, thói quen…':'Khu vực, tên, thói quen…'}">
@@ -906,8 +914,9 @@ function quickPanel(){
  <label>${wallet}Ngân sách tối đa<select name="budget">${opt('budget',fields.budget[1])}</select></label>
  <label>${moon}Giờ ngủ<select name="sleep">${opt('sleep',fields.sleep[1])}</select></label>
  </form>
+ <div class="choiceLine"><strong>Tiêu chí</strong><button type="button" data-a="resetDraft" ${Object.keys(c).length?"":"disabled"}>Bỏ chọn</button></div>
  <div class="presets">${presets.map(([key,v,label])=>btn('preset',label,c[key]===v?'picked':'',key+':'+v).replace('<button ','<button aria-pressed="'+(c[key]===v)+'" ')).join('')}</div>
- <button type="submit" form="fast" class="primary applyChoices">Áp dụng bộ lọc</button>
+ <button type="submit" form="fast" class="primary applyChoices">Áp dụng bộ lọc<span class="choiceTotal">${Object.keys(c).length||""}</span></button>
  <small id="searchHelp">${me?'Thử “Hà Đông 2tr5”, “HUST 22 tuổi” hoặc “80% yên tĩnh”.':'Thử “nữ Cầu Giấy 2tr5” hoặc nhập tên trong hồ sơ mẫu.'}</small>
  <div class="readQuery" role="status" aria-live="polite"></div>
  </div></section>`
@@ -936,6 +945,10 @@ function quickResults(c){
 }
 const reduceMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
 function paintChoices(criteria){
+ const count=Object.keys(cleanCriteria(criteria)).length
+ $('.choiceTotal').textContent=count||''
+ $('[data-a=resetDraft]').disabled=!count&&!$('#phrase').value
+
  for(const b of document.querySelectorAll('.presets [data-a=preset]')){
    const [k,v]=b.dataset.id.split(':'),on=criteria[k]===v
    b.classList.toggle('picked',on);b.setAttribute('aria-pressed',String(on))
@@ -956,14 +969,14 @@ function stageChoices(criteria,keys){
  }
  hideHints()
  paintChoices(criteria)
- $('.readQuery').textContent=criteriaTitle(criteria)||'Tất cả hồ sơ'
+ $('.readQuery').textContent=Object.keys(criteria).length?'':(Object.keys(currentCriteria()).length?'Áp dụng để xem tất cả hồ sơ.':'')
 }
 
 function queryDraft(){
  const form=$('#fast')
  const {result,error}=parseSearch(form.elements.phrase.value,!!me)
  if(error)return {error}
- const base=currentCriteria()
+ const base=form.startEmpty?{}:currentCriteria()
  if(form.elements.phrase.value.trim())delete base.word
  const criteria=cleanCriteria({...base,budget:form.elements.budget.value,sleep:form.elements.sleep.value,...result})
  for(const [k,v] of Object.entries(form.pendingChoices||{})){if(v==null)delete criteria[k];else criteria[k]=v}
@@ -986,6 +999,7 @@ function previewSearch(e){
  }
  const {criteria,error}=queryDraft()
  if(criteria)paintChoices(criteria)
+ else $('[data-a=resetDraft]').disabled=false
  $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+(pageMeta?' · Chưa áp dụng':', '+countMatches(criteria)+' kết quả')
 }
 document.addEventListener('keydown',e=>{
@@ -1001,6 +1015,17 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('focusin',e=>{if(!e.target.closest('.qField'))hideHints()})
 function finderAction(a,b){
+ if(a==='resetDraft'){
+   const form=$('#fast')
+   form.startEmpty=true
+   form.pendingChoices={}
+   for(const key of ['phrase','budget','sleep'])form.elements[key].value=''
+   hideHints()
+   paintChoices({})
+   $('.readQuery').textContent='Áp dụng để xem tất cả hồ sơ.'
+   $('.applyChoices').focus({preventScroll:true})
+   return
+ }
  if(a==='acceptHint'){
  $('#phrase').value=b.dataset.id;$('#phrase').focus();previewSearch({target:$('#phrase')});hideHints();return
  }
@@ -1144,7 +1169,8 @@ async function memberAction(a,b){
 
 const schoolName=value=>value?(schoolCampus(value)?.label||value):''
 function card(p,computed=null) {
- const score=me||tested?(computed??match(p)):null
+ const result=computed??match(p)
+ const score=me||result.score!=null?result:null
  const favorite=me?`<button class="fav" data-a="favorite" data-id="${p.id}" aria-pressed="${!!p.saved}" aria-label="${p.saved?'Bỏ lưu':'Lưu'} hồ sơ ${esc(p.name)}">${heart}</button>`:''
  const paired=me&&p.sent&&p.received
  const secondary=!me?'':paired?btn('talk','Nhắn tin','primary',p.id):
@@ -2508,7 +2534,7 @@ function pick(label, name, values, current, offset = 0) {
   return `<label>${label}<select name="${name}">${values.map((v, i) => `<option value="${i + offset}" ${current === i + offset ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
 }
 function catalog(label,name,items,current){
- return `<div class="lookupField"><label>${label}<input autocomplete="off" name="${name}" value="${esc(name==="school"?schoolName(current):current)}" placeholder="${name==='school'?'Gõ tên trường hoặc HUST, PTIT…':'Gõ tên tỉnh, thành phố…'}" role="combobox" aria-autocomplete="list" aria-controls="list-${name}" aria-expanded="false"></label><div role="listbox" id="list-${name}" hidden></div></div>`
+ return `<div class="lookupField"><label>${label}<input autocomplete="off" name="${name}" value="${esc(name==="school"?schoolName(current):current)}" placeholder="${name==='school'?'Gõ tên trường hoặc HUST, PTIT…':'Tìm tỉnh, thành phố…'}" role="combobox" aria-autocomplete="list" aria-controls="list-${name}" aria-expanded="false"></label><div role="listbox" id="list-${name}" hidden></div></div>`
 }
 function candidates(el){
  const q=normalize(el.value).trim().replace(/^dh /,'dai hoc ')
@@ -3093,13 +3119,13 @@ function detail(id,trackView=true) {
  </div>${connected?agreement(p):invitationNotice(p,m)}
  ${connected?'<div class="moveLink">'+btn('moveStatus','Tình trạng ở cùng','',p.id)+'</div>':''}
  ${me?'<div id="pairPanel">'+btn('analyzePair','So sánh nếp sống của hai bạn','pairButton',p.id)+'</div>':''}
- ${me?'':'<h2 class="scoreTitle">'+score+'% tương thích</h2><p>Hồ sơ minh họa theo 3 lựa chọn trên trang chủ.</p>'}
+ ${me?'':'<h2 class="scoreTitle">'+(score==null?'Đã chọn '+m.selected+' trong 3 tiêu chí':score+'% tương thích')+'</h2><p>Hồ sơ mẫu'+(rows[0].same?' · Cùng khu vực '+rows[0].them:'')+'</p>'}
  ${me ? breakdown(m,p)+feedback(p) : ""}
  <h3 class="rmCompare">So sánh từng tiêu chí</h3>
  <table aria-label="So sánh từng tiêu chí"><thead><tr><th>Tiêu chí</th><th>Bạn</th><th>${esc(p.name)}</th></tr></thead><tbody>
  ${rows.map((r) => `<tr class="${r.same ? "yes" : ""}"><td>${r.label}</td><td>${r.you}</td><td>${r.them}</td></tr>`).join("")}</tbody></table>
  <p>${
-   rows.some((r) => !r.same)
+   !me&&score==null ? "Chọn đủ khu vực, ngân sách và giờ ngủ để xem điểm tương thích." : rows.some((r) => !r.same)
      ? "Nên trao đổi thêm về " +
        rows
          .filter((r) => !r.same)
@@ -3108,7 +3134,7 @@ function detail(id,trackView=true) {
        "."
      : "Hãy trao đổi thêm về chi phí chung và ngày chuyển đến."
  }</p>
- ${me ? "" : `<details><summary>Cách tính điểm</summary><p>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</p></details>`}
+ ${me || score==null ? "" : `<details><summary>Cách tính điểm</summary><p>Trọng số ${rows.map((r) => r.label.toLowerCase() + " " + r.w).join(", ")}. Khu vực cần trùng, ngân sách tính theo mức thấp chia mức cao. Thói quen lệch một mức được nửa điểm, hai mức được 0. Tổng quy về 100%. Điểm này không xác minh danh tính.</p></details>`}
  ${me ? (p.sent ? btn("withdraw", connected ? "Ngắt kết nối" : "Rút lời mời") : (p.received ? btn("decline", "Từ chối") : "")) + btn("flagMenu","Báo cáo") + btn("block", "Chặn", "danger") : go}</div>`);
  const bar=modal.querySelector('.dialogBar');
  bar.classList.add('rmSheetBar');
@@ -3202,6 +3228,23 @@ function queueComposerCheck(){
    const form=$('#chat'), viewport=window.visualViewport
    if(!form||modal.open||(viewport&&viewport.scale>1.01))return
    const bottom=viewport?viewport.height+viewport.offsetTop:innerHeight
+   const grid=form.closest('.mailGrid')
+   if(grid){
+     if(innerWidth<=700){
+       const y=grid.getBoundingClientRect().top+scrollY
+       const height=viewport?.height||innerHeight
+       const top=height<530?8:Math.min(y,height*0.33)
+       const pane=Math.max(265,Math.floor(height-top-12))
+       const log=grid.querySelector('#msgs')
+       const atBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<72
+       grid.style.height=pane+'px'
+       grid.style.minHeight='0'
+       if(atBottom)log.scrollTop=log.scrollHeight
+     }else{
+       grid.style.removeProperty('height')
+       grid.style.removeProperty('min-height')
+     }
+   }
    if(!form.contains(document.activeElement)&&innerHeight>600)return
    const delta=form.getBoundingClientRect().bottom-bottom+4
    if(delta>1)window.scrollBy({top:Math.ceil(delta),behavior:'instant'})
@@ -3415,9 +3458,20 @@ function avatarEditor(value, original) {
  <div class="avatarActions">${btn("pickPhoto", value ? "Đổi ảnh" : "Chọn ảnh", "alt")}${value ? btn("dropPhoto", "Gỡ ảnh", "danger") : ""}${original && value !== original ? btn("undoPhoto", "Khôi phục ảnh cũ") : ""}</div>
  <small aria-live="polite">${original && !value ? "Ảnh cũ sẽ được gỡ khi bạn lưu hồ sơ." : ""}</small></div></div>`;
 }
+function syncPortrait(f){
+ const slot=f.querySelector('.pkPreview>b')
+ if(!slot)return
+ const photo=f.querySelector('.avatarView img')
+ if(!photo){slot.textContent=Array.from(f.elements.namedItem('name').value.trim())[0]?.toLocaleUpperCase('vi')||'♡';return}
+ if(slot.firstElementChild?.src===photo.src)return
+ const img=photo.cloneNode(false)
+ img.alt=''
+ slot.replaceChildren(img)
+}
 function changePhoto(f, value, save=true) {
   f.avatar = value;
   f.querySelector(".avatarBox").outerHTML = avatarEditor(value ?? me?.photo, me?.photo);
+  syncPortrait(f);
   if(save) f.saveDraft?.();
 }
 async function previewFile(input) {
@@ -3447,25 +3501,41 @@ async function previewFile(input) {
 
 async function photo(file) {
   if (file.size > 10000000) throw Error("Chọn ảnh nhỏ hơn 10 MB.");
-  const img = await createImageBitmap(file),
-    size = Math.min(img.width, img.height),
-    c = document.createElement("canvas");
-  c.width = c.height = 220;
-  c.getContext("2d").drawImage(
-    img,
-    (img.width - size) / 2,
-    (img.height - size) / 2,
-    size,
-    size,
-    0,
-    0,
-    220,
-    220,
-  );
-  img.close();
-  for (let q of [0.82, 0.64, 0.45, 0.28]) {
-    const v = c.toDataURL("image/webp", q);
-    if (v.startsWith("data:image/webp") && v.length < 20000) return v;
+  let img;
+  try {
+    img = await createImageBitmap(file);
+  } catch {
+    const src = await new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    img = new Image();
+    img.src = src;
+    await img.decode();
+  }
+  const size = Math.min(img.width,img.height);
+  const canvas = document.createElement("canvas");
+  try {
+    for (const edge of [220,176,128,96]) {
+      canvas.width = canvas.height = edge;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0,0,edge,edge);
+      ctx.drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,edge,edge);
+      for (const type of ["image/webp","image/jpeg"]) {
+        for (const q of [0.82,0.64,0.45,0.28]) {
+          let value;
+          try { value = canvas.toDataURL(type,q); } catch { break; }
+          if (!value.startsWith("data:"+type+";base64,")) break;
+          if (value.length < 20000) return value;
+        }
+      }
+    }
+  } finally {
+    img.close?.();
+    canvas.width = canvas.height = 0;
   }
   throw Error("Không thể nén ảnh. Hãy thử ảnh khác hoặc bỏ ảnh.");
 }
@@ -3872,7 +3942,7 @@ document.onclick = async (e) => {
   return
  }
  if(a==='stats')return showStats(b)
- if(['acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
+ if(['resetDraft','acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
  if(a==='exploreNow'){ $('.finder').scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});$('#phrase')?.focus({preventScroll:true});return }

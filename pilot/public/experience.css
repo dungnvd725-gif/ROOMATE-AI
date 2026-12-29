@@ -404,3 +404,43 @@ body .postStudio .psFeedback{padding-bottom:10px}
 .wizard .stage:first-of-type .pkTips:has(span:empty){display:none}
 body .mailbox .findMessages button:is([aria-label="Tin trước"],[aria-label="Tin sau"]){width:auto;min-width:48px;padding:0 9px;font-size:14px;border-radius:13px}
 body .postStudio .psActions{box-shadow:0 32px 0 0 white}
+
+/* Mobile discovery, profile preview and conversation controls */
+body .finder .choiceLine{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 0;color:#233e3b;font-size:15px}
+body .finder .choiceLine button{font-size:14px;padding:0 6px;background:none;border:0;color:#006458;font-weight:650;min-height:44px}
+body .finder .choiceLine button:disabled{visibility:hidden}
+body .finder .presets{margin-top:0}
+body .finder .applyChoices{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px auto 0;min-height:50px;border-radius:15px}
+body .finder .choiceTotal:not(:empty){background:white;color:#00574c;border-radius:20px;min-width:24px;padding:0 6px;font-size:14px;line-height:24px}
+body .finder .readQuery:empty{display:none}
+body .finder .readQuery:not(:empty){font-size:14px;line-height:1.5;color:#3f605a;padding-top:8px}
+body .finder .toSaved{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+body .finder .toSaved:before{content:"";width:12px;height:16px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+body .wizard .pkPreview>b{width:50px;height:50px;overflow:hidden}
+body .wizard .pkPreview>b img{display:block;width:100%;height:100%;object-fit:cover}
+body .wizard .pkPreview :is(strong,p){overflow-wrap:anywhere}
+body .wizard .pkPreview small{font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ body .finder .findTop h2{font-size:19px;letter-spacing:-.02em}
+ body .finder .presets button{border-radius:22px;min-height:44px;padding:8px 12px;font-size:14px;white-space:normal}
+ body .finder #fast input,body .finder #fast select{font-size:16px}
+ body .finder #fast input::placeholder{font-size:14px}
+ body .finder #hints:not([hidden]){max-height:min(36dvh,248px);overflow:auto;overscroll-behavior:contain}
+ body .finder #hints button{min-height:46px;text-align:left}
+ body .resultsList h2,#examples h2{scroll-margin-top:76px;text-wrap:balance}
+ body .mailbox .mailTools:has(.rmLatest:not([hidden])) .quickFaces{display:none}
+ body .mailbox .mailTools{column-gap:6px;row-gap:4px;align-items:center;flex-wrap:wrap}
+ body .mailbox .mailTools :is(button.routeBtn,button[data-a=suggest],.rmLatest:not([hidden])){font-size:13px;min-height:44px;padding:6px 10px;border-radius:14px}
+ body .mailbox #chat input{min-width:0;border-radius:20px;padding-inline:14px}
+ body .mailbox #chat button.primary{border-radius:20px;min-width:60px}
+ body .mailbox #msgs{overscroll-behavior-y:contain}
+ body .mailbox #msgs>p{line-height:1.48;overflow-wrap:anywhere}
+ body .mailbox #msgs>p time{font-variant-numeric:tabular-nums}
+ body .wizard .avatarBox{padding:14px;gap:12px;border-radius:18px;background:#f5f9f7;border:1px solid #dae8e3}
+ body .wizard .avatarActions{display:flex;flex-wrap:wrap;gap:6px}
+ body .wizard .avatarActions button{min-height:44px;padding:8px 12px}
+ body .wizard .pkPreview{padding:16px;gap:12px;border-radius:18px}
+ body .wizard .pkPreview small{display:block;float:none}
+}
+@media(max-width:360px){body .finder .presets button{padding-inline:9px;font-size:13px}body .wizard .pkPreview>b{width:40px;height:40px}}
+
