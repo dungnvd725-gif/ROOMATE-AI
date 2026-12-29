@@ -719,3 +719,8 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 .growSources>:nth-child(4n+1){text-align:left}
 .growSources b{background:#ebf7f2}
 @media(max-width:580px){.growRows>div{grid-template-columns:1fr auto auto;font-size:14px}.growRows meter{grid-column:1/-1;grid-row:2;height:12px}.growSources{font-size:13px}}
+.rmOps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin:14px 0}
+.rmOps>div{background:#eef8f5;padding:14px 16px;border-radius:14px;min-width:0;overflow-wrap:anywhere;border:1px solid #d7ebe4}
+.rmOps small,.rmChannelRate{display:block;color:#40625b;font-size:13px;line-height:1.45}
+.rmOps b{font-size:clamp(18px,2.1vw,24px);display:block;color:#094f44;line-height:1.35;margin-top:6px;letter-spacing:0;font-variant-numeric:tabular-nums}
+.growSources .rmChannelRate{color:#066354;font-weight:650;margin-top:3px}

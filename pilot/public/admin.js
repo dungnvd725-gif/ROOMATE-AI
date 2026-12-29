@@ -18,7 +18,41 @@ const name=id=>esc(D.profiles.find(p=>p.id===id)?.name||'Đã xóa');
 const op={hide:'Ẩn hồ sơ với mọi người',restore:'Gỡ ẩn của quản trị',limit:'Chặn gửi lời mời mới',allow:'Cho gửi lời mời lại',lock:'Khóa',unlock:'Mở khóa',resolve:'Đã xử lý'};
 const label={zone:'Khu vực nhỏ',room:'Có phòng',eligible:'Đạt điều kiện',noise:'Tiếng ồn',guest:'Khách',clean:'Dọn dẹp',area:'Khu vực',budget:'Ngân sách',gender:'Giới tính',score:'Điểm ghép',sleep:'Giờ ngủ',smoke:'Thuốc lá',school:'Trường',photo:'Ảnh',pets:'Thú cưng',age:'Tuổi',home:'Quê quán'};
 const dayLabels={joined:'Đăng ký',senders:'Người mời',sent:'Lời mời',accepted:'Được nhận',pairs:'Cặp ghép',connections:'Lượt ghép',declines:'Từ chối',withdrawals:'Rút lời',ended:'Ngắt',messages:'Tin nhắn'};
+// Only aggregate timings and byte counts in this tab. No response content retained.
+const overviewTimes=[]
+function recordOverview(start,bytes,ok){
+ overviewTimes.push({ms:Math.max(0,Math.round(performance.now()-start)),bytes,ok})
+ if(overviewTimes.length>20)overviewTimes.shift()
+}
+function operatingPanel(){
+ if(!overviewTimes.length||D.previewAdmin)return ''
+ const good=overviewTimes.filter(x=>x.ok)
+ const times=good.map(x=>x.ms).sort((a,b)=>a-b)
+ const sum=good.reduce((n,x)=>n+x.bytes,0)
+ const kib=n=>(n/1024).toLocaleString('vi-VN',{maximumFractionDigits:1})+' KiB'
+ const last=good.at(-1)
+ const estimated=interval&&good.length?Math.floor(3600/interval):0
+ const metric=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>'
+ return card('Hiệu năng tải báo cáo','<div class="rmOps rmOpsLive">'+
+ metric('Lần thành công mới nhất',last?last.ms+' ms':'—')+
+ metric('JSON trước nén',last?kib(last.bytes):'—')+
+ metric('Trung vị',times.length?Math.round((times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2)+' ms':'—')+
+ metric('Lượt lỗi trong tab',(overviewTimes.length-good.length)+' / '+overviewTimes.length)+'</div>'+
+ '<p>'+(estimated?'Nếu tab luôn hoạt động, lịch hiện tại có thể làm mới khoảng '+estimated+' lần/giờ, tương đương '+kib(sum*estimated/good.length)+' JSON/giờ. Chọn Thủ công khi chỉ cần xem một lần.':'Đang cập nhật thủ công hoặc chưa có mẫu thành công.')+'</p>'+
+ '<small>Tối đa 20 lượt tải tổng quan gần nhất trong tab này. Thời gian gồm mạng và đọc phản hồi. Dung lượng ước tính không phản ánh hóa đơn hay lưu lượng PostgreSQL.</small>')
+}
+function nextActionPanel(j,o){
+ const gaps=[['Chưa mở lời',j.none,'Kiểm tra xem người mới kết nối có tìm thấy gợi ý mở lời không.'],['Mới một bên nhắn',j.one,'Kiểm tra lối mở tin cần trả lời trên điện thoại.']]
+ if(!o.pairs)return card('Ưu tiên trong kỳ','<p>Chưa có cặp mới còn kết nối. Kiểm tra số hồ sơ hiển thị đủ ba mục theo từng nguồn trước khi tăng lượt mời.</p>')
+ const [stage,count,tip]=gaps.sort((a,b)=>b[1]-a[1])[0]
+ return card('Ưu tiên trong kỳ','<div class="rmOps">'+
+ '<div><small>Chưa trò chuyện hai chiều</small><b>'+(j.none+j.one)+' / '+o.pairs+' cặp</b></div>'+
+ '<div><small>Cùng xác nhận ở chung</small><b>'+pct(o.moved,o.pairs)+'</b></div></div>'+
+ '<p>'+(count?'<b>'+stage+' · '+count+' cặp.</b> '+tip:'Mọi cặp trong nhóm đều đã nhắn hai chiều. Theo dõi các xác nhận xem phòng bên dưới.')+'</p>'+
+ '<small>Chỉ xét cặp kết nối trong kỳ và còn duy trì. Xác nhận do hai bên tự khai. Mốc xem phòng là tùy chọn.</small>')
+}
 function deny(){
+ overviewTimes.length=0
  $('#matrix')?.close();$('#rightsPast')?.close()
  previewBar.hidden=true;pvSelect.replaceChildren();filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
  $('#gate h2').textContent='Cần đăng nhập Google bằng tài khoản quản trị';
@@ -28,9 +62,21 @@ async function api(action,data,target=D?.previewAdmin){
    if(!['overview','archives'].includes(action))throw Error('Chế độ xem trước chỉ cho phép đọc.')
    data={...data,previewAdmin:target}
  }
- const r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})});
+ const timed=action==='overview'&&!target
+ const started=performance.now()
+ let r,d
+ try{
+  r=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+  if(![401,403].includes(r.status)){
+   if(timed){
+    const raw=await r.text()
+    d=JSON.parse(raw)
+    recordOverview(started,new TextEncoder().encode(raw).length,r.ok)
+   }else d=await r.json()
+  }
+ }catch(err){if(timed)recordOverview(started,0,false);throw err}
  if([401,403].includes(r.status)){deny();throw Error('Phiên quản trị không hợp lệ')}
- const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Không thể tải báo cáo'),{status:r.status});return d
+ if(!r.ok)throw Object.assign(Error(d.error||'Không thể tải báo cáo'),{status:r.status});return d
 }
 const previewBar=document.createElement('div')
 previewBar.id='previewBar'
@@ -421,7 +467,7 @@ function ageReport(){
  $('#stamp').textContent='Giờ Việt Nam   '+time(D.s.now)+'   Đã qua '+(age<60?age+' giây':Math.floor(age/60)+' phút')+' kể từ lần tải'
  $('#stamp').classList.toggle('grLate',age>Math.max(90,interval*2))
 }
-rateSelect.onchange=()=>{interval=Number(rateSelect.value);ageReport()}
+rateSelect.onchange=()=>{interval=Number(rateSelect.value);ageReport();const panel=view.querySelector('.rmOpsLive')?.closest('section');if(panel)panel.outerHTML=operatingPanel()}
 async function load(q=query,auto=false,target=D?.previewAdmin||''){
  if(busy){if(!auto)nextQuery=q;return}busy=true;lastTry=performance.now();
  $('#notice').textContent='Đang cập nhật…';
@@ -510,8 +556,8 @@ function outreachPanel(){
  const {journey:j,outcomes:o,sources}=D.usage
  if(!j)return ''
  const rows=outreach().map(([label,n])=>'<div><span>'+label+'</span><b>'+n+' / '+o.pairs+'</b><meter min="0" max="'+(o.pairs||1)+'" value="'+n+'" aria-label="'+label+'"></meter><strong>'+(o.pairs?pct(n,o.pairs):'—')+'</strong></div>')
- return card('Từ kết nối đến ở cùng','<p>'+o.pairs+' cặp kết nối trong kỳ và còn kết nối. Mỗi tỷ lệ tính trên toàn bộ nhóm này.</p><div class="growRows"><h4>Trò chuyện</h4>'+rows.slice(0,3).join('')+'<h4>Hai người cùng xác nhận</h4>'+rows.slice(3).join('')+'</div><p>Tin nhắn dựa trên lịch sử còn lưu. Các mốc tự khai độc lập, có thể bỏ qua. Chưa xác nhận không có nghĩa là chưa gặp.</p>')+
- card('Hồ sơ mới theo nguồn mời','<p><b>Đã đăng ký '+(j.registered??(100-j.slots))+' / '+(j.limit||100)+' tài khoản</b> · Còn '+j.slots+' chỗ</p><progress style="width:100%;accent-color:#007263" aria-label="Tài khoản đã đăng ký" value="'+(j.registered??(100-j.slots))+'" max="'+(j.limit||100)+'"></progress>'+(j.slots<=(j.limit||100)*0.1?'<p role="status"><b>'+(j.slots?'Sắp đủ chỗ':'Đã tạm dừng nhận thêm tài khoản')+'</b>. Kiểm tra sao lưu, dung lượng và tốc độ máy chủ trước khi mở thêm chỗ.</p>':'')+(sources?'<div class="growSources"><b>Nguồn</b><b>Đăng ký</b><b>Đủ 3 mục</b><b>Kết nối</b>'+channelRows().map(row=>row.map(x=>'<span>'+x+'</span>').join('')).join('')+'</div><p>Đếm tài khoản đăng ký trong kỳ, hồ sơ hiện đang hiển thị đủ 3 mục và người còn ít nhất một kết nối. Nguồn theo loại liên kết đã chọn, chỉ ghi khi có đồng ý phân tích. Liên kết có thể được chuyển tiếp.</p>':'<p>Cần quyền xem lưu lượng truy cập để xem nguồn đăng ký.</p>'))
+ return nextActionPanel(j,o)+operatingPanel()+card('Từ kết nối đến ở cùng','<p>'+o.pairs+' cặp kết nối trong kỳ và còn kết nối. Mỗi tỷ lệ tính trên toàn bộ nhóm này.</p><div class="growRows"><h4>Trò chuyện</h4>'+rows.slice(0,3).join('')+'<h4>Hai người cùng xác nhận</h4>'+rows.slice(3).join('')+'</div><p>Tin nhắn dựa trên lịch sử còn lưu. Các mốc tự khai độc lập, có thể bỏ qua. Chưa xác nhận không có nghĩa là chưa gặp.</p>')+
+ card('Hồ sơ mới theo nguồn mời','<p><b>Đã đăng ký '+(j.registered??(100-j.slots))+' / '+(j.limit||100)+' tài khoản</b> · Còn '+j.slots+' chỗ</p><progress style="width:100%;accent-color:#007263" aria-label="Tài khoản đã đăng ký" value="'+(j.registered??(100-j.slots))+'" max="'+(j.limit||100)+'"></progress>'+(j.slots<=(j.limit||100)*0.1?'<p role="status"><b>'+(j.slots?'Sắp đủ chỗ':'Đã tạm dừng nhận thêm tài khoản')+'</b>. Kiểm tra sao lưu, dung lượng và tốc độ máy chủ trước khi mở thêm chỗ.</p>':'')+(sources?'<div class="growSources"><b>Nguồn</b><b>Đăng ký</b><b>Đủ 3 mục</b><b>Kết nối</b>'+channelRows().map(row=>row.map((x,i)=>'<span>'+x+(i>1&&row[1]?'<small class="rmChannelRate">'+pct(x,row[1])+'</small>':'')+'</span>').join('')).join('')+'</div><p>Tỷ lệ tính trên số đăng ký của từng nguồn. Đếm tài khoản đăng ký trong kỳ, hồ sơ hiện đang hiển thị đủ 3 mục và người còn ít nhất một kết nối. Nguồn theo loại liên kết đã chọn, chỉ ghi khi có đồng ý phân tích. Liên kết có thể được chuyển tiếp.</p>':'<p>Cần quyền xem lưu lượng truy cập để xem nguồn đăng ký.</p>'))
 }
 function movePanel(){
  const m=D.usage.moveWindow

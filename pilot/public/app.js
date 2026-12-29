@@ -1085,14 +1085,72 @@ function card(p,computed=null) {
  ${me?scoreBrief(score):''}
  <div class="cardActions">${btn('detail','Xem hồ sơ','seeProfile',p.id)}${secondary}</div></section></div></article>`
 }
+// Only carry public search criteria. Local draft restoration still takes precedence.
+function guestPlan(criteria,base){
+ const plan={...base}
+ for(const k of ['area','budget']){
+  const v=criteria[k]
+  if(v!=null&&/^\d{1,2}$/.test(String(v))&&fields[k][1][+v]!=null)plan[k]=+v
+ }
+ return plan
+}
+function guestStart(){
+ const area=sampleFilter.area??(tested?choice.area:null)
+ const label=area!=null?fields.area[1][area]:null
+ return '<section class="rmBridge"><div><strong>'+esc(label?'Bạn đang tìm người ở ghép tại '+label+'?':'Bạn muốn gặp người đang tìm bạn ở ghép?')+'</strong><p>Tạo hồ sơ để xem thành viên thật và gửi lời mời. Bạn có thể sửa khu vực và ngân sách trước khi đăng.</p></div>'+btn('joinFromSearch','Tạo hồ sơ miễn phí','primary')+'</section>'
+}
+function reviewSteps(profile){
+ const {steps,done}=profileSteps(profile)
+ return '<div class="rmReview"><strong>'+done+'/3 mục cơ bản trong bản xem trước</strong><progress max="3" value="'+done+'" aria-label="Số mục đã điền"></progress>'+
+ steps.map((x,i)=>x.done?'<span>✓ '+x.name+'</span>':btn('fixProfile','Bổ sung '+x.name.toLowerCase(),'outline',i)).join('')+
+ '<small>'+(done===3?'Xem lại thông tin bên dưới trước khi lưu.':'Bạn có thể quay lại bổ sung mà vẫn giữ nội dung đã nhập.')+'</small></div>'
+}
+function returnToField(f,index){
+ if(!f||f.dataset.step!=='4')return
+ const target=[f.elements.namedItem('housing'),f.elements.namedItem('bio'),[...f.querySelectorAll('select[name^="q_"]')].find(x=>!Number(x.value))][index]
+ const field=target?.closest?target:target?.[0]
+ if(!field)return
+ const stage=[...f.querySelectorAll('.stage')].indexOf(field.closest('.stage'))
+ if(stage<0||stage>3)return
+ advance(f,stage)
+ if(+f.dataset.step!==stage)return
+ const details=field.closest('details')
+ if(details)details.open=true
+ field.focus({preventScroll:true})
+ field.scrollIntoView({block:'center'})
+}
+function nextTogether(p){
+ const n=p.note||{}
+ if(n.livingTogether)return ['Đang ở cùng','Cả hai đã xác nhận ở chung. Mở không gian chung để chia việc nhà và theo dõi chi phí.','']
+ if(n.moved)return ['Đã ghi nhận phía bạn','Chỉ tính là đã ở chung khi cả hai cùng xác nhận. Bạn có thể xem hoặc rút xác nhận trong mục Sống chung.','']
+ if(n.bothVisited||n.visited)return ['Sau buổi xem phòng','Thống nhất tiền cọc, cách chia chi phí và ngày chuyển vào. Chỉ xác nhận ở chung khi hai bạn đã dọn vào.','Sau khi xem phòng, bạn thấy thế nào? Mình cùng rà lại tiền thuê, tiền cọc và cách chia chi phí nhé.']
+ if(n.bothPlanned||n.planned)return ['Chuẩn bị xem phòng','Hẹn ở nơi công cộng và rủ thêm bạn đi cùng. Sau buổi xem, mỗi người tự xác nhận.','Mình gặp ở nơi công cộng gần phòng trước nhé. Bạn muốn cùng kiểm tra những khoản phí nào?']
+ const mine=p.messages.some(m=>m.to===p.id),theirs=p.messages.some(m=>m.to!==p.id)
+ if(mine&&theirs)return ['Hẹn xem phòng','Nếu cả hai thấy phù hợp, hãy thống nhất thời gian và điểm gặp công cộng. Không chuyển cọc trước khi kiểm tra phòng.','Bạn có muốn cùng đi xem phòng không? Bạn tiện ngày nào để mình hẹn gặp ở nơi công cộng gần đó?']
+ if(mine)return ['Đã gửi lời chào','Hãy chờ bạn ấy trả lời. Bạn có thể chuẩn bị câu hỏi về giờ ngủ, khách đến chơi và tiền điện nước.','']
+ return [theirs?'Tiếp lời bạn cùng phòng':'Bắt đầu trò chuyện','Hãy sửa lời nhắn theo cách của bạn. Chỉ chia sẻ những điều bạn thấy thoải mái.',theirs?'Cảm ơn bạn đã nhắn! Bạn muốn chuyển vào khi nào và dự kiến chi bao nhiêu mỗi tháng?':'Chào bạn! Mình đang tìm người ở ghép. Bạn thường ngủ lúc mấy giờ và muốn phòng yên tĩnh từ mấy giờ?']
+}
+function showNextTogether(id){
+ const p=threads().find(x=>x.id===id)
+ if(!p||p.id!==activePeer||paused||hiddenByAdmin)return note('Kết nối không còn hiển thị.')
+ const [title,hint,line]=nextTogether(p)
+ open('<section class="rmRoute" data-peer="'+esc(id)+'"><small>Ở GHÉP CÙNG '+esc(p.name)+'</small><h2>'+title+'</h2><p>'+hint+'</p>'+
+ (line?'<blockquote>'+esc(line)+'</blockquote>'+btn('prepareLine',unsent.get(id)?.trim()?'Tiếp tục bản nháp':'Đưa vào ô nhắn','primary',id)+'<small>Bạn tự kiểm tra và nhấn Gửi.</small>':'')+
+ btn('nest',p.note?.livingTogether?'Mở không gian chung':'Xem các mốc và xác nhận','outline',id)+'</section>',false)
+}
+function pollDelay(screen,quiet,active,typing){
+ if(screen==='inbox')return typing||quiet<3?4500:active?9000:20000
+ if(screen==='connections')return quiet>=3?45000:15000
+ return quiet>=3?60000:20000
+}
 function showExamples() {
  if(Object.keys(sampleFilter).length){
  const list=examples.filter(p=>fits(p,sampleFilter,match))
- $('#examples').innerHTML='<h2>'+list.length+' hồ sơ mẫu phù hợp</h2><p>Chỉ tìm trong 4 hồ sơ minh họa. Đăng nhập để xem thành viên thật.</p>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')
+ $('#examples').innerHTML=guestStart()+'<h2>'+list.length+' hồ sơ mẫu phù hợp</h2><p>Chỉ tìm trong 4 hồ sơ minh họa. Đăng nhập để xem thành viên thật.</p>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')
  return
  }
 
-  $("#examples").innerHTML =
+  $("#examples").innerHTML = (tested?guestStart():"")+
     `<h2>${tested ? "Mức độ phù hợp với bạn" : "Gặp gỡ bạn ở ghép"}</h2>
  <p>4 hồ sơ mẫu với ảnh minh họa tạo bằng AI. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một người để xem cách so sánh."}</p>
  <div class="grid">${[...examples]
@@ -1517,17 +1575,39 @@ const inviteKinds={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm t
 const via=new URLSearchParams(location.search).get('via')
 const inviteKind=Object.hasOwn(inviteKinds,via||'')?via:''
 const inviteLine={friends:'Cùng thử 4 tình huống ở ghép để xem mình hợp nhau ở điểm nào nhé!',campus:'Bạn đang tìm người ở ghép gần trường tại Hà Nội? Tạo hồ sơ miễn phí và tìm bạn cùng khu vực, hợp giờ giấc.',housing:'Đang có phòng trống hay cần người cùng thuê tại Hà Nội? Tìm bạn theo khu vực, ngân sách và nếp sống trên RoommateMatch.'}
+function invitationArea(value){
+ if(typeof value!=='string'||!/^(0|[1-9]\d?)$/.test(value))return ''
+ return fields.area[1][+value]!=null?value:''
+}
+const invitedDistrict=inviteKind?invitationArea(new URLSearchParams(location.search).get('district')):''
+function inviteURL(kind,district){
+ return location.origin+'/?via='+kind+(invitationArea(district)!==''?'&district='+district:'')
+}
+function updateInvitation(field){
+ const dialog=field.closest('.inviteKit')
+ if(!dialog)return
+ const kind=dialog.dataset.kind
+ const district=invitationArea(field.value)
+ const input=dialog.querySelector('input[readonly]')
+ input.value=inviteURL(kind,district)
+ const msg=dialog.querySelector('textarea')
+ if(msg.value===msg.defaultValue){
+  const wording=(district!==''?'Tìm bạn ở ghép tại '+fields.area[1][district]+'. ':'')+inviteLine[kind]
+  msg.defaultValue=wording
+  msg.value=wording
+ }
+}
 function inviteKit(kind='friends'){
  if(!Object.hasOwn(inviteKinds,kind))return
- const url=location.origin+'/?via='+kind
- open('<section class="inviteKit"><h2>Mời bạn tìm người ở ghép</h2><p>Chọn nơi bạn muốn chia sẻ để soạn lời mời.</p><div class="viaButtons">'+Object.entries(inviteKinds).map(([k,v])=>btn('viaPick',v,k===kind?'primary':'outline',k)).join('')+'</div><label>Lời mời<textarea maxlength="400" rows="4">'+esc(inviteLine[kind])+'</textarea></label><label>Đường dẫn<input readonly value="'+esc(url)+'"></label><small>Link chỉ chứa tên kênh, không kèm thông tin hồ sơ. Bạn tự chọn nơi gửi.</small><div class="viaButtons">'+(navigator.share?btn('sendLink','Chia sẻ','primary'):'')+btn('copyPost','Sao chép cả bài','primary')+btn('copyLink','Chép link','outline')+'</div></section>',false)
+ const url=inviteURL(kind,'')
+ open('<section class="inviteKit" data-kind="'+kind+'"><h2>Mời bạn tìm người ở ghép</h2><p>Chọn nơi bạn muốn chia sẻ để soạn lời mời.</p><div class="viaButtons">'+Object.entries(inviteKinds).map(([k,v])=>btn('viaPick',v,k===kind?'primary':'outline',k)).join('')+'</div><label>Khu vực mời (tùy chọn)<select id="inviteDistrict"><option value="">Toàn Hà Nội</option>'+opts(fields.area[1],-1)+'</select></label><label>Lời mời<textarea maxlength="400" rows="4">'+esc(inviteLine[kind])+'</textarea></label><label>Đường dẫn<input readonly value="'+esc(url)+'"></label><small>Link chỉ gồm kênh mời và khu vực nếu bạn chọn. Không kèm tên, ảnh hay địa chỉ cụ thể.</small><div class="viaButtons">'+(navigator.share?btn('sendLink','Chia sẻ','primary'):'')+btn('copyPost','Sao chép cả bài','primary')+btn('copyLink','Chép link','outline')+'</div></section>',false)
 }
 function mast(){
  const [,,caption]=homeScenes[sceneIndex];
  return `<section class="rmIntro" aria-labelledby="rmHeadline">
  <div class="rmSpread">
  <div class="rmCopy">
- <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?"Lời mời ở ghép":"Tìm bạn ở ghép"}</div>
+ <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?(invitedDistrict!==''?'Ở ghép tại '+esc(fields.area[1][invitedDistrict]):'Lời mời ở ghép'):'Tìm bạn ở ghép'}</div>
  <h1 id="rmHeadline">Ở ghép cùng<br><em>người hợp ý<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
  <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Nếu bạn cần ngủ mà người cùng phòng vẫn họp nhóm thì sao? Thử 4 tình huống và xem hai bạn cần bàn gì trước khi ở chung.'}</p>
  <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('previewFit','Thử độ hợp gu '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('join','Tạo hồ sơ miễn phí','rmAlt')}</div>
@@ -2347,9 +2427,12 @@ function zoneOptions(area,value,all=false){
  return '<option value="">'+(all?'Tất cả':'Chưa chọn')+'</option>'+(zones[area]||[]).map(z=>'<option '+(value===z?'selected':'')+'>'+z+'</option>').join('')
 }
 function zoneLabel(p){return p.extra?.zone&&zoneOf(p.extra.zone)===p.area?esc(p.extra.zone)+', ':''}
-function form(type) {
+function joinSeed(type){
+ return type==='join'&&invitedDistrict!==''&&!tested?guestPlan({area:invitedDistrict},choice):choice
+}
+function form(type,seed) {
   if (type === "login") return loginForm();
-  const p = me || choice,
+  const p = me || seed || (joinSeed(type)),
     x = defaults(p),
     join = type === "join";
   const checkBox = (name, text) =>
@@ -2483,7 +2566,7 @@ function advance(f, next) {
       x.answers,
     ).filter((v) => v.field !== "lifestyle.ac_temp");
     const avatar = f.avatar ?? me?.photo;
-    $("#review").innerHTML = passport({name:b.name,age:+b.age,area:+b.area,budget:+b.budget,bio:b.bio,photo:avatar,extra:x,room:me?.room},true)+
+    $("#review").innerHTML = reviewSteps({bio:b.bio,extra:x,room:me?.room})+passport({name:b.name,age:+b.age,area:+b.area,budget:+b.budget,bio:b.bio,photo:avatar,extra:x,room:me?.room},true)+
       warnings
         .map((w) => '<p class="warn">' + esc(w.message) + "</p>")
         .join("");
@@ -2874,12 +2957,12 @@ function inbox(){
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
- (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
+ (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Bước tiếp','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p){
    messages(p)
    const input=$('#chat input')
-   input.addEventListener('focus',queueComposerCheck)
+   input.addEventListener('focus',()=>{queueComposerCheck();if(quietPolls>=3){quietPolls=0;scheduleMail()}})
    queueComposerCheck()
  }
  counters()
@@ -2960,6 +3043,8 @@ async function pollMail(force=false,full=false){
  }else if(page==='connections'&&!modal.open)dashboard()
  if(invite)note(invite.name+(invite.sent?' đã kết nối với bạn.':' vừa gửi lời mời kết nối.'))
  else if(incoming&&(page!=='inbox'||activePeer!==incoming.id||modal.open))note('Tin nhắn mới từ '+incoming.name)
+ const routePeer=modal.querySelector('.rmRoute')?.dataset.peer
+ if(routePeer&&!threads().some(x=>x.id===routePeer))modal.close()
  const space=$('.nest')?.dataset.peer
  if(space){
   const fresh=threads().find(p=>p.id===space)
@@ -2979,7 +3064,7 @@ let mailTimer
 function scheduleMail(){
  clearTimeout(mailTimer)
  if(document.hidden||!navigator.onLine)return
- const base=page==='inbox'?4500:page==='connections'?15000:quietPolls>=3?60000:20000
+ const base=pollDelay(page,quietPolls,!!activePeer,document.activeElement?.matches('#chat input'))
  const delay=mailErrors?Math.min(120000,5000*2**mailErrors):base
  mailTimer=setTimeout(watchMail,delay+Math.random()*(page==='inbox'?900:Math.min(7000,delay*0.2)))
 }
@@ -3237,6 +3322,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.oninput=e=>{if(e.target.matches('.cityFind input'))return findDistricts(e.target);if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))setChatDraft(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
+ if(e.target.id==='inviteDistrict')return updateInvitation(e.target)
  if(e.target.name==='area'&&e.target.closest('.wizard')){
   const f=e.target.form;f.elements.zone.innerHTML=zoneOptions(e.target.value,'');f.saveDraft?.()
  }
@@ -3265,6 +3351,23 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='joinFromSearch'&&!me)return open(form('join',guestPlan(sampleFilter,joinSeed('join'))))
+  if(a==='fixProfile')return returnToField(b.closest('form'),Number(b.dataset.id))
+  if(a==='nextTogether')return showNextTogether(b.dataset.id)
+  if(a==='prepareLine'){
+    const p=threads().find(x=>x.id===b.dataset.id)
+    const f=$('#chat')
+    if(!p||paused||hiddenByAdmin||p.id!==activePeer||f?.dataset.peer!==p.id)return modal.close()
+    const field=f.elements.namedItem('text')
+    const original=field.value||unsent.get(p.id)||''
+    const message=nextTogether(p)[2]
+    if(!original.trim()&&!message)return showNextTogether(p.id)
+    field.value=original.trim()?original:message
+    setChatDraft(p.id,field.value)
+    modal.close();field.focus()
+    if(original.trim())note('Đã giữ bản nháp của bạn.')
+    return
+  }
   if(a==='rmMenu')return accountPanel()
   if(a==='introLine'){
     const field=b.closest('form')?.querySelector('textarea[name=bio]')

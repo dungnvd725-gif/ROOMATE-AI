@@ -109,3 +109,19 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .viewSteps>small:first-child{color:#006253;font-weight:750;font-size:12px;letter-spacing:.06em}
 .visitStep{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #c4e2db;padding-top:14px}
 @media(max-width:480px){.visitStep button,.viaButtons button{flex:1 1 auto}.visitStep>div{width:100%}.inviteKit{gap:10px}}
+.rmBridge,.rmReview,.rmRoute{color:#103d37;line-height:1.5;overflow-wrap:anywhere}
+.rmBridge,.rmReview{padding:clamp(16px,3vw,26px);background:linear-gradient(115deg,#e1f5ef,#f5faf3);border:1px solid #b7e2d6;border-radius:22px;margin:16px 0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rmBridge>div{flex:1 1 330px;min-width:0}
+.rmBridge strong,.rmReview strong{font-size:clamp(17px,2vw,21px);letter-spacing:-.02em}
+.rmBridge p,.rmRoute p{margin:5px 0;color:#365b55;max-width:62ch}
+.rmReview{gap:10px;padding:16px}
+.rmReview strong,.rmReview small,.rmReview progress{width:100%}
+.rmReview progress{accent-color:#007760;height:10px}
+.rmReview span{font-size:14px;font-weight:650}
+.rmRoute{display:grid;gap:14px;text-align:left;max-width:530px;padding:8px}
+.rmRoute small:first-child{font-size:12px;letter-spacing:.07em;font-weight:800;color:#00715c}
+.rmRoute h2,.rmRoute blockquote{margin:0}
+.rmRoute blockquote{padding:16px 18px;background:#eef8f4;border-left:4px solid #09866b;border-radius:0 18px 18px 0}
+.rmRoute button,.rmBridge button,.rmReview button{min-height:44px;white-space:normal}
+.mailTools button.routeBtn{background:#e0f5ef;color:#07574c;border:1px solid #b5ded3;border-radius:24px;padding:7px 12px;min-height:40px;font-weight:700;white-space:nowrap}
+@media(max-width:650px){.rmBridge button,.rmReview button{width:100%}.mailTools:has(.routeBtn){flex-wrap:wrap;gap:4px}.mailTools button.routeBtn{min-height:44px}.rmRoute{padding:4px}}
