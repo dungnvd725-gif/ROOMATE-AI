@@ -4,13 +4,14 @@ const themes=[
  ['Hồ chiều',3,'#383258','#ffd2b4','#fff6ef'],
  ['Đêm Hà Nội',0,'#102d44','#ffe799','#eef6fb']
 ]
-export function studio(root,areas){
+export function studio(root,areas,profile=null){
  const q=s=>root.querySelector(s)
  const list=(id,title,items)=>'<label>'+title+'<select id="ps'+id+'">'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'
  const habits=['Ngủ sớm','Thích yên tĩnh','Gọn gàng','Hay nấu ăn','Có thú cưng','Không hút thuốc','Học khuya','Chia việc nhà']
  root.innerHTML='<h2>Poster tìm bạn ở ghép</h2><p>Tạo ảnh và lời đăng cho nhóm tìm trọ. Bạn tự chọn nội dung công khai.</p>'+
+ (profile?'<div class="psImport"><button type="button" id="psImport">Dùng thông tin hồ sơ</button><small>Chỉ lấy khu vực, nhu cầu và ngân sách tìm phòng. Bạn có thể sửa trước khi đăng lên Facebook, Zalo hoặc Messenger.</small></div>':'')+
  '<div class="psGrid"><div class="psPreview"><canvas width="1080" height="1350" role="img"></canvas><small>Tranh minh họa bằng AI</small></div>'+
- '<div class="psConfig">'+list('Mode','Nhu cầu',['Cùng tìm phòng','Đã có phòng'])+list('Area','Khu vực',['Hà Nội',...areas.filter(area=>area!=='Khác ở Hà Nội')])+
+ '<div class="psConfig">'+list('Channel','Nơi đăng',['Nhóm tìm trọ','Nhóm trường','Bạn bè'])+list('Mode','Nhu cầu',['Cùng tìm phòng','Đã có phòng'])+list('Area','Khu vực',['Hà Nội',...areas.filter(area=>area!=='Khác ở Hà Nội')])+
  '<label><span class="psPrice">Ngân sách tối đa mỗi người mỗi tháng</span><input id="psMoney" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="Ví dụ 2.500.000"><small class="psValue">Để trống để ẩn giá</small></label>'+
  list('Time','Chuyển vào',['Chưa ấn định','Có thể vào ngay','Trong tháng này','Đầu tháng sau','Tháng sau'])+
  '<fieldset><legend>Nếp sống của mình (tối đa 3)</legend><div class="psTags">'+habits.map(x=>'<button type="button" aria-pressed="false">'+x+'</button>').join('')+'</div></fieldset>'+
@@ -49,7 +50,7 @@ export function studio(root,areas){
   q('.psValue').textContent=valid?amount||'Để trống để ẩn giá':'Nhập số tiền bằng đồng, ví dụ 2500000.'
   q('#psMoney').setAttribute('aria-invalid',String(!valid))
   q('.psPreview').classList.toggle('psTall',!!story)
-  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'','Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Thử sống chung 7 ngày cùng mình tại '+location.origin+'/#7ngay'].filter(Boolean).join('\n')
+  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'','Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Cùng tìm bạn ở ghép tại '+location.origin+'/?via='+['housing','campus','friends'][index('Channel')]+(areas.includes(area)?'&district='+areas.indexOf(area):'')].filter(Boolean).join('\n')
   q('.psCaption').textContent=caption
   q('#psCopy').disabled=!valid
   canvas.setAttribute('aria-label',caption)
@@ -74,7 +75,15 @@ export function studio(root,areas){
     ctx.drawImage(image,0,(image.height-sh)/2,image.width,sh,0,y+330,1080,h)
    }else{
     ctx.fillStyle=accent;ctx.fillRect(0,y+330,1080,h)
+    ctx.fillStyle=ink
+    ctx.globalAlpha=.1
+    for(let i=0;i<10;i++){
+     const height=65+(i*53)%122
+     ctx.fillRect(i*112,y+330+h-height,100,height)
+    }
+    ctx.globalAlpha=1
     write('HÀ NỘI',64,330+h/2,105)
+    write('Cùng khu vực · Hợp nếp sống',66,396+h/2,40)
    }
    const base=330+h
    write(area,60,base+98,78)
@@ -83,14 +92,14 @@ export function studio(root,areas){
    const footer=base+(story?520:390)
    ctx.fillStyle=ink;ctx.fillRect(0,y+footer,1080,canvas.height)
    write('Nhắn riêng cho mình nhé!',64,footer+70,47,paper)
-   write('Minh họa AI',64,footer+126,27,accent)
+   write(image?'Minh họa AI':'RoommateMatch',64,footer+126,27,accent)
    ctx.textAlign='right';write('roommatematch-hanoi.vercel.app',1016,footer+126,27,accent,640)
    if(!valid)return
    canvas.toBlob(blob=>{
     if(token!==revision||!root.isConnected)return
     if(!blob){feedback.textContent='Không thể xuất ảnh. Bạn có thể sao chép lời đăng.';return}
     file=blob;save.disabled=false
-    feedback.textContent=image?'':'Tranh chưa tải được. Đã dùng mẫu chữ.'
+    q('.psPreview small').textContent=image?'Tranh minh họa bằng AI':'Mẫu chữ · Hà Nội';feedback.textContent='Xem lại lời đăng trước khi chia sẻ. Một số ứng dụng chỉ nhận ảnh.'
     try{
      file=new File([blob],'RoommateMatch.png',{type:'image/png'})
      share.hidden=!(navigator.share&&navigator.canShare?.({files:[file]}))
@@ -107,6 +116,14 @@ export function studio(root,areas){
   tags.forEach(t=>t.disabled=full&&t.getAttribute('aria-pressed')!=='true')
   render()
  })
+ if(profile)q('#psImport').onclick=()=>{
+  const area=areas[profile.area]
+  q('#psArea').value=area&&area!=='Khác ở Hà Nội'?area:'Hà Nội'
+  q('#psMode').selectedIndex=profile.mode==='ready'?1:0
+  q('#psMoney').value=profile.mode==='seeking'&&Number.isInteger(profile.budget)?String((profile.budget+1)*500000):''
+  render()
+  feedback.textContent='Kiểm tra lại nhu cầu và chi phí trước khi chia sẻ. Liên kết mở trang tìm bạn, không dẫn đến tài khoản cá nhân.'
+ }
  q('#psMoney').oninput=()=>render(true)
  root.onchange=e=>{if(e.target.tagName==='SELECT')render()}
  q('#psLook').onclick=()=>q('.psPreview').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
@@ -118,7 +135,7 @@ export function studio(root,areas){
  }
  share.onclick=async()=>{
   if(!file)return
-  try{await navigator.share({files:[file]})}
+  try{await navigator.share({files:[file],text:caption})}
   catch(e){if(e.name!=='AbortError')feedback.textContent='Hãy tải ảnh về để chia sẻ thủ công.'}
  }
  q('#psCopy').onclick=async()=>{

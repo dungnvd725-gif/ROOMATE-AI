@@ -7,7 +7,7 @@ import {zoneOf} from '../public/localities.js'
 import {flash,reserve,topics,freeKey,localAdvice} from '../lib/flash.js'
 import {visible,readAlbum,editRoom,discardAlbum} from '../lib/room.js'
 import {snapshot,interval,readArchive} from "../lib/archive.js";
-import {record,flag,overview,moderate,memberLimit} from "../lib/admin.js";
+import {record,flag,overview,moderate,memberLimit,stayView,saveStay} from "../lib/admin.js";
 import {invite,track,prune,report,stats,allowed} from "../lib/stats.js";
 import { publicKey, verifyChallenge } from "../lib/turnstile.js";
 import { OAuth2Client } from "google-auth-library";
@@ -232,7 +232,7 @@ function rosterTag(rows,me,token,now){
   const n=me.id<u.id?me.notes?.[u.id]:u.notes?.[me.id];
   const d=duoView(me,u,now);
   const a=me.messages.filter(m=>m.to===u.id),b=u.messages.filter(m=>m.to===me.id);
-  parts.push(a.length,b.length,a.at(-1)?.at,b.at(-1)?.at,n?.rev,n?.version,n?.approved?.length,d?.id,d?.done,d?.ready);
+  parts.push(a.length,b.length,a.at(-1)?.at,b.at(-1)?.at,n?.togetherAt?Math.min(30,Math.floor((now-n.togetherAt)/86400000)):0,n?.rev,n?.version,n?.approved?.length,d?.id,d?.done,d?.ready);
  }
  return hash(JSON.stringify(parts));
 }
@@ -748,6 +748,7 @@ export async function run(req, res, path) {
               }
               result.reasons=full.reasons;
               if(can("pairs"))result.links=full.links;
+              if(showPath&&can("summary"))result.follow=full.follow;
               if(can("flags"))result.flags=full.flags;
               if(can("audit"))result.audit=full.audit;
             }
@@ -872,7 +873,9 @@ export async function run(req, res, path) {
               const today=new Date(now+25200000).toISOString().slice(0,10);
               const validDay=d=>typeof d==="string"&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
               const ledger=space.ledger??=[];
-              if(b.op==="viewing"){
+              if(b.op==="stay"){
+                saveStay(space,me.id,u.id,b,now,check);
+              }else if(b.op==="viewing"){
                 check(['planned','visited'].includes(b.stage)&&typeof b.value==='boolean');
                 const previous=space[b.stage]||[];
                 const list=previous.filter(id=>id!==me.id);
@@ -887,7 +890,7 @@ export async function run(req, res, path) {
                 space.residents=(space.residents||[]).filter(id=>id!==me.id);
                 if(b.value)space.residents.push(me.id);
                 if(space.residents.length!==2)delete space.togetherAt;
-                else if(!wasTogether)space.togetherAt=now;
+                else if(!wasTogether){space.togetherAt=now;delete space.stay;}
               }else if(b.op==="expense"){
                 check(ledger.length<80,"Sổ thử nghiệm đã đủ 80 khoản.");
                 check(validDay(b.day)&&b.day<=today,"Ngày chi không hợp lệ.");
@@ -1040,7 +1043,7 @@ export async function run(req, res, path) {
                 : null;
             const note = n
               ? {
-                  version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
+                  stay:stayView(n,me.id,u.id,now),version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
                   planned:!!n.planned?.includes(me.id),bothPlanned:n.planned?.length===2,
                   visited:!!n.visited?.includes(me.id),bothVisited:n.visited?.length===2,
                   text: n.text, moved:!!n.residents?.includes(me.id),livingTogether:n.residents?.length===2,togetherAt:n.residents?.length===2?n.togetherAt:null,
@@ -1062,7 +1065,7 @@ export async function run(req, res, path) {
           });
         if(!query&&action==="read"&&typeof b.pulse==="string"){
           const signature=JSON.stringify(people.filter(p=>p.sent||p.received).map(p=>[p.id,p.sent,p.received,p.messages.at(-1)?.at||0,p.note?.rev||0,p.note?.version||0,!!p.note?.both,...(p.duo?[p.duo.id,p.duo.done,p.duo.ready]:[])]));
-          if(signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
+          if(!people.some(p=>p.note?.stay?.day)&&signature===b.pulse&&(!Array.isArray(b.roster)||(b.roster.join(',')===people.map(p=>p.id).join(',')&&b.hiddenByAdmin===!!me.adminHidden&&b.limited===!!me.inviteLimited)))return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         }
         if(b.pagedPhotos===true)people.forEach((p,i)=>{if(p.photo)p.avatarTag=avatarTag(pageRows[i],token)});
         return res.json({

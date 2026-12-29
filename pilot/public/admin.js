@@ -759,6 +759,17 @@ function setupRetention(){
  draw()
 }
 
+function stayReport(rows){
+ if(!rows?.length)return ''
+ const names=['Không gian','Chi phí','Nếp sống','Kế hoạch','Khác hoặc bỏ qua']
+ return '<section class="afterMove"><h2>Sau khi dọn vào</h2><p>Mỗi người tự trả lời. Mốc 7 ngày mở đến trước ngày 30. Mốc 30 ngày mở từ ngày 30. Tính từ lần cả hai xác nhận gần nhất.</p><div>'+rows.map(r=>
+ '<article><b>SAU '+r.day+' NGÀY</b><strong>'+r.answers+' phản hồi</strong><small>'+r.eligible+' cặp đủ thời gian và còn thông tin</small>'+
+ (r.answers<5?'<p>Cần ít nhất 5 phản hồi để hiển thị kết quả.</p>':
+ '<strong>'+r.average.toLocaleString('vi-VN')+' / 5 điểm hài lòng</strong><progress aria-label="Điểm hài lòng" max="5" value="'+r.average+'"></progress><p>'+r.still+' / '+r.answers+' lượt cho biết vẫn ở chung. Có '+r.both+' cặp cùng trả lời vẫn ở chung.</p>'+
+ (r.reasons?'<small>Lý do ngừng ở chung</small>'+r.reasons.map((n,i)=>'<p>'+names[i]+' · '+n+'</p>').join(''):'<small>Hiển thị lý do khi có ít nhất 5 lượt báo ngừng ở chung.</small>'))+
+ '</article>').join('')+'</div><small>Chỉ tính các cặp còn kết nối hợp lệ, có ngày xác nhận và vẫn ở chung hoặc còn phản hồi tại mốc đó. Kết quả tự khai có thể thay đổi khi xóa phản hồi hoặc xác nhận lại. Số liệu độc lập với kỳ báo cáo.</small></section>'
+}
+
 function launchGoal(g){
  if(!Number.isInteger(g.registered))return ''
  const left=Math.max(0,g.limit-g.registered)
@@ -894,7 +905,7 @@ function growthPanel(note){
   ['Cùng xác nhận ở ghép',o.moved,'Cặp còn kết nối từ kỳ này']
  ]
  const stamp=time(s.now)
- view.innerHTML='<div class="grDash">'+launchGoal(g)+'<h2>Hiện tại</h2><p class="hint">Số liệu tại lần tải gần nhất, độc lập với kỳ báo cáo. Hoạt động gần đây không đồng nghĩa đang trực tuyến.</p>'+tiles(summary)+
+ view.innerHTML='<div class="grDash">'+launchGoal(g)+stayReport(D.follow)+'<h2>Hiện tại</h2><p class="hint">Số liệu tại lần tải gần nhất, độc lập với kỳ báo cáo. Hoạt động gần đây không đồng nghĩa đang trực tuyến.</p>'+tiles(summary)+
  '<div class="grid">'+card('Hồ sơ còn thiếu thông tin',bars(missing)+'<p>Chỉ tính hồ sơ hiển thị. Một người có thể thiếu nhiều mục. Ảnh đại diện là tùy chọn.</p>')+
  card('Thời gian chờ phản hồi',bars(wait)+'<p>Không tính tài khoản bị khóa, bị quản trị ẩn, tạm dừng hoặc cặp đã chặn nhau.</p>')+'</div>'+
  '<h2>Phân tích theo kỳ</h2>'+note+tiles(performanceRows)+

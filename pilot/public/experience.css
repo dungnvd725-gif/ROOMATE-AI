@@ -134,3 +134,13 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .rmNeed>div:last-child{display:grid;gap:10px;min-width:min(100%,250px)}
 .rmNeed button{min-height:46px;white-space:normal}
 @media(max-width:650px){.rmNeed>div:last-child{width:100%}}
+
+.hubInfo .stepHint,.psImport button{margin-top:8px;max-width:100%;white-space:normal;line-height:1.4;padding:9px 12px;font-size:14px;color:#07584e;background:#dcf6eb;border:1px solid #a9decd;border-radius:14px;font-weight:700;text-align:left;min-height:44px}
+.stayBox,.psImport{padding:16px;margin:14px 0;border:1px solid #b5dfce;border-radius:20px;background:linear-gradient(120deg,#ecfbf5,#fff9ef);color:#103a36;overflow-wrap:anywhere}
+.stayBox small{font-size:11px;font-weight:800;color:#126859;letter-spacing:.06em}
+.stayBox summary{cursor:pointer;font-size:19px;line-height:1.35;margin:10px 0;font-weight:750}
+.stayBox label,.psImport small{display:block;margin:10px 0;line-height:1.5}
+.stayBox select{display:block;margin-top:6px;background:#fff;color:#103a36;width:100%;min-width:0;min-height:46px;font-size:16px}
+.stayBox [hidden]{display:none!important}
+.stayBox p,.psImport small{font-size:14px;line-height:1.55}
+.stayBox button{margin:6px 0;white-space:normal}

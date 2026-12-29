@@ -97,6 +97,65 @@ function milestones(u,v,home,since,now){
  return {sides:Number(!!a.length)+Number(!!b.length),last:all.length?Math.max(...all):null,
   plan:step('planned','plannedAt'),visit:step('visited','visitedAt'),live:step('residents','togetherAt')}
 }
+const stayDays=[7,30]
+function anchor(n,now){
+ const t=n.togetherAt??n.stay?.start
+ return Number.isSafeInteger(t)&&t>0&&t<=now?t:0
+}
+export function stayView(n,id,other,now){
+ const start=anchor(n,now)
+ if(!start)return null
+ const elapsed=(now-start)/86400000
+ const active=n.togetherAt===start&&[id,other].every(x=>n.residents?.includes(x))
+ const day=active&&elapsed>=7?(elapsed>=30?30:7):0
+ const mine=stayDays.filter(d=>n.stay?.start===start&&n.stay[d]?.[id]).map(d=>({day:d,...n.stay[d][id]}))
+ return day||mine.length?{day,mine}:null
+}
+export function saveStay(n,id,other,b,now,check){
+ const view=stayView(n,id,other,now)
+ check(view&&stayDays.includes(b.day),'Chưa đến mốc phản hồi.')
+ if(b.erase===true){
+  check(view.mine.some(r=>r.day===b.day))
+  delete n.stay[b.day][id]
+  if(!stayDays.some(d=>Object.keys(n.stay[d]||{}).length))delete n.stay
+  return
+ }
+ check(view.day===b.day&&typeof b.still==='boolean'&&Number.isInteger(b.score)&&b.score>=1&&b.score<=5,'Kiểm tra mốc và mức hài lòng.')
+ check(b.still?b.reason===null:Number.isInteger(b.reason)&&b.reason>=0&&b.reason<5,'Chọn lý do hoặc bỏ qua.')
+ if(n.stay?.start!==n.togetherAt)n.stay={start:n.togetherAt}
+ n.stay[b.day]??={}
+ n.stay[b.day][id]={still:b.still,score:b.score,reason:b.reason}
+ if(!b.still){
+  n.residents=n.residents.filter(x=>x!==id)
+  delete n.togetherAt
+ }
+}
+function tallyStay(rows,n,a,b,now){
+ const start=anchor(n,now)
+ if(!start)return
+ for(const row of rows){
+  if(now-start<row.day*86400000)continue
+  const entries=n.stay?.start===start?n.stay[row.day]:null
+  const replies=[entries?.[a],entries?.[b]].filter(Boolean)
+  if(!n.togetherAt&&!replies.length)continue
+  row.eligible++
+  if(replies.length===2&&replies.every(x=>x.still))row.both++
+  for(const r of replies){
+   row.answers++
+   row.sum+=r.score
+   if(r.still)row.still++
+   else row.reasons[r.reason]++
+  }
+ }
+}
+function publicStay(r){
+ const {day,eligible,answers}=r
+ const base={day,eligible,answers}
+ if(answers<5)return base
+ return {...base,both:r.both,still:r.still,average:Math.round(r.sum*10/answers)/10,
+  reasons:answers-r.still>=5?r.reasons:null}
+}
+
 export function overview(users,me,b,now,check,includePath=false){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
@@ -113,6 +172,7 @@ export function overview(users,me,b,now,check,includePath=false){
   const sources=usage.sources=Object.fromEntries(['friends','campus','housing','other'].map(k=>[k,{joined:0,complete:0,connected:0}]));
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
   const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
+  const follow=[7,30].map(day=>({day,eligible:0,answers:0,still:0,both:0,sum:0,reasons:[0,0,0,0,0]}));
   const growth={
     registered:users.length, limit:memberLimit(), activeComplete:0, recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
     byArea:{}, hourPeople:Array(24).fill(0),
@@ -317,6 +377,7 @@ export function overview(users,me,b,now,check,includePath=false){
       if(u.id<v.id){
         const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
         const home=u.notes?.[v.id];
+        if(includePath&&home) tallyStay(follow,home,u.id,v.id,now);
         const count=Number(!!home?.residents?.includes(u.id))+Number(!!home?.residents?.includes(v.id));
         if(count===1)move.waiting++;
         if(count===2){
@@ -360,5 +421,5 @@ export function overview(users,me,b,now,check,includePath=false){
       group[key].forEach((count,i)=>{funnel[1][key][i]+=count});
     }
   }
-  return {growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+  return {follow:includePath?follow.map(publicStay):[],growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }
