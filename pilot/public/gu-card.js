@@ -49,7 +49,7 @@ export function setupCard(box,code){
  box.innerHTML='<div class="guPoster"><canvas width="1080" height="1350" role="img"></canvas></div>'+
  '<div class="guThemes" aria-label="Chọn tranh cho thẻ"></div>'+
  '<div class="guSave"><button type="button" disabled>Tải ảnh</button><button type="button" disabled>Chia sẻ ảnh</button></div>'+
- '<small>Tranh minh họa bằng AI. Ảnh không chứa tên hay mã lựa chọn.</small><div role="status" class="guNotice"></div>'+
+ '<small>Ảnh không chứa tên hay mã lựa chọn.</small><div role="status" class="guNotice"></div>'+
  '<details><summary>Vì sao mình có kết quả này?</summary><p>Đây là gợi ý vui từ 4 câu trả lời. Mỗi câu tính một lượt cho sự riêng tư, phối hợp, quy củ hoặc linh hoạt. Khi bằng điểm, thẻ dùng chủ đề linh hoạt.</p></details>'+
  '<div class="guTalk"><b>Thử hỏi bạn cùng phòng</b><p>'+question+'</p></div>'
  const canvas=box.querySelector('canvas'),note=box.querySelector('.guNotice')

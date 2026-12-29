@@ -200,7 +200,7 @@ function roomTour(id){
  const cost=(name,title,value=rcCosts.get(id)?.[name]||'')=>'<label>'+title+'<input type="text" inputmode="numeric" autocomplete="off" placeholder="Chưa nhập" data-cost="'+name+'" value="'+value+'"></label>'
  open(`<article class="roomTour">
  <div class="rtHeader"><h2>Phòng ở ${area}</h2><span>Người đăng <b>${esc(p.name)}</b></span></div>
- ${media?'<div class="gallery" aria-label="Ảnh và video phòng"></div>':'<div class="rtScene">'+(scene>=0?localPhoto(scene):'')+'<span>Minh họa khu vực bằng AI</span></div><small class="rtNote">Người đăng chưa thêm ảnh phòng.</small>'}
+ ${media?'<div class="gallery" aria-label="Ảnh và video phòng"></div>':'<div class="rtScene">'+(scene>=0?localPhoto(scene):'')+'<span>Ảnh minh họa khu vực</span></div><small class="rtNote">Người đăng chưa thêm ảnh phòng.</small>'}
  <div class="rtPrice"><div><strong>${r.price?vnd(r.price):'Thỏa thuận'}</strong><small>Tiền thuê mỗi người mỗi tháng</small></div>
  <div class="rtFacts"><span>${icon('M3 3H21V21H3ZM7 3V7M12 3V6M17 3V7M3 12H7M3 17H6')}${r.size?r.size+' m²':'Chưa rõ diện tích'}</span><span>${icon(tabPaths.connections)}Còn ${r.slots} chỗ</span></div></div>
  <div class="rcBar" data-room="${esc(id)}"></div><section><h3>Tiện nghi</h3><div class="rtPerks">${perks||'Chưa có thông tin tiện nghi.'}</div></section>
@@ -857,19 +857,11 @@ function setupPocket(f){
    label.textContent=titles[i]
    b.append(label)
  })
- function missing(stage){
-   return [...stage.querySelectorAll('input,select,textarea')].filter((e,i,a)=>e.willValidate&&!e.validity.valid&&(e.type!=='radio'||a.find(x=>x.name===e.name)===e))
- }
  function refresh(){
    const i=Number(f.dataset.step),stage=stages[i]
    if(!stage)return
-   const bad=missing(stage)
+
    buttons.forEach((el,j)=>{if(i===j)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current')})
-   const jump=stage.querySelector('.pkJump')
-   if(jump){
-     jump.hidden=!bad.length
-     jump.textContent='Kiểm tra '+bad.length+' mục còn thiếu hoặc chưa hợp lệ ↓'
-   }
    const s=stage.querySelector('.pkCount')
    if(s)s.textContent=['quiet','chores','expenses'].filter(k=>+f.elements.namedItem('q_'+k)?.value>0).length+' / 3 câu chính'
    if(!preview||!bio)return
@@ -878,15 +870,6 @@ function setupPocket(f){
    preview.querySelector('b').textContent=Array.from(first)[0]?.toLocaleUpperCase('vi')||'♡'
    preview.querySelector('p').textContent=bio.value.trim()||'Bạn thích không gian thế nào? Hãy kể một thói quen để người khác dễ bắt chuyện.'
    preview.querySelector('small').textContent=bio.value.length+' / '+bio.maxLength
- }
- for(const stage of stages){
-   stage.querySelector('.pkJump')?.addEventListener('click',()=>{
-     const field=missing(stage)[0]
-     if(!field)return refresh()
-     if(field.closest('details'))field.closest('details').open=true
-     field.focus({preventScroll:true})
-     field.scrollIntoView({block:'center',behavior:'instant'})
-   })
  }
  f.addEventListener('input',refresh)
  f.addEventListener('change',refresh)
@@ -901,7 +884,7 @@ function quickFit(){
  const matching=criteria.area===String(me.area)&&criteria.budget===String(me.budget)
  if(matching){delete criteria.area;delete criteria.budget;delete criteria.zone}
  else{delete criteria.zone;criteria.area=String(me.area);criteria.budget=String(me.budget)}
- quickResults(criteria)
+ stageChoices(criteria,['area','budget','zone'])
 }
 function fitShortcut(c){
  if(!me||paused||fields.area[1][me.area]==null||fields.budget[1][me.budget]==null)return ''
@@ -922,8 +905,9 @@ function quickPanel(){
  <div id="hints" role="listbox" hidden></div></div>
  <label>${wallet}Ngân sách tối đa<select name="budget">${opt('budget',fields.budget[1])}</select></label>
  <label>${moon}Giờ ngủ<select name="sleep">${opt('sleep',fields.sleep[1])}</select></label>
- <button type="submit">Tìm bạn</button></form>
- <div class="presets">${presets.map(([key,v,label])=>btn('preset',label,c[key]===v?'picked':'',key+':'+v)).join('')}</div>
+ </form>
+ <div class="presets">${presets.map(([key,v,label])=>btn('preset',label,c[key]===v?'picked':'',key+':'+v).replace('<button ','<button aria-pressed="'+(c[key]===v)+'" ')).join('')}</div>
+ <button type="submit" form="fast" class="primary applyChoices">Áp dụng bộ lọc</button>
  <small id="searchHelp">${me?'Thử “Hà Đông 2tr5”, “HUST 22 tuổi” hoặc “80% yên tĩnh”.':'Thử “nữ Cầu Giấy 2tr5” hoặc nhập tên trong hồ sơ mẫu.'}</small>
  <div class="readQuery" role="status" aria-live="polite"></div>
  </div></section>`
@@ -946,10 +930,35 @@ function quickResults(c){
  c=cleanCriteria(c)
  if(me){filter=c;filtersOpen=false;page='discover';render();if(!(pageMeta?.all??people.length)&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
  else{sampleFilter=c;tested=false;trialMode=false;landing()}
- const target=me?$('.matches'):$('#examples')
- if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',behavior:reduceMotion()?'instant':'smooth'})}
+ if(main.hasAttribute('aria-busy'))return
+ const target=me?$('.resultsList h2'):$('#examples')
+ if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
 }
 const reduceMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function paintChoices(criteria){
+ for(const b of document.querySelectorAll('.presets [data-a=preset]')){
+   const [k,v]=b.dataset.id.split(':'),on=criteria[k]===v
+   b.classList.toggle('picked',on);b.setAttribute('aria-pressed',String(on))
+ }
+ const fit=$('.pkFit')
+ if(fit&&me){
+   const active=criteria.area===String(me.area)&&criteria.budget===String(me.budget)
+   fit.setAttribute('aria-pressed',String(active))
+   fit.querySelector('strong').textContent=active?'Bỏ khu vực và ngân sách':'Tìm theo hồ sơ của bạn'
+ }
+}
+function stageChoices(criteria,keys){
+ const form=$('#fast')
+ form.pendingChoices??={}
+ for(const k of keys){
+   form.pendingChoices[k]=criteria[k]??null
+   if(k==='budget')form.elements.budget.value=criteria[k]??''
+ }
+ hideHints()
+ paintChoices(criteria)
+ $('.readQuery').textContent=criteriaTitle(criteria)||'Tất cả hồ sơ'
+}
+
 function queryDraft(){
  const form=$('#fast')
  const {result,error}=parseSearch(form.elements.phrase.value,!!me)
@@ -957,6 +966,7 @@ function queryDraft(){
  const base=currentCriteria()
  if(form.elements.phrase.value.trim())delete base.word
  const criteria=cleanCriteria({...base,budget:form.elements.budget.value,sleep:form.elements.sleep.value,...result})
+ for(const [k,v] of Object.entries(form.pendingChoices||{})){if(v==null)delete criteria[k];else criteria[k]=v}
  return {criteria:normalizeZone(criteria)}
 }
 let hintIndex=-1
@@ -966,6 +976,8 @@ function hideHints(){
 }
 function previewSearch(e){
  const input=$('#phrase'),box=$('#hints')
+ const form=$('#fast')
+ if(form.pendingChoices){if(e.target===input){for(const k of Object.keys(parseSearch(input.value,!!me).result||{}))delete form.pendingChoices[k]}else delete form.pendingChoices[e.target.name]}
  hideHints()
  const items=e.target===input?suggestions(input.value,!!me):[]
  if(items.length){
@@ -973,7 +985,8 @@ function previewSearch(e){
  box.hidden=false;input.setAttribute('aria-expanded','true')
  }
  const {criteria,error}=queryDraft()
- $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+(pageMeta?' · Nhấn tìm để xem kết quả':', '+countMatches(criteria)+' kết quả')
+ if(criteria)paintChoices(criteria)
+ $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+(pageMeta?' · Chưa áp dụng':', '+countMatches(criteria)+' kết quả')
 }
 document.addEventListener('keydown',e=>{
  if(e.target.id!=='phrase'||$('#hints').hidden)return
@@ -1001,11 +1014,12 @@ function finderAction(a,b){
  if(a==='preset'){
  const draft=queryDraft()
  if(draft.error){$('.readQuery').textContent=draft.error;return}
- Object.keys(c).forEach(k=>delete c[k])
- Object.assign(c,draft.criteria)
  const [key,value]=b.dataset.id.split(':')
- if(c[key]===value&&b.classList.contains('picked'))delete c[key]
- else c[key]=value
+ const next=draft.criteria
+ if(next[key]===value)delete next[key]
+ else next[key]=value
+ if(key==='area')delete next.zone
+ return stageChoices(next,key==='area'?['area','zone']:[key])
  }
  quickResults(c)
 }
@@ -1274,7 +1288,7 @@ function showExamples() {
 
   $("#examples").innerHTML = (tested?guestStart():"")+
     `<h2>${tested ? "Mức độ phù hợp với bạn" : "Gặp gỡ bạn ở ghép"}</h2>
- <p>4 hồ sơ mẫu với ảnh minh họa tạo bằng AI. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một người để xem cách so sánh."}</p>
+ <p>4 hồ sơ mẫu. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một hồ sơ để khám phá điểm chung."}</p>
  <div class="grid">${[...examples]
    .sort((a, b) => (tested ? match(b).score - match(a).score : 0))
    .map(p=>card(p))
@@ -1361,10 +1375,10 @@ function areaGuide(id){
    const position=(n%4)*100/3+'% '+Math.floor(n/4)*50+'%'
    return '<a href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+' gần '+place+', '+area+', Hà Nội')+'" target="_blank" rel="noopener noreferrer"><span class="momentPic'+(photo?'':' legacyMoment')+'" style="background-position:'+position+'">'+photo+'</span><span><strong>'+activity+'</strong><small>'+hint+'</small></span></a>'
  }).join('')
- open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>'+esc(landmarks[i])+' <span class="llLabel">Minh họa AI</span></figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
+ open(`<section class="areaGuide"><div class="placeLead">${i<0?'':'<figure>'+localPhoto(i,true)+'<figcaption>'+esc(landmarks[i])+'</figcaption></figure>'}<div><small>CẨM NANG HÀ NỘI</small><h2>${area}</h2>
  <h3>${mapLink(place,place)}</h3><p>${info}</p>${areaFacts(id)}</div></div>
  <h3>Một ngày ở ${area}</h3><div class="dayIdeas">${ideas}</div>
- <small class="ideaNote">Ảnh AI minh họa hoạt động. Chọn một gợi ý để tìm địa điểm trên Google Maps.</small>
+ <small class="ideaNote">Chọn một gợi ý để tìm địa điểm trên Google Maps.</small>
  ${localGuide(id)}${districtTrail(id)}${embeddedArea(area)}
  <div class="localLinks">${['Trạm xe buýt','Chợ','Bệnh viện','Siêu thị'].map(t=>mapLink(t+' gần '+place,t)).join('')}</div>
  <div id="campus"></div>
@@ -1675,7 +1689,7 @@ function benefitInfo(index){
  const [value,label,info]=perks[index]
  const [action,text]=index===2?['topics','Thử một câu hỏi']:index===3?['safety','Xem hướng dẫn an toàn']:me?['edit','Chỉnh sửa hồ sơ']:index===0?['startTrial','Ghép thử ngay']:['join','Tạo hồ sơ']
  open('<section class="pkDemo"><h2>'+label+'</h2><div class="pkScene"></div><p class="pkPrompt"></p><div class="pkOptions"></div><div class="pkAnswer" role="status" aria-atomic="true"></div><details><summary>Thông tin chi tiết</summary><p>'+info+'</p></details>'+(index===3?'<small>Hẹn gặp ở nơi công cộng. Không chuyển cọc cho người lạ.</small>':'')+btn(action,text,'primary')+'</section>',false)
- modal.querySelector('.dialogBar').insertAdjacentHTML('afterbegin','<b>Mô phỏng với tranh AI</b>')
+ modal.querySelector('.dialogBar').insertAdjacentHTML('afterbegin','<b>Tình huống mô phỏng</b>')
  playPerk(modal.querySelector('.pkDemo'),index)
 }
 // Keep the search and account flows independent of the optional photo deck.
@@ -1967,7 +1981,7 @@ function stepHint(p){
  if(n.livingTogether||n.moved)return btn('nest',n.livingTogether?'Mở sổ chung':'Xem xác nhận ở chung','stepHint',p.id)
  const draft=unsent.get(p.id)?.trim()
  const [title]=nextTogether(p)
- return btn('goStep',esc(draft?'Tiếp tục bản nháp':title)+' <span aria-hidden="true">→</span>','stepHint',p.id)
+ return btn('goStep',esc(draft?'Tiếp tục bản nháp':title)+'','stepHint',p.id)
 }
 function stayPanel(n){
  const s=n.stay
@@ -2290,7 +2304,7 @@ async function loadPage(all=false,openFull){
   if(focused){window.scrollTo(0,y);$('#filters')?.elements.namedItem(focused)?.focus({preventScroll:true})}
   else if(page==='discover'){
    const title=$('.resultsList h2')
-   title?.focus({preventScroll:true});title?.scrollIntoView({block:'start'})
+   title?.focus({preventScroll:true});title?.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})
   }
  }catch(e){
   if(ticket!==pageBusy||!me||origin!==page)return
@@ -2304,12 +2318,24 @@ async function loadPage(all=false,openFull){
 narrowResults.addEventListener?.('change',()=>{
  if(me&&page==='discover'&&$('.resultsList'))dashboard()
 })
+document.addEventListener('change',e=>{
+ const el=e.target
+ if(!el.matches('.pagePick select'))return
+ const bar=el.closest('.pageSteps'),delta=Number(el.value)-Number(bar.dataset.current)
+ if(!delta)return
+ el.value=bar.dataset.current
+ if(main.hasAttribute('aria-busy'))return
+ const b=document.createElement('button')
+ b.type='button';b.hidden=true;b.dataset.a='resultPage';b.dataset.id=String(delta)
+ bar.append(b);b.click();b.remove()
+})
 function pageSlice(list,pageIndex,action,small=narrowResults.matches){
  const size=small?4:12, pages=Math.max(1,Math.ceil(list.length/size));
  const index=Math.min(pages-1,Math.max(0,pageIndex));
  const start=index*size, end=Math.min(start+size,list.length);
  const step=(label,offset,disabled)=>`<button type="button" data-a="${action}" data-id="${offset}" ${disabled?'disabled':''}>${label}</button>`;
- const controls=pages<2?'':`<div class="pageSteps">${step('Trước',-1,index===0)}<strong aria-live="polite">Trang ${index+1} / ${pages}<small>${start+1}–${end} trong ${list.length} hồ sơ</small></strong>${step('Sau',1,index===pages-1)}</div>`;
+ const picker=action==='resultPage'?'<label class="pagePick">Trang <select aria-label="Chọn trang">'+Array.from({length:pages},(_,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+(i+1)+'</option>').join('')+'</select> / '+pages+'</label>':'<strong>Trang '+(index+1)+' / '+pages+'</strong>'
+ const controls=pages<2?'':'<div class="pageSteps" data-current="'+index+'">'+step('Trước',-1,index===0)+picker+step('Sau',1,index===pages-1)+'</div>'
  return {index,visible:list.slice(start,end),controls};
 }
 function resultWindow(list){
@@ -2504,7 +2530,28 @@ function pickOption(b){
  const el=b.closest('.lookupField').querySelector('input')
  el.value=el.name==="school"?b.textContent:b.dataset.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.blur();el.closest(".lookupField").lastElementChild.hidden=true
 }
-document.addEventListener('focusin',lookup)
+function fitCatalog(){
+ const el=document.activeElement
+ if(!el?.matches('.lookupField input')||!el.closest('.wizard'))return
+ const box=el.closest('.lookupField'),list=box.lastElementChild
+ if(list.hidden)return
+ const viewport=window.visualViewport,modal=el.closest('dialog')
+ const top=Math.max(viewport?.offsetTop||0,modal?.getBoundingClientRect().top||0,modal?.querySelector('.dialogBar')?.getBoundingClientRect().bottom||0)
+ const bottom=Math.min((viewport?.offsetTop||0)+(viewport?.height||innerHeight),modal?.getBoundingClientRect().bottom||Infinity)
+ list.style.maxHeight=Math.max(96,Math.min(270,bottom-top-108))+'px'
+ if(innerWidth<=760||list.getBoundingClientRect().bottom>bottom){
+  box.style.scrollMarginTop=Math.ceil(top-(modal?.getBoundingClientRect().top||0)+8)+'px'
+  box.scrollIntoView({block:'start',behavior:'instant'})
+  const diff=box.getBoundingClientRect().top-top-8
+  if(modal&&diff>1)modal.scrollTop+=diff
+ }
+}
+document.addEventListener('focusin',e=>{
+ lookup(e)
+ if(e.target.matches('.lookupField input'))requestAnimationFrame(fitCatalog)
+})
+window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(fitCatalog))
+
 document.addEventListener('input',lookup)
 document.addEventListener('focusout',e=>{
  const el=e.target;if(!el.matches('.lookupField input'))return
@@ -2605,7 +2652,7 @@ function form(type,seed) {
  <label>Giới thiệu ngắn<textarea name="bio" maxlength="250" placeholder="Bạn thích làm gì khi ở nhà?">${esc(p.bio)}</textarea></label>
  <details class="introGuide"><summary>Gợi ý viết giới thiệu</summary><p>Chọn ý đúng với bạn để thêm vào phần giới thiệu. Bạn có thể sửa trước khi lưu.</p>
  <div>${['Mình thích phòng yên tĩnh sau 23 giờ.','Mình thường nấu ăn ở nhà.','Mình muốn chia lịch dọn dẹp theo tuần.','Mình thích trao đổi rõ các khoản chi ngay từ đầu.','Mình muốn cùng đi xem phòng trước khi quyết định.'].map(line=>btn('introLine',line)).join('')}</div>
- <small role="status">Tránh ghi số điện thoại và địa chỉ cụ thể.</small></details>
+ <small role="status"></small></details>
  <div class="pkPreview"><b aria-hidden="true"></b><div><small></small><span>Xem trước giới thiệu</span><strong></strong><p></p></div></div>
  <details><summary>Trường học và quê quán (tùy chọn)</summary>${catalog(
    "Trường học",
@@ -2634,13 +2681,13 @@ function form(type,seed) {
     ],
     [
       "Xem lại hồ sơ",
-      `<div id="review"></div><p>Chỉ thành viên đã đăng nhập thấy hồ sơ và các lựa chọn sống chung. Tránh ghi địa chỉ cụ thể hoặc số điện thoại. Bản thử tối đa 100 người, giữ 40 tin nhắn bạn gửi gần nhất. Bạn có thể xóa tài khoản trong Hồ sơ.</p>
+      `<div id="review"></div><p>Chỉ thành viên đã đăng nhập thấy hồ sơ và các lựa chọn sống chung. Bản thử tối đa 100 người, giữ 40 tin nhắn bạn gửi gần nhất. Bạn có thể xóa tài khoản trong Hồ sơ.</p>
  ${join?'':'<details class="visibilityOptions" '+(x.hidden?'open':'')+'><summary>Quyền hiển thị hồ sơ</summary>'+checkBox("hidden", "Tạm ẩn khỏi Khám phá và dừng nhận lời mời")+'</details>'}
  ${join ? '<div class="notice">Bản thử nghiệm. '+policyLink('dieu-khoan','Điều khoản sử dụng')+' và '+policyLink('rieng-tu','Chính sách quyền riêng tư')+'</div><label><input name="terms" type="checkbox" required> Tôi đủ 18 tuổi và đã đọc điều khoản thử nghiệm.</label><label><input name="consent" type="checkbox" required> Tôi đồng ý để RoommateMatch lưu và xử lý thông tin đăng nhập nhằm tạo và bảo vệ tài khoản.</label><label><input type="checkbox" name="matchConsent" required> Tôi đồng ý dùng hồ sơ và lựa chọn sinh hoạt để tính điểm và chia sẻ với thành viên theo cài đặt hiển thị. Tôi có thể rút lại trong Tài khoản.</label>' : ""}`,
     ],
   ];
   return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => join ? `<button type="button" data-a="step" data-id="${i}" aria-label="Bước ${i+1}, ${esc(t)}" ${i?'disabled':'class="current" aria-current="step"'}>${i+1}</button>` : btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
- ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2><div class="pkTips"><span>${['Chỉ dùng tên bạn muốn người khác thấy.','Chọn mức chi cho một người mỗi tháng.','Phân biệt thói quen của bạn và điều bạn chấp nhận.','Bạn có thể bổ sung các chủ đề khác sau.','Kiểm tra lại trước khi lưu hồ sơ.'][i]}</span>${i===3?'<strong class="pkCount"></strong>':''}<button type="button" class="pkJump" hidden></button></div>${html}</section>`).join("")}
+ ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2><div class="pkTips"><span>${['','Chọn mức chi cho một người mỗi tháng.','Phân biệt thói quen của bạn và điều bạn chấp nhận.','Bạn có thể bổ sung các chủ đề khác sau.','Kiểm tra lại trước khi lưu hồ sơ.'][i]}</span>${i===3?'<strong class="pkCount"></strong>':''}</div>${html}</section>`).join("")}
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
 // Preserve native selection, validation, keyboard and form serialization.
@@ -3044,7 +3091,7 @@ function detail(id,trackView=true) {
  ${connected?btn("talk","Nhắn tin","primary",p.id):""}
  ${me&&!p.sent&&!limitedFor(p)&&m.canInvite&&!me.extra?.hidden?btn("invite",p.received?"Chấp nhận lời mời":"Gửi lời mời","primary"):""}
  </div>${connected?agreement(p):invitationNotice(p,m)}
- ${connected?'<div class="moveLink">'+btn('moveStatus','Tình trạng ở cùng →','',p.id)+'</div>':''}
+ ${connected?'<div class="moveLink">'+btn('moveStatus','Tình trạng ở cùng','',p.id)+'</div>':''}
  ${me?'<div id="pairPanel">'+btn('analyzePair','So sánh nếp sống của hai bạn','pairButton',p.id)+'</div>':''}
  ${me?'':'<h2 class="scoreTitle">'+score+'% tương thích</h2><p>Hồ sơ minh họa theo 3 lựa chọn trên trang chủ.</p>'}
  ${me ? breakdown(m,p)+feedback(p) : ""}
@@ -3098,10 +3145,10 @@ function updateReturnPanel(){
  if(el.dataset.state===state)return
  el.dataset.state=state
  el.hidden=!unreadCount&&!waiting&&savedCount<2&&!newCount&&!replies
- el.innerHTML=(unreadCount?btn('inbox',unreadCount+' tin chưa đọc →'):'')+
-   (waiting?btn('connections',waiting+' lời mời cần trả lời →'):'')+
-   (replies?btn('replyQueue',replies+' cuộc trò chuyện chờ bạn →','replyNow'):'')+
-   (newCount?btn('startDialogues',newCount+' kết nối chưa nhắn →','helloNow'):'')+
+ el.innerHTML=(unreadCount?btn('inbox',icon('M4 4H20V16H10L5 20V16H4Z M8 9H16 M8 12H13')+'<span>'+unreadCount+' tin chưa đọc</span>','mailNotice'):
+    replies?btn('replyQueue',icon('M4 4H20V16H10L5 20V16H4Z M8 9H16 M8 12H13')+'<span>'+replies+' cuộc trò chuyện chờ trả lời</span>','replyNow'):'')+
+   (waiting?btn('connections',waiting+' lời mời cần trả lời'):'')+
+   (newCount?btn('startDialogues',newCount+' kết nối chưa nhắn','helloNow'):'')+
    (savedCount>=2?btn('versus','So sánh hồ sơ đã lưu ('+savedCount+')'):'')
 }
 function counters(){
@@ -3660,13 +3707,13 @@ document.onclick = async (e) => {
   if(a==='replyQueue'){
    const list=threads().filter(needsAnswer)
    if(!list.length)return note('Bạn đã trả lời hết.')
-   return open('<section class="firstSteps"><h2>Tin đang chờ bạn trả lời</h2><p>Những kết nối có tin nhắn gần nhất từ người kia.</p>'+list.map(p=>btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+(unsent.get(p.id)?.trim()?'Tiếp tục bản nháp':'Mở cuộc trò chuyện')+'</small></span> →','startPeer',p.id)).join('')+'</section>',false)
+   return open('<section class="firstSteps"><h2>Tin đang chờ bạn trả lời</h2><p>Những kết nối có tin nhắn gần nhất từ người kia.</p>'+list.map(p=>btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+(unsent.get(p.id)?.trim()?'Tiếp tục bản nháp':'Mở cuộc trò chuyện')+'</small></span>','startPeer',p.id)).join('')+'</section>',false)
   }
   if(a==='startDialogues'){
     const ready=threads().filter(p=>!p.messages.length)
     if(!ready.length){updateReturnPanel();return note('Không còn cuộc trò chuyện mới.')}
     return open('<section class="firstSteps"><h2>Kết nối chưa nhắn tin</h2><p>Chọn một người để mở trò chuyện. Bạn có thể hỏi về ngày chuyển vào, ngân sách hoặc giờ nghỉ.</p>'+
-     ready.map(p=>btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+esc(fields.area[1][p.area])+' · '+(unsent.get(p.id)?.trim()?'Tiếp tục bản nháp':'Soạn lời chào')+'</small></span> →','startPeer',p.id)).join('')+'</section>',false)
+     ready.map(p=>btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+esc(fields.area[1][p.area])+' · '+(unsent.get(p.id)?.trim()?'Tiếp tục bản nháp':'Soạn lời chào')+'</small></span>','startPeer',p.id)).join('')+'</section>',false)
   }
   if(a==='poster')return posterStudio()
   if(a==='week')return weekGame()

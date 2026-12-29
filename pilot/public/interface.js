@@ -90,23 +90,6 @@ function enhanceSearch(){
  }
 }
 function pagingAndMessages(){
- const steps=main.querySelector('.resultsList .pageSteps')
- if(steps&&!main.querySelector('.resultsList .rmPageJump')){
-  const nums=steps.querySelector('strong')?.textContent.match(/Trang (\d+) \/ (\d+)/)
-  const action=steps.querySelector('button')?.dataset.a
-  if(nums&&Number(nums[2])>2&&action==='resultPage'){
-   const label=document.createElement('label'),select=document.createElement('select')
-   label.className='rmPageJump';label.textContent='Đến trang'
-   for(let i=1;i<=Number(nums[2]);i++)select.add(new Option(String(i),String(i)))
-   select.value=nums[1]
-   select.onchange=()=>{
-    const jump=button('',()=>{})
-    jump.hidden=true;jump.dataset.a=action;jump.dataset.id=String(Number(select.value)-Number(nums[1]))
-    steps.append(jump);jump.click();jump.remove()
-   }
-   label.append(select);steps.after(label)
-  }
- }
  const field=main.querySelector('#chat input[name="text"]'),tools=main.querySelector('.mailTools')
  if(!field||!tools||tools.querySelector('.rmRemaining')||field.maxLength<1)return
  const note=document.createElement('small')
@@ -127,7 +110,7 @@ function quickNavigation(){
  const thread=main.querySelector('#msgs'),tools=main.querySelector('.mailTools')
  if(thread&&tools&&!tools.querySelector('.rmLatest')){
    let latest=Number(thread.dataset.lastAt||0),pending=false
-   const jump=button('↓ Tin gần nhất',()=>thread.scrollTo({top:thread.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'}))
+   const jump=button('Tin gần nhất',()=>thread.scrollTo({top:thread.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'}))
    jump.className='rmLatest'
    tools.prepend(jump)
    function update(){
@@ -136,7 +119,7 @@ function quickNavigation(){
      latest=next
      jump.hidden=thread.scrollHeight-thread.scrollTop-thread.clientHeight<72
      if(jump.hidden)pending=false
-     jump.textContent=pending?'↓ Có tin mới':'↓ Tin gần nhất'
+     jump.textContent=pending?'Có tin mới':'Tin gần nhất'
      jump.classList.toggle('hasNew',pending)
    }
    thread.addEventListener('scroll',update,{passive:true})
@@ -145,7 +128,7 @@ function quickNavigation(){
  }
  const results=main.querySelector('.resultsList'),search=main.querySelector('#phrase')
  if(results&&search&&search.getClientRects().length&&results.querySelectorAll('.grid > *').length>=4&&!results.querySelector('.rmReturnSearch')){
-   const back=button('↑ Quay lại tìm kiếm',()=>focusSearch(search))
+   const back=button('Quay lại tìm kiếm',()=>focusSearch(search))
    back.className='rmReturnSearch'
    results.append(back)
  }
@@ -168,7 +151,7 @@ function threadSearch(){
  toggle.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'
  const normalize=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
  let hits=[],index=-1
- const prev=button('↑',()=>move(-1)),next=button('↓',()=>move(1)),close=button('×',end)
+ const prev=button('Trước',()=>move(-1)),next=button('Sau',()=>move(1)),close=button('×',end)
  for(const [b,label] of [[prev,'Tin trước'],[next,'Tin sau'],[close,'Đóng tìm kiếm']])b.setAttribute('aria-label',label)
  function move(step,scroll=true){
   thread.querySelector('.rmHit')?.classList.remove('rmHit')
