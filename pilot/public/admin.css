@@ -853,3 +853,70 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 #workspace .haTop .qbTrend small,#workspace .haTop small,#workspace .haTop p{font-size:13px}
 }}
 @media print{.haNow,.haPeriod{display:none!important}}
+
+/* Pair conversion report */
+#workspace #pairBoard{border:1px solid #dbe4e1;border-radius:20px;box-shadow:0 6px 32px #173e3610;--pine:#064e43;--ink:#122d2b;--gray:#526762;font-variant-numeric:tabular-nums}
+#pairBoard .pathTop small{font-size:11px;color:#50706a;letter-spacing:.14em}
+#pairBoard .pathTop h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;color:var(--ink);margin-bottom:0}
+#pairBoard .pathTop>span{color:var(--gray);font-size:14px}
+#pairBoard .pathTools label{font-size:13px;color:var(--gray)}
+#pairBoard .pathTools :is(input,select){border:1px solid #d2dfda;background:#fff;border-radius:10px;color:var(--ink);min-height:44px}
+#workspace #cvChart{background:white;border:0;padding:0;margin:22px 0;color:var(--ink);box-shadow:none;text-align:left;line-height:1.5}
+#cvChart .cvLead{display:grid;grid-template-columns:1fr 1.6fr;padding:clamp(20px,3.5cqw,38px);border-radius:16px;background:#073d36;color:#fff;gap:24px;align-items:center}
+#cvChart .cvLead>div{display:grid;gap:6px}
+#cvChart .cvLead>div+div{border-left:1px solid #ffffff40;padding-left:clamp(20px,4cqw,56px)}
+#cvChart .cvLead :is(small,span){font-size:14px;font-weight:450;color:#d7eee6;line-height:1.55}
+#cvChart .cvLead strong{font-size:clamp(44px,6cqw,76px);letter-spacing:-.05em;line-height:1.14;color:#a1f4ce}
+#cvChart .cvLead b{font-size:clamp(22px,3cqw,34px);line-height:1.28;color:#fff;letter-spacing:-.025em}
+.cvBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 8px}
+#cvChart .cvBar h3{font-size:clamp(19px,2.2cqw,25px);letter-spacing:-.025em;color:var(--ink);margin:0}
+.cvBar>div{display:flex;gap:3px;background:#eef3f1;border-radius:12px;padding:4px}
+#cvChart button{font:inherit;cursor:pointer;min-width:0;white-space:normal;border:none;box-shadow:none;color:inherit;transform:none}
+#cvChart .cvBar button{flex:1 0 auto;padding:8px 16px;min-height:38px;font-weight:600;font-size:14px;border-radius:9px;background:transparent}
+#cvChart .cvBar [aria-pressed=true]{background:white;box-shadow:0 1px 5px #15322c24;color:var(--pine)}
+#cvChart .cvCaption,#cvChart .cvInfo p,.cvEmpty p{font-size:14px;color:var(--gray);line-height:1.55;margin:6px 0 14px}
+#cvChart button.cvRow{display:grid;width:100%;grid-template-columns:1.25fr .56fr minmax(85px,2fr) .6fr 1.65fr;gap:14px;align-items:center;background:transparent;border-radius:0;padding:18px 8px;border-top:1px solid #e4ebe9;font-size:14px;text-align:left;line-height:1.5}
+#cvChart .cvName{font-weight:650;display:flex;align-items:baseline;gap:10px}
+#cvChart .cvName i{font-size:12px;font-style:normal;color:#59736c;font-weight:500}
+#cvChart .cvRow strong{font-size:18px;text-align:right;letter-spacing:-.02em}
+#cvChart .cvTrack{height:12px;background:#e8f0ed;border-radius:4px;overflow:hidden}
+.cvTrack i{display:block;height:100%;background:#087361;border-radius:4px;transform-origin:left}
+.cvRow:last-child .cvTrack i{background:#134c44}
+#cvChart .cvRate{text-align:right;color:var(--gray);font-size:13px}
+#cvChart button.cvRow[aria-pressed=true]{background:#f0f8f4;color:#054d40}
+#cvChart button:focus-visible,#pairBoard summary:focus-visible{outline:3px solid #257967;outline-offset:2px}
+.cvNotes{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;border-top:1px solid #dae5df;padding:12px 0;color:#526762;font-size:14px}
+#cvChart .cvNotes button{padding:8px 0;background:transparent;color:var(--pine);font-weight:650;text-decoration:underline;text-underline-offset:4px;text-align:left}
+#cvChart .cvInfo{margin:0;padding:0;border:0;background:white}
+#cvChart .cvInfo summary{cursor:pointer;color:#28564d;font-size:14px;padding:10px 0}
+#pathList{scroll-margin-top:90px}
+#pathList .pathNav{border-top:1px solid #dde6e3;padding-top:18px}
+@container(max-width:860px){
+ #cvChart button.cvRow{grid-template-columns:1fr auto auto;gap:6px 12px;padding:12px 6px}
+ #cvChart .cvTrack{grid-column:1/-1;grid-row:2;height:9px}
+ #cvChart .cvRate{grid-column:1/-1;text-align:left}
+ #cvChart .cvRow strong{min-width:62px;font-size:16px}
+}
+@container(max-width:530px){
+ #cvChart .cvLead{grid-template-columns:1fr;gap:14px;padding:18px}
+ #cvChart .cvLead>div+div{border-left:none;border-top:1px solid #ffffff40;padding:13px 0 0}
+ #cvChart .cvLead :is(small,span){font-size:13px}
+ #cvChart .cvBar>div{width:100%}
+ #cvChart .cvBar button{padding:7px 4px;min-height:40px}
+ #cvChart .cvName{gap:5px}
+ #cvChart button.cvRow{gap:5px 7px}
+ #pairBoard .pathTools :is(input,select){font-size:16px}
+}
+@container(max-width:300px){#cvChart .cvName i{display:none}#cvChart .cvRow strong{min-width:48px}#cvChart button.cvRow{font-size:13px}}
+@media(hover:hover){#cvChart button.cvRow:hover{background:#edf6f2}}
+@media(prefers-reduced-motion:no-preference){#cvChart button{transition:background-color .18s ease,color .18s ease}#cvChart[data-motion] .cvTrack i{animation:cvGrow .42s cubic-bezier(.2,.8,.25,1) both}}
+@keyframes cvGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media print{#cvChart .cvBar>div{display:none}#cvChart .cvLead,#cvChart .cvTrack,#cvChart .cvTrack i{print-color-adjust:exact}#cvChart .cvRow,#cvChart .cvLead{break-inside:avoid}}
+
+#cvChart .cvLead button.cvPeek{padding:6px 0;background:none;color:#adf6d4;font-size:14px;font-weight:650;text-align:left;width:fit-content;min-height:40px}
+#cvChart .cvLead button.cvPeek:hover{text-decoration:underline;text-underline-offset:4px}
+#cvChart .cvLead button.cvPeek:focus-visible{outline-color:white}
+#cvChart .cvLead>div+div{gap:3px}
+#cvChart .cvLead>div+div small{color:#c0e1d6}
+#cvChart .cvBar button{flex:1 1 auto}
+@media print{#cvChart .cvLead button.cvPeek{display:none}}
