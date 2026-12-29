@@ -1077,7 +1077,7 @@ function card(p,computed=null) {
  ${posted(p)}
  <div class="facts"><span>${pin}${zoneLabel(p)}${fields.area[1][p.area]}</span><span class="price">${wallet}${moneyRange(p)}</span></div>
  ${p.extra?.school?'<div class="education">'+glyph.book+esc(schoolName(p.extra.school))+'</div>':''}
- <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span></div>
+ <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span>${fields.sleep[1][p.sleep]?'<span class="haSleep">'+moon+esc(fields.sleep[1][p.sleep])+'</span>':''}</div>
  ${p.bio?'<p>'+esc(p.bio)+'</p>':''}
  ${me&&!score.eligible?'<small class="difference">'+esc(score.reasons[0])+'</small>':''}
  ${me?.extra?.hidden&&!p.sent?'<small>Hồ sơ của bạn đang ẩn</small>':''}
@@ -1608,14 +1608,14 @@ function inviteKit(kind='friends'){
 }
 function mast(){
  const [,,caption]=homeScenes[sceneIndex];
- return `<section class="rmIntro" aria-labelledby="rmHeadline">
+ return `<section class="rmIntro haHero" aria-labelledby="rmHeadline">
  <div class="rmSpread">
  <div class="rmCopy">
  <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?(invitedDistrict!==''?'Ở ghép tại '+esc(fields.area[1][invitedDistrict]):'Lời mời ở ghép'):'Tìm bạn ở ghép'}</div>
- <h1 id="rmHeadline">Ở ghép cùng<br><em>người hợp ý<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
- <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Nếu bạn cần ngủ mà người cùng phòng vẫn họp nhóm thì sao? Thử 4 tình huống và xem hai bạn cần bàn gì trước khi ở chung.'}</p>
+ <h1 id="rmHeadline">Tìm bạn ở ghép<br><em>hợp nếp sống<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
+ <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Bạn ngủ sớm, bạn cùng phòng hay học khuya? Thử 4 tình huống để biết hai người cần bàn gì trước khi dọn vào.'}</p>
  <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('previewFit','Thử độ hợp gu '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('join','Tạo hồ sơ miễn phí','rmAlt')}</div>
- ${me?'':'<div class="previewHint">Không cần đăng ký để thử. <button type="button" data-a="exploreNow">Tìm theo khu vực</button></div>'}
+ ${me?'':'<div class="previewHint">Thử ngay, không cần tài khoản. <button type="button" data-a="exploreNow">Tìm theo khu vực</button></div>'}
  </div>
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
  <div class="rmPicture">${sceneImage(sceneIndex)}</div>
@@ -1755,7 +1755,7 @@ function mountHomie(){
 }
 function startByNeed(){
  const district=invitedDistrict!==''?' tại '+esc(fields.area[1][invitedDistrict]):' tại Hà Nội'
- return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn muốn ở ghép'+district+'?</h2><p>Chọn nhu cầu để điền trước tình trạng phòng. Bạn có thể sửa trước khi đăng. Nếu có bản nháp, thông tin đã nhập được ưu tiên.</p></div><div>'+btn('needJoin','Mình có phòng trống','primary','ready')+btn('needJoin','Mình cần cùng tìm phòng','outline','seeking')+'</div></section>'
+ return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn cần gì'+district+'?</h2><p>Chọn để điền trước hồ sơ. Bản nháp của bạn vẫn được giữ.</p></div><div>'+btn('needJoin',icon('M3 10L12 3L21 10V21H3ZM9 21V14H15V21')+'Mình có phòng trống','primary','ready')+btn('needJoin',icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Mình cần cùng tìm phòng','outline','seeking')+'</div></section>'
 }
 function landing(){
  main.innerHTML=mast()+`<div class="wrap landing">${startByNeed()}${quickPanel()}${weekBanner()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}

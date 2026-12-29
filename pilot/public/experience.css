@@ -144,3 +144,64 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .stayBox [hidden]{display:none!important}
 .stayBox p,.psImport small{font-size:14px;line-height:1.55}
 .stayBox button{margin:6px 0;white-space:normal}
+
+/* Hà Nội */
+body .rmIntro.haHero{isolation:isolate;position:relative;background:radial-gradient(ellipse at 84% 10%,#126d5a,transparent 54%),linear-gradient(128deg,#04332f,#004e45);color:#fffaf0;overflow:hidden}
+.haHero:before{content:'';position:absolute;inset:0;z-index:-1;opacity:.42;pointer-events:none;background:repeating-radial-gradient(ellipse 48% 104% at 83% 85%,transparent 0 42px,#95e8c529 43px,transparent 44px 55px);mask-image:linear-gradient(90deg,transparent 28%,black)}
+.haHero .rmSpread{padding-block:clamp(36px,5.2vw,86px) clamp(56px,6vw,100px);align-items:center}
+body .rmIntro.haHero h1{font-size:clamp(38px,4.55vw,66px);font-weight:780;letter-spacing:-.042em;color:#fffdf6;line-height:1.18;margin:18px 0 24px;text-wrap:balance}
+body .haHero .rmCopy em{color:#93f2c7}
+.haHero .rmCopy em svg{color:#ffb36b}
+.haHero .rmCity{display:inline-flex;align-items:center;border-radius:40px;padding:7px 14px;font-size:14px;background:#ffffff0d;border:1px solid #b9f2da42;color:#c8f7e5}
+.haHero .rmCity span{background:#ffbd76}
+.haHero .rmCopy p{color:#dcf4eb;font-size:clamp(16px,1.28vw,19px);max-width:44ch;line-height:1.6;text-wrap:pretty}
+.haHero .rmActions .primary{background:#a1f1c8;color:#043e33;box-shadow:0 5px 22px #032c2852;border-color:#a1f1c8}
+.haHero .rmActions .rmAlt{background:#ffffff08;color:white;border:1px solid #a4cfbf}
+.haHero .rmCopy .previewHint,.haHero .rmCopy .previewHint button{color:#d9f8ea}
+.haHero button:focus-visible{outline:3px solid #ffca77;outline-offset:3px}
+.haHero .rmSun{display:none}
+.haHero .rmDeck{border-radius:32px;box-shadow:0 24px 46px #002b2444;aspect-ratio:1.42}
+.haHero .rmDeck:before{background:#ffc581;transform:rotate(3deg)}
+.haHero .rmDeck:after{display:none}
+.haHero .rmPicture{border:3px solid #ffeccc;border-radius:inherit}
+.haHero .rmDeck .rmCaption small{color:#fff6da}
+body .landing .rmNeed{margin:22px 0 24px;background:#fffefa;border:1px solid #d5e6de;border-radius:24px;box-shadow:0 8px 24px #073e3508}
+body .landing .rmNeed+.finder{margin-top:0;top:auto;transform:none}
+body .rmNeed>div:last-child{display:flex;flex-wrap:wrap;gap:10px}
+body .rmNeed button{display:flex;justify-content:center;align-items:center;gap:9px;min-height:50px;border-radius:15px;flex:auto}
+.rmNeed button svg,.haSleep svg{width:18px;height:18px;flex:none}
+body .resultsList .entry{border:1px solid #d7e7e1;border-radius:24px;box-shadow:0 6px 22px #083f3510;background:#fff;min-width:0}
+.resultsList .entry .card{border-radius:23px;overflow:hidden}
+.resultsList .entry .card h3{letter-spacing:-.02em;line-height:1.34;overflow-wrap:anywhere}
+.resultsList .entry .habitsList{display:flex;flex-wrap:wrap;gap:6px}
+.resultsList .entry .habitsList span{border-radius:10px;background:#edf7f3;color:#185449;line-height:1.5;padding:5px 9px}
+.resultsList .entry .habitsList .haSleep{display:inline-flex;align-items:center;gap:5px;color:#524885;background:#f2f0ff}
+.resultsList .entry .habitsList svg{width:14px;height:14px}
+.resultsList .entry .cardActions button{min-height:44px;white-space:normal}
+@media(hover:hover){
+.haHero .rmActions .primary:hover{background:#c4ffdc;color:#05372d}
+.haHero .rmActions .rmAlt:hover{background:#fff;color:#07473d}
+.resultsList .entry:hover{box-shadow:0 12px 28px #043f351a;border-color:#79bda8}}
+@media(max-width:760px){
+.haHero .rmSpread{padding-block:25px 34px;gap:26px}
+body .rmIntro.haHero h1{font-size:clamp(31px,10.2vw,48px);margin:13px 0 19px}
+.haHero .rmCity{font-size:13px}
+.haHero .rmCopy p{font-size:15px;line-height:1.52}
+.haHero .rmCopy .previewHint{font-size:13px}
+.haHero .rmCopy .previewHint button{font-size:inherit}
+.haHero .rmDeck{border-radius:22px}
+.haHero .rmDeck .rmPicture{border-width:2px}
+body .landing .rmNeed{margin-top:16px}
+body .rmNeed>div:last-child{display:grid;width:100%}
+body .rmNeed button{font-size:15px}}
+@media(max-width:365px){.haHero .rmActions button{font-size:13px;min-width:0;white-space:normal}.haHero .rmCopy .previewHint{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.haHero *,.resultsList .entry{transition:none!important;animation:none!important}}
+@media(max-width:365px){
+body>header nav:has(>button[data-a="login"]){flex-wrap:nowrap;gap:3px;padding-inline:8px;width:100%;box-sizing:border-box}
+body>header nav:has(>button[data-a="login"]) button{padding:6px;font-size:12px;white-space:nowrap;min-height:42px}
+body>header nav:has(>button[data-a="login"]) .brand{padding:0;font-size:14px;letter-spacing:-.04em}
+body>header nav:has(>button[data-a="login"]) .brand img{width:20px;height:20px;margin-right:3px}}
+@media(max-width:560px){body .rmNeed p{padding-right:28px}}
+@media(max-width:365px){body .landing .rmNeed button{padding-inline:9px 37px;font-size:14px;gap:6px}}
+@media(max-width:350px){body .landing .rmNeed button svg{display:none}}
+@media(max-width:365px){body .landing .rmNeed>div:last-child{width:calc(100% - 33px)}body .landing .rmNeed button{padding-inline:8px}}

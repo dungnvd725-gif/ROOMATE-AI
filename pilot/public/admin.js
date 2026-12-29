@@ -1234,6 +1234,30 @@ function comparePeriods(s){
  (ready?'<div class="cpLegend"><span>Kỳ chọn</span><span>Kỳ trước</span></div><div class="cpGrid">'+items.join('')+'</div><p>'+info+'</p>':'')+'</section>'
  return {html,rows:ready?[[title],['Chỉ số','Kỳ chọn','Kỳ trước','Biến động'],...rows,[info]]:[]}
 }
+function activityLine(days){
+ if(days.length<2)return ''
+ const peak=Math.max(1,...days.map(x=>x.people))
+ const pts=days.map((d,i)=>[Math.round(310*i/(days.length-1))+5,68-Math.round(58*d.people/peak)])
+ const stroke='M'+pts.map(x=>x.join(' ')).join(' L')
+ return '<svg class="haChart" role="img" aria-label="Tài khoản hoạt động theo ngày, từ '+days[0].people+' đến cuối kỳ '+days.at(-1).people+'" viewBox="0 0 320 80">'+
+ '<defs><linearGradient id="haArea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#70f2c3" stop-opacity=".45"/><stop offset="1" stop-color="#70f2c3" stop-opacity=".01"/></linearGradient></defs>'+
+ '<path d="M5 10H315M5 39H315M5 68H315" stroke="#ffffff36" stroke-dasharray="3 5"/><path d="'+stroke+' V78 H5Z" fill="url(#haArea)"/><path d="'+stroke+'" fill="none" stroke="#80f5ca" stroke-width="3" stroke-linejoin="round"/>'+
+ pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i===pts.length-1?4:pts.length<16?3:1.4)+'" fill="'+(i===pts.length-1?'#ffca78':'#beffe5')+'"><title>'+dt(days[i].date)+' · '+days[i].people+' tài khoản</title></circle>').join('')+'</svg>'
+}
+function focusSummary(u,g){
+ if(!Number.isInteger(g?.registered)||!g.limit)return ''
+ const m=u.moveWindow
+ const cards=[
+  ['Đã đăng ký',g.registered+' / '+g.limit,Math.max(0,g.limit-g.registered)+' chỗ còn lại',8,'Xem tăng trưởng','M3 20v-2a6 6 0 0 1 12 0v2M9 10a4 4 0 1 0 0-8a4 4 0 1 0 0 8M19 6v8M15 10h8'],
+  ['Hồ sơ đủ thông tin',g.complete+' / '+g.visible,'Trong số hồ sơ hiển thị',8,'Xem hồ sơ còn thiếu','M4 3h16v18H4zM8 8h8M8 14l3 3 5-6'],
+  ...(m?[['Cùng xác nhận ở chung',m.total+' cặp',m.waiting+' cặp mới xác nhận một phía',2,'Xem hành trình','M3 10l9-7 9 7v11H3zM9 21v-7h6v7']]:[])
+ ]
+ return '<section class="haNow"><div><h3>Hiện tại</h3><small>Khi tải báo cáo · Không theo bộ lọc ngày</small></div><div class="haFacts">'+cards.map(([label,value,help,tab,link,d],i)=>
+ '<article><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg><span>'+label+'</span><strong>'+value+'</strong><small>'+help+'</small>'+
+ (i<2?'<progress aria-label="'+label+'" max="'+(i?g.visible||1:g.limit)+'" value="'+(i?g.complete:g.registered)+'"></progress>':'')+
+ '<button data-tab="'+tab+'">'+link+' <span aria-hidden="true">→</span></button></article>').join('')+'</div></section><h3 class="haPeriod">Trong kỳ đã chọn</h3>'
+}
+
 function executive(){
  const {s,usage:u,growth:g,active}=D,c=s.current,o=u.outcomes
  const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
@@ -1253,8 +1277,8 @@ function executive(){
  ]
  for(const [title,action,base,n,,rate] of behavior().rows)rates.push([title+' và '+action,base?rate:'Chưa đủ',n+' trong '+base+' người cùng kỳ, không xét thứ tự'])
  const measuring=s.today===adminDate(s.now)
- const trend=u.days.map(d=>d.people),max=Math.max(1,...trend)
- const highlight=trend.length>1?'<div class="qbPlot" role="img" aria-label="Tài khoản hoạt động theo ngày, cao nhất '+max+'">'+trend.map((v,i)=>'<i title="'+dt(u.days[i].date)+', '+v+' tài khoản" style="height:'+Math.max(3,v*100/max)+'%"></i>').join('')+'</div>':''
+ const trend=u.days.map(d=>d.people)
+ const highlight=activityLine(u.days)
  const summary=[['Đăng ký',c.joined],['Người gửi lời mời',c.senders],['Cặp kết nối',c.pairs],['Tin nhắn',c.messages]]
  const bars=[['Gửi lời mời',c.sent,c.sent],['Được chấp nhận',c.accepted,c.sent],['Cặp còn kết nối',o.pairs,o.pairs],['Đã trò chuyện hai chiều',o.chat,o.pairs]]
  const flow=bars.map(([label,v,base],i)=>'<div class="qbStep"><div><span>'+label+'</span><b>'+v+'</b></div><progress aria-label="'+label+'" max="'+Math.max(1,base)+'" value="'+v+'"></progress></div>').join('')
@@ -1264,7 +1288,8 @@ function executive(){
   ['Theo dõi số người quay lại sau đăng ký để đánh giá mức độ gắn bó.',8,'Xem tỷ lệ quay lại']
  const head=['Chỉ số','Kết quả','Cách đọc']
  const first=dt(s.from),last=dt(s.today)
- const html='<div class="qb"><div class="qbTop"><div><small>RoommateMatch &nbsp; / &nbsp; '+first+' đến '+last+'</small><h2>'+active+' tài khoản hoạt động</h2><p>'+(measuring?'Hôm nay chưa kết thúc. ':'')+'Theo giờ Việt Nam'+(s.from===s.launch?', ngày đầu thu thập chưa đủ.':'.')+'</p></div>'+(highlight?'<div class="qbTrend">'+highlight+'<small>Hoạt động theo ngày, cao nhất '+Math.max(...trend)+'</small></div>':'')+'</div>'+
+ const html='<div class="qb"><div class="qbTop haTop"><div><small>RoommateMatch &nbsp; / &nbsp; '+first+' đến '+last+'</small><h2>'+active+' tài khoản hoạt động</h2><p>'+(measuring?'Hôm nay chưa kết thúc. ':'')+'Theo giờ Việt Nam'+(s.from===s.launch?', ngày đầu thu thập chưa đủ.':'.')+'</p></div>'+(highlight?'<div class="qbTrend">'+highlight+'<small>Hoạt động mỗi ngày · Cao nhất '+Math.max(...trend)+'</small></div>':'')+'</div>'+
+ focusSummary(u,g)+
  '<div class="qbFour">'+summary.map(([k,n])=>'<div><span>'+k+'</span><strong>'+n+'</strong></div>').join('')+'</div>'+
  comparePeriods(s).html+
  (u.overlap?'<section class="bhQuick"><h3>Hành vi nổi bật trong kỳ</h3>'+behavior().html+'<p>'+bhNote+'</p><button data-tab="3">Phân tích hành vi</button></section>':'')+

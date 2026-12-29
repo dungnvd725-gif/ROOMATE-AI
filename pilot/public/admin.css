@@ -809,3 +809,47 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .acLine strong{grid-column:1/-1}.acRow .acLine small{display:block}
 .acRow{padding:12px 6px}.acq .acTop{padding:14px}.acSteps{gap:7px;align-items:end}
 }
+
+@media screen{
+#workspace main{min-width:0}
+#workspace main .top{background:transparent;border:0;box-shadow:none;padding:8px 0 16px;gap:12px;animation:none;opacity:1}
+#workspace main .top h1{font-size:clamp(26px,2.5vw,34px);line-height:1.22;letter-spacing:-.03em}
+#workspace #range:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:9px;align-items:center;background:white;border-radius:18px;border:1px solid #d6e6df}
+#workspace #range select,#workspace #range button{grid-column:1/-1}
+#workspace #range>*{margin:0;min-width:0;width:100%;min-height:44px;box-sizing:border-box}
+#workspace .haTop.qbTop{position:relative;background:radial-gradient(ellipse at 85% 110%,#0d7761,transparent 62%),#033e38;padding:clamp(17px,2vw,28px);border-radius:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,37%);align-items:center;gap:15px;color:white}
+#workspace .qb .haTop h2{color:#fffef9;font-size:clamp(23px,2.15vw,34px);letter-spacing:-.025em;line-height:1.32}
+#workspace .haTop .qbTrend{width:100%;min-width:0;max-width:390px}
+#workspace .haTop .qbTrend small,#workspace .haTop small,#workspace .haTop p{color:#d0f5e6;font-size:14px;line-height:1.5}
+.haChart{width:100%;height:auto;display:block;max-height:104px}
+#workspace .qb .haNow{background:transparent;padding:0;border:0;box-shadow:none}
+.haNow>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:6px 0 12px}
+#workspace .qb .haNow h3,#workspace .qb .haPeriod{margin:0;font-size:20px;letter-spacing:-.02em}
+.haFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));gap:12px}
+#workspace .haFacts article{position:relative;border:1px solid #d8e9e1;border-radius:20px;display:flex;flex-direction:column;gap:6px;padding:18px;background:white;min-width:0;overflow-wrap:anywhere}
+#workspace .haFacts article:last-child:nth-child(3){background:#fff7e9;border-color:#f2dfb9}
+#workspace .haFacts svg{width:34px;height:34px;padding:7px;border-radius:11px;background:#def6ea;stroke:#056453;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round;box-sizing:border-box}
+#workspace .haFacts article:last-child:nth-child(3) svg{background:#ffe6b4;stroke:#904914}
+#workspace .haFacts article>span{font-size:15px;font-weight:650;line-height:1.5;color:#164b42}
+#workspace .haFacts article strong{font-size:clamp(23px,2vw,30px);line-height:1.2;color:#053b35;font-variant-numeric:tabular-nums}
+#workspace .haNow small{color:#47645e;line-height:1.5;font-size:14px}
+#workspace .haFacts progress{height:8px;accent-color:#00846e;width:100%;margin:4px 0 0}
+#workspace .haFacts button{background:transparent;padding:8px 0 0;min-height:38px;color:#006451;align-self:start;text-align:left;box-shadow:none;border:0;margin-top:auto;font-size:14px}
+#workspace .haFacts button:hover{text-decoration:underline}
+#workspace .haFacts button:focus-visible{outline:3px solid #0b947b}
+#workspace .qb .qbFour>div{background:#fff;border:1px solid #dae8e2;border-radius:16px;box-shadow:0 4px 15px #083e3107}
+#workspace .qb .qbFour>div strong{color:#006456}
+@media(min-width:1000px){
+#workspace #range:not([hidden]){grid-template-columns:minmax(134px,1fr) repeat(2,minmax(143px,1fr)) minmax(102px,auto)}
+#workspace #range select,#workspace #range button{grid-column:auto}}
+@media(max-width:740px){
+#workspace .haTop.qbTop{grid-template-columns:minmax(0,1fr);gap:5px}
+#workspace .haTop .qbTrend{max-width:100%}
+.haChart{max-height:65px}
+#workspace .haFacts article{padding:13px 14px 10px 61px;gap:3px;border-radius:16px}
+#workspace .haFacts svg{position:absolute;top:14px;left:14px}
+#workspace .haFacts button{min-height:42px}
+#workspace main .top .buttons{gap:7px}
+#workspace .haTop .qbTrend small,#workspace .haTop small,#workspace .haTop p{font-size:13px}
+}}
+@media print{.haNow,.haPeriod{display:none!important}}
