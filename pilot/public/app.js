@@ -906,8 +906,8 @@ function quickPanel(){
  const opt=(key,items)=>'<option value="">Tất cả</option>'+opts(items,c[key])
  return `<section class="finder" aria-label="Tìm bạn ở ghép">
  ${me&&!paused?'<div class="rmReturn" hidden></div>':""}
- <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Đã lưu'+(searches.length?' ('+searches.length+')':''),'toSaved'):btn('findMode','Tìm nhanh',trialMode?'':'selected','quick')+btn('findMode','Ghép thử',trialMode?'selected':'','try')}</div>
- <div id="finderBody" ${!me&&trialMode?'hidden':''}>
+ <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Đã lưu'+(searches.length?' ('+searches.length+')':''),'toSaved'):['quick','try'].map((id,i)=>btn('findMode',i?'Ghép thử':'Tìm nhanh',Boolean(i)===trialMode?'selected':'',id).replace('<button ','<button aria-pressed="'+(Boolean(i)===trialMode)+'" ')).join('')}</div>
+ ${me?"":'<p class="demoNote">Bạn đang xem hồ sơ mẫu. <button type="button" data-a="login">Đăng nhập</button> để xem thành viên.</p>'}<div id="finderBody" ${!me&&trialMode?'hidden':''}>
  ${fitShortcut(c)}<form id="fast" autocomplete="off">
  <div class="qField">${lens}<label for="phrase">Bạn muốn ở cùng ai?</label><input id="phrase" name="phrase" type="search" aria-describedby="searchHelp" aria-controls="hints" aria-autocomplete="list" aria-expanded="false" role="combobox" maxlength="100" placeholder="${me?'Khu vực, trường, tên, thói quen…':'Khu vực, tên, thói quen…'}">
  <div id="hints" role="listbox" hidden></div></div>
@@ -1085,6 +1085,7 @@ function accountPanel(){
   if(!paused&&!hiddenByAdmin)tools.unshift(['rcOpen',rcCaption(),glyph.adjust,'so sánh giá tiền thuê ngân sách cọc'])
   tools.push(['allAreas','Danh sách khu vực',pin,'quận Hà Nội cẩm nang'],['goto','Không gian sống chung',glyph.book,'việc nhà thỏa thuận sổ chi','nest'])
   sections.push(['Hồ sơ và phòng ở',[
+   ['preview','Xem hồ sơ của tôi',icon('M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12'),'xem trước trang cá nhân'],
    ['goto','Chỉnh sửa hồ sơ',glyph.guests,'thông tin cá nhân ảnh đại diện','edit'],
    ['editRoom','Phòng của tôi',icon('M3 10L12 3L21 10V21H14V14H10V21H3Z'),'cho thuê đăng phòng trọ']
   ]])
@@ -1190,7 +1191,7 @@ function card(p,computed=null) {
  ${me?roomLine(p):""}
  ${me?pairNote(p,score):""}
  ${me?scoreBrief(score):''}
- <div class="cardActions">${btn('detail','Xem hồ sơ','seeProfile',p.id)}${secondary}</div></section></div></article>`
+ <div class="cardActions">${btn('detail','Xem hồ sơ','seeProfile',p.id).replace('<button ', '<button aria-label="Xem hồ sơ '+esc(p.name)+'" ')}${secondary}</div></section></div></article>`
 }
 // Only carry public search criteria. Local draft restoration still takes precedence.
 function guestPlan(criteria,base){
@@ -1308,7 +1309,7 @@ function pollDelay(screen,quiet,active,typing){
 function showExamples() {
  if(Object.keys(sampleFilter).length){
  const list=examples.filter(p=>fits(p,sampleFilter,match))
- $('#examples').innerHTML=guestStart()+'<h2>'+list.length+' hồ sơ mẫu phù hợp</h2><p>Chỉ tìm trong 4 hồ sơ minh họa. Đăng nhập để xem thành viên thật.</p>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')
+ $('#examples').innerHTML=guestStart()+'<h2>'+list.length+' hồ sơ mẫu phù hợp</h2>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')
  return
  }
 
@@ -1773,10 +1774,11 @@ function mast(){
  <div class="rmSpread">
  <div class="rmCopy">
  <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?(invitedDistrict!==''?'Ở ghép tại '+esc(fields.area[1][invitedDistrict]):'Lời mời ở ghép'):'Tìm bạn ở ghép'}</div>
+ ${me?'':'<button class="cityHomie" type="button" data-a="assistant" aria-label="Hỏi Homie"><img src="/muop.svg" width="36" height="36" alt="">Hỏi Homie</button>'}
  <h1 id="rmHeadline">Tìm bạn ở ghép<br><em>hợp nếp sống<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
- <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Bạn ngủ sớm, bạn cùng phòng hay học khuya? Thử 4 tình huống để biết hai người cần bàn gì trước khi dọn vào.'}</p>
- <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('previewFit','Thử độ hợp gu '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('join','Tạo hồ sơ miễn phí','rmAlt')}</div>
- ${me?'':'<div class="previewHint">Thử ngay, không cần tài khoản. <button type="button" data-a="exploreNow">Tìm theo khu vực</button></div>'}
+ <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Cùng tầm giá, liệu có hợp giờ giấc? So sánh khu vực, ngân sách và thói quen trước khi hẹn xem phòng.'}</p>
+ <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('exploreNow',lens+' Tìm nhanh','primary')+btn('previewFit','Thử độ hợp gu','rmAlt')}</div>
+ ${me?'':'<div class="previewHint">Thử 4 tình huống, không cần đăng nhập.</div>'}
  </div>
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
  <div class="rmPicture">${sceneImage(sceneIndex)}</div>
@@ -1916,12 +1918,12 @@ function mountHomie(){
 }
 function startByNeed(){
  const district=invitedDistrict!==''?' tại '+esc(fields.area[1][invitedDistrict]):' tại Hà Nội'
- return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn cần gì'+district+'?</h2><p>Chọn để điền trước hồ sơ. Bản nháp của bạn vẫn được giữ.</p></div><div>'+btn('needJoin',icon('M3 10L12 3L21 10V21H3ZM9 21V14H15V21')+'Mình có phòng trống','primary','ready')+btn('needJoin',icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Mình cần cùng tìm phòng','outline','seeking')+'</div></section>'
+ return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn cần gì'+district+'?</h2><p>Chọn nhu cầu để bắt đầu hồ sơ. Bạn có thể sửa sau.</p></div><div>'+btn('needJoin',icon('M3 10L12 3L21 10V21H3ZM9 21V14H15V21')+'Có phòng trống','primary','ready')+btn('needJoin',icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Cùng tìm phòng','outline','seeking')+'</div></section>'
 }
 function landing(){
- main.innerHTML=mast()+`<div class="wrap landing">${startByNeed()}${quickPanel()}${weekBanner()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
+ main.innerHTML=mast()+`<div class="wrap landing">${startByNeed()}${quickPanel()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
- ${!tested&&!Object.keys(sampleFilter).length?districts():''}<section id="examples"></section>${tested||Object.keys(sampleFilter).length?districts():''}
+ <section id="examples"></section>${districts()}${weekBanner()}${homeTools()}
  ${spotlight()}${moveGuide()}${benefits()}</div>`
  $('.finder').append($('#try'))
  showExamples()
@@ -2028,7 +2030,7 @@ function stayPanel(n){
 
 function hubRow(p){
  const m=hubIndex.scores.get(p.id),linked=paired(p),pending=p.sent||p.received
- const status=linked?'Đã kết nối':p.received?'Đã mời bạn':p.sent?'Chờ phản hồi':'Chưa kết nối'
+ const status=linked?'Đã kết nối':p.received?'Đã gửi lời mời cho bạn':p.sent?'Đang chờ phản hồi':'Chưa kết nối'
  const action=linked?btn('talk','Nhắn tin'+countBadge(unread(p)),'primary',p.id):
   pending?'':limitedFor(p)||!m.canInvite||me.extra?.hidden?btn('inviteWhy','Vì sao chưa thể mời?','inviteWhy',p.id):btn('cardInvite',m.eligible?'Gửi lời mời':'Xem và kết nối','primary',p.id)
  const why=hubTab==='suggested'?'<p class="whyMatch">'+esc(reasonsFor(me,p,m))+'</p>':''
@@ -2036,7 +2038,7 @@ function hubRow(p){
  '<div class="hubInfo"><h3>'+esc(p.name)+', '+p.age+'</h3><div class="hubMeta">'+zoneLabel(p)+fields.area[1][p.area]+'</div><strong>'+moneyRange(p)+'</strong>'+roomLine(p)+why+(linked?stepHint(p):"")+
  (m.reasons.length&&!linked?'<small>'+esc(m.reasons[0])+'</small>':'')+'</div>'+
  '<div class="hubScore" style="--fit:'+Math.min(100,Math.max(0,m.score))+'%" data-band="'+scoreBand(m.score)+'"><b>'+m.score+'%</b><span>tương thích</span></div>'+
- '<div class="hubFoot"><span>'+status+'</span>'+btn('detail',p.received&&!linked?'Xem lời mời':p.sent&&!linked?'Quản lý lời mời':'Xem hồ sơ','outline',p.id)+action+'</div></article>'
+ '<div class="hubFoot"><span>'+status+'</span>'+btn('detail','Xem hồ sơ','outline hubDetail',p.id)+action+'</div></article>'
 }
 function hubResults(){
  const list=hubIndex.groups[hubTab],q=normalize(hubQuery.trim())
@@ -2054,7 +2056,7 @@ function hubPanel(){
  const {groups,model,scores}=hubIndex
  const preview=hubTab==='new'?[]:groups.suggested.filter(p=>hubTab!=='saved'||!p.saved).slice(0,3)
  const sidebar=hubTab==='suggested'||!preview.length?'':'<aside class="hubSide"><h2>Gợi ý cho bạn</h2><p>'+(model?'AI học từ phản hồi trong phiên này':'Dựa trên tiêu chí của hai bạn')+'</p>'+
- preview.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+esc(reasonsFor(me,p,scores.get(p.id)))+'</small></span><b data-band="'+scoreBand(scores.get(p.id).score)+'">'+scores.get(p.id).score+'%</b>','hubPick',p.id)).join('')+btn('hubTab','Xem gợi ý','outline','suggested')+'</aside>'
+ preview.map(p=>btn('detail',portrait(p)+'<span>'+esc(p.name)+'<small>'+esc(reasonsFor(me,p,scores.get(p.id)))+'</small><span class="pickDetail">Xem hồ sơ</span></span><b data-band="'+scoreBand(scores.get(p.id).score)+'">'+scores.get(p.id).score+'%</b>','hubPick',p.id)).join('')+btn('hubTab','Xem gợi ý','outline','suggested')+'</aside>'
  return memberTitle('people','Kết nối',groups.linked.length+' bạn đã kết nối, '+groups.incoming.length+' lời mời đến',btn('browse','Khám phá hồ sơ','primary'))+'<div class="hubNav" role="group" aria-label="Nhóm hồ sơ">'+
  Object.keys(hubNames).map(k=>'<button type="button" data-a="hubTab" data-id="'+k+'" aria-pressed="'+(hubTab===k)+'">'+hubNames[k]+' <b>'+groups[k].length+'</b></button>').join('')+'</div>'+
  '<div class="hubLayout'+(sidebar?' hasSide':'')+'"><section class="hubMain"><div class="hubSearch">'+lens+'<input id="hubSearch" type="search" aria-label="Tìm trong nhóm" maxlength="90" placeholder="Tìm tên, khu vực, trường" value="'+esc(hubQuery)+'"></div>'+
@@ -2436,23 +2438,39 @@ function loadGIS() {
     document.head.append(script);
   }));
 }
+let googleAttempt=0
+let configRequest
 async function mountGoogle() {
   const box = modal.querySelector(".googleArea");
   if (!box) return;
   const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
+  const attempt=++googleAttempt
+  const active=()=>attempt===googleAttempt&&box.isConnected&&modal.open
   if(embedded){
     target.hidden=true;
     help.innerHTML="Để dùng Google, hãy mở trang này trong Safari hoặc Chrome. "+btn("copySite","Sao chép liên kết");
     return
   }
-  const retry=()=>{help.innerHTML="Google chưa sẵn sàng. "+btn("retryGIS","Tải lại Google")};
+  const retry=()=>{
+    if(!active())return
+    help.innerHTML='Chưa tải được nút Google. '+btn('retryGIS','Thử lại')+(f.id==='linkGoogle'?'':' Bạn cũng có thể dùng mật khẩu.')
+  }
   help.textContent="Đang tải Google…";
   target.replaceChildren();
   try {
-    const config = await fetch("/api/pilot?google=1",{cache:"no-store",signal:AbortSignal.timeout(10000)}).then((r) => r.json());
-    if (!config.clientId) return retry();
+    // Share only an in-flight nonce request across rapidly reopened dialogs.
+    if(!configRequest){
+      const ctrl=new AbortController()
+      const timer=setTimeout(()=>ctrl.abort(),10000)
+      configRequest=fetch('/api/pilot?google=1',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal})
+        .then(r=>r.ok?r.json():null)
+        .finally(()=>{clearTimeout(timer);configRequest=null})
+    }
+    const config=await configRequest
+    if(!active())return
+    if(!config?.clientId||!config.nonce)return retry()
     await loadGIS();
-    if (!box.isConnected || !modal.open) return;
+    if (!active()) return;
     const gis = window.google.accounts.id;
     gis.initialize({
       client_id: config.clientId,
@@ -2460,8 +2478,11 @@ async function mountGoogle() {
       auto_select: false,
       itp_support:true,
 
-      callback: async ({ credential }) => {
-        if (!f.isConnected || !modal.open) return;
+      callback: async ({ credential }={}) => {
+        if(!active()||box.dataset.busy)return
+        if(!credential)return retry()
+        box.dataset.busy='1'
+        help.textContent='Đang xác nhận tài khoản…'
         try {
           if (f.id === "linkGoogle") {
             f.googleToken = credential;
@@ -2470,6 +2491,7 @@ async function mountGoogle() {
             return;
           }
           const result = await request("google", { credential });
+          if(!active()){if(me&&!modal.open)render();return}
           if (result.operatorOnly) {location.assign("/admin");return;}
           if (result.signup) {
             if (f.id !== "join") open(form("join"), false);
@@ -2490,19 +2512,23 @@ async function mountGoogle() {
           render();
           scrollTo(0, 0);
         } catch (e) {
-          note(e.message);
+          if(active()){
+            delete box.dataset.busy
+            help.textContent=e.message||'Chưa đăng nhập được.'
+            help.insertAdjacentHTML('beforeend',btn('retryGIS','Tải lại nút Google'))
+          }else if(!modal.open)note(e.message)
         }
       },
     });
-    help.textContent="";
-    setTimeout(()=>{if(box.isConnected&&!target.querySelector("iframe"))retry()},8500);
+    help.innerHTML='<details><summary>Không mở được Google?</summary><p>Trên iPhone, mở trang bằng Safari rồi chạm lại nút Google. Nếu cửa sổ không hiện, hãy kiểm tra quyền mở cửa sổ bật lên cho trang này.</p>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</details>'
+    setTimeout(()=>{if(active()&&!box.dataset.busy&&!target.querySelector("iframe"))retry()},8500);
     gis.renderButton(box.querySelector(".googleButton"), {
       type: "standard",
       theme: "outline",
       size: "large",
       text: "continue_with",
       locale: "vi",
-      width: Math.max(200,Math.min(380, box.clientWidth)),
+      width: Math.max(200,Math.min(380, box.clientWidth-4)),
     });
   } catch {
     retry();
@@ -3112,7 +3138,7 @@ function detail(id,trackView=true) {
   const m = match(p),
     { score, rows } = m;
   const connected = p.sent && p.received;
-  open(`<div class="profileSheet">${me?passport(p):`<div class="person rmDemo">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} tại ${fields.area[1][p.area]}</div></div>
+  open(`<div class="profileSheet">${me?passport(p):`<small class="demoName">Hồ sơ mẫu</small><div class="person rmDemo">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} tại ${fields.area[1][p.area]}</div></div>
  <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(", ")}</p><p>${esc(p.bio)}</p>`}<div class="sheetActions">${me ? btn("save", heart+(p.saved ? " Đã lưu" : " Lưu hồ sơ"), "bookmark") : ""}
  ${connected?btn("talk","Nhắn tin","primary",p.id):""}
  ${me&&!p.sent&&!limitedFor(p)&&m.canInvite&&!me.extra?.hidden?btn("invite",p.received?"Chấp nhận lời mời":"Gửi lời mời","primary"):""}
@@ -3945,7 +3971,15 @@ document.onclick = async (e) => {
  if(['resetDraft','acceptHint','findMode','preset','untag','clearFind'].includes(a))return finderAction(a,b)
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
- if(a==='exploreNow'){ $('.finder').scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});$('#phrase')?.focus({preventScroll:true});return }
+ if(a==='exploreNow'){
+   if(!me&&trialMode){trialMode=false;landing()}
+   const panel=$('.finder')
+   panel.tabIndex=-1
+   panel.focus({preventScroll:true})
+   panel.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})
+   if(matchMedia('(pointer:fine) and (min-width: 900px)').matches)$('#phrase')?.focus({preventScroll:true})
+   return
+ }
  if(a==='campusMap'){open('<section class="areaGuide" id="campus"></section>',false);return campus($('#campus'),me?.area??0,signal)}
  if(a==='district')return areaGuide(+b.dataset.id)
  if(a==='findHere'){
