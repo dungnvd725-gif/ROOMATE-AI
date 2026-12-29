@@ -8,6 +8,7 @@ export function studio(root,areas,profile=null){
  const q=s=>root.querySelector(s)
  const list=(id,title,items)=>'<label>'+title+'<select id="ps'+id+'">'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'
  const habits=['Ngủ sớm','Thích yên tĩnh','Gọn gàng','Hay nấu ăn','Có thú cưng','Không hút thuốc','Học khuya','Chia việc nhà']
+ const prompts=['Không thêm câu hỏi','Bạn dự định chuyển vào khi nào?','Bạn muốn ở gần trường nào?','Bạn thường ngủ lúc mấy giờ?','Bạn dự tính chi bao nhiêu mỗi tháng?']
  root.innerHTML='<h2>Poster tìm bạn ở ghép</h2><p>Tạo ảnh và lời đăng cho nhóm tìm trọ. Bạn tự chọn nội dung công khai.</p>'+
  (profile?'<div class="psImport"><button type="button" id="psImport">Dùng thông tin hồ sơ</button><small>Chỉ lấy khu vực, nhu cầu và ngân sách tìm phòng. Bạn có thể sửa trước khi đăng lên Facebook, Zalo hoặc Messenger.</small></div>':'')+
  '<div class="psGrid"><div class="psPreview"><canvas width="1080" height="1350" role="img"></canvas><small>Tranh minh họa bằng AI</small></div>'+
@@ -15,8 +16,10 @@ export function studio(root,areas,profile=null){
  '<label><span class="psPrice">Ngân sách tối đa mỗi người mỗi tháng</span><input id="psMoney" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="Ví dụ 2.500.000"><small class="psValue">Để trống để ẩn giá</small></label>'+
  list('Time','Chuyển vào',['Chưa ấn định','Có thể vào ngay','Trong tháng này','Đầu tháng sau','Tháng sau'])+
  '<fieldset><legend>Nếp sống của mình (tối đa 3)</legend><div class="psTags">'+habits.map(x=>'<button type="button" aria-pressed="false">'+x+'</button>').join('')+'</div></fieldset>'+
+ '<div class="duetAsk">'+list('Ask','Câu hỏi để bắt chuyện',prompts)+'<small>Hiện trên ảnh và trong lời đăng. Không kèm tên, ảnh đại diện hoặc địa chỉ riêng.</small></div>'+
  '<div class="psPair">'+list('Theme','Mẫu tranh',themes.map(t=>t[0]))+list('Size','Khổ ảnh',['Bài đăng 4:5','Tin dọc 9:16'])+'</div></div></div>'+
  '<button type="button" id="psLook">Xem lại poster</button><div class="psFeedback" role="status"></div><div class="psActions"><button type="button" class="primary" id="psSave" disabled>Tải ảnh PNG</button><button type="button" id="psShare" hidden>Chia sẻ ảnh</button><button type="button" id="psCopy">Sao chép lời đăng</button></div>'+
+ '<div class="duetLink"><small>Liên kết mời theo khu vực</small><input id="psURL" readonly aria-label="Liên kết mời"><button type="button" id="psLink">Sao chép liên kết</button></div>'+
  '<details><summary>Xem lời đăng</summary><p class="psCaption"></p></details><small>Ảnh và lời đăng không kèm thông tin tài khoản. Hãy đăng từ tài khoản mà bạn muốn nhận tin nhắn. Đóng cửa sổ sẽ xóa bản nháp.</small>'
  const canvas=q('canvas'),save=q('#psSave'),share=q('#psShare'),feedback=q('.psFeedback')
  const index=k=>q('#ps'+k).selectedIndex
@@ -50,7 +53,10 @@ export function studio(root,areas,profile=null){
   q('.psValue').textContent=valid?amount||'Để trống để ẩn giá':'Nhập số tiền bằng đồng, ví dụ 2500000.'
   q('#psMoney').setAttribute('aria-invalid',String(!valid))
   q('.psPreview').classList.toggle('psTall',!!story)
-  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'','Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Cùng tìm bạn ở ghép tại '+location.origin+'/?via='+['housing','campus','friends'][index('Channel')]+['','&channel=facebook','&channel=zalo','&channel=messenger'][index('Network')]+(areas.includes(area)?'&district='+areas.indexOf(area):'')].filter(Boolean).join('\n')
+  const url=location.origin+'/?via='+['housing','campus','friends'][index('Channel')]+['','&channel=facebook','&channel=zalo','&channel=messenger'][index('Network')]+(areas.includes(area)?'&district='+areas.indexOf(area):'')
+  q('#psURL').value=url
+  const ask=index('Ask')?value('Ask'):''
+  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'',ask,'Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Cùng tìm bạn ở ghép tại '+url].filter(Boolean).join('\n')
   q('.psCaption').textContent=caption
   q('#psCopy').disabled=!valid
   canvas.setAttribute('aria-label',caption)
@@ -91,7 +97,7 @@ export function studio(root,areas,profile=null){
    lines.forEach((line,j)=>write(line,64,base+181+j*(story?88:70),j===0?46:41))
    const footer=base+(story?520:390)
    ctx.fillStyle=ink;ctx.fillRect(0,y+footer,1080,canvas.height)
-   write('Nhắn riêng cho mình nhé!',64,footer+70,47,paper)
+   write(ask||'Nhắn riêng cho mình nhé!',64,footer+70,ask?43:47,paper)
    write(image?'Minh họa AI':'RoommateMatch',64,footer+126,27,accent)
    ctx.textAlign='right';write('roommatematch-hanoi.vercel.app',1016,footer+126,27,accent,640)
    if(!valid)return
@@ -137,6 +143,12 @@ export function studio(root,areas,profile=null){
   if(!file)return
   try{await navigator.share({files:[file],text:caption})}
   catch(e){if(e.name!=='AbortError')feedback.textContent='Hãy tải ảnh về để chia sẻ thủ công.'}
+ }
+ q('#psAsk').selectedIndex=1
+ q('#psLink').onclick=async()=>{
+  const field=q('#psURL')
+  try{await navigator.clipboard.writeText(field.value);feedback.textContent='Đã sao chép liên kết mời.'}
+  catch{field.focus();field.select();feedback.textContent='Chọn Sao chép để lấy liên kết.'}
  }
  q('#psCopy').onclick=async()=>{
   try{await navigator.clipboard.writeText(caption);feedback.textContent='Đã sao chép lời đăng.'}

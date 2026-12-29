@@ -1148,6 +1148,7 @@ function card(p,computed=null) {
  ${me&&!score.eligible?'<small class="difference">'+esc(score.reasons[0])+'</small>':''}
  ${me?.extra?.hidden&&!p.sent?'<small>Hồ sơ của bạn đang ẩn</small>':''}
  ${me?roomLine(p):""}
+ ${me?pairNote(p,score):""}
  ${me?scoreBrief(score):''}
  <div class="cardActions">${btn('detail','Xem hồ sơ','seeProfile',p.id)}${secondary}</div></section></div></article>`
 }
@@ -1185,6 +1186,60 @@ function returnToField(f,index){
  field.focus({preventScroll:true})
  field.scrollIntoView({block:'center'})
 }
+// Only compare fields already visible to the two members. Never include notes or messages in a shared link.
+function pairIdeas(p){
+ const common=[],ask=[]
+ const known=k=>Number.isInteger(me[k])&&Number.isInteger(p[k])&&fields[k]?.[1]?.[me[k]]!=null&&fields[k][1][p[k]]!=null
+ for(const [key,label,question] of [
+  ['area','Cùng tìm ở ','Bạn muốn ở gần khu nào để đi học hoặc đi làm thuận tiện?'],
+  ['sleep','Cùng giờ ngủ · ','Nếu một người thức khuya, mình thống nhất giờ tắt đèn thế nào nhỉ?'],
+  ['noise','Cùng thích không gian ','Bạn cần phòng yên tĩnh vào khung giờ nào?'],
+  ['clean','Cùng dọn phòng · ','Bạn thích chia lịch dọn phòng theo ngày hay theo tuần?'],
+  ['budget','Cùng mức chi tối đa · ','Tính cả điện nước và dịch vụ, bạn muốn chi tối đa bao nhiêu mỗi tháng?']
+ ]){
+  if(!known(key))continue
+  if(me[key]===p[key])common.push(label+(key==='noise'?fields[key][1][p[key]].toLocaleLowerCase('vi'):fields[key][1][p[key]]))
+  else ask.push(question)
+ }
+ return {common,question:ask[0]||'Bạn định chuyển vào khoảng ngày nào để mình cùng lên kế hoạch?'}
+}
+function pairNote(p,m){
+ const {common,question}=pairIdeas(p)
+ const title=common.length?common[0]:'Cần trao đổi thêm'
+ return '<details class="duetFit"><summary>'+esc(title)+'</summary>'+
+ common.slice(1,3).map(x=>'<div>'+esc(x)+'</div>').join('')+
+ '<small>'+(m.canInvite?'Gợi ý trao đổi':'Hãy kiểm tra điều kiện bắt buộc trước')+'</small><div>'+esc(question)+'</div></details>'
+}
+function pairPath(p){
+ const n=p.note||{},mine=p.messages.some(m=>m.to===p.id),reply=p.messages.some(m=>m.to!==p.id)
+ return [
+  ['Kết nối',2,'Hai bên đã đồng ý'],
+  ['Trò chuyện',mine&&reply?2:mine||reply?1:0,mine&&reply?'Đã nhắn hai chiều':mine?'Đã gửi tin':reply?'Có tin đến':'Chưa nhắn'],
+  ...[['Hẹn xem',n.bothPlanned,n.planned],['Xem phòng',n.bothVisited,n.visited],['Ở chung',n.livingTogether,n.moved]].map(([label,both,self])=>[label,both?2:self?1:0,both?'Cả hai xác nhận':self?'Bạn đã xác nhận':'Chưa ghi nhận'])
+ ]
+}
+function pairProgress(p){
+ const steps=pairPath(p)
+ return '<div class="duetPath"><ol>'+steps.map(([label,state,detail],i)=>'<li data-state="'+state+'"><b aria-hidden="true">'+(state===2?'✓':i+1)+'</b><strong>'+label+'</strong><span>'+detail+'</span></li>').join('')+'</ol><small>Hẹn và xem phòng là tùy chọn. Chỉ xác nhận ở chung sau khi đã dọn vào.</small></div>'
+}
+const quietPairs=new Set()
+function pairReminder(p){
+ const n=p.note||{}
+ if(paused||hiddenByAdmin||quietPairs.has(me.id+'/'+p.id))return ''
+ const day=pendingStay(n)
+ const label=day?'Chia sẻ sau '+day+' ngày':n.livingTogether||n.moved?'':n.bothVisited||n.visited?'Trao đổi trước khi dọn vào':n.bothPlanned||n.planned?'Chuẩn bị xem phòng':!p.messages.length?'Gợi ý mở lời':pairPath(p)[1][1]===2?'Cùng chọn lịch xem':''
+ return label?'<span class="duetHint">'+label+'</span>':''
+}
+function pairActions(p){
+ const n=p.note||{}
+ const ready=pairPath(p)[1][1]===2&&!n.planned&&!n.bothPlanned&&!n.visited&&!n.bothVisited&&!n.moved&&!n.livingTogether
+ return (ready?btn('planViewing','Chọn ngày và giờ gặp','duetDate',p.id):'')
+}
+function pairMute(p){
+ const n=p.note||{},key=me.id+'/'+p.id
+ return (!n.livingTogether||pendingStay(n)?btn('pairQuiet',quietPairs.has(key)?'Hiện lại gợi ý trong danh sách tin nhắn':'Ẩn gợi ý của cặp này đến khi tải lại trang','duetQuiet',p.id):'')
+}
+
 function nextTogether(p){
  const n=p.note||{}
  if(pendingStay(n))return ['Sau '+pendingStay(n)+' ngày ở chung','Bạn có thể chia sẻ trải nghiệm riêng trong không gian chung.','']
@@ -1195,15 +1250,15 @@ function nextTogether(p){
  const mine=p.messages.some(m=>m.to===p.id),theirs=p.messages.some(m=>m.to!==p.id)
  if(mine&&theirs)return ['Hẹn xem phòng','Nếu cả hai thấy phù hợp, hãy thống nhất thời gian và điểm gặp công cộng. Không chuyển cọc trước khi kiểm tra phòng.','Bạn có muốn cùng đi xem phòng không? Bạn tiện ngày nào để mình hẹn gặp ở nơi công cộng gần đó?']
  if(mine)return ['Đã gửi lời chào','Hãy chờ bạn ấy trả lời. Bạn có thể chuẩn bị câu hỏi về giờ ngủ, khách đến chơi và tiền điện nước.','']
- return [theirs?'Tiếp lời bạn cùng phòng':'Bắt đầu trò chuyện','Hãy sửa lời nhắn theo cách của bạn. Chỉ chia sẻ những điều bạn thấy thoải mái.',theirs?'Cảm ơn bạn đã nhắn! Bạn muốn chuyển vào khi nào và dự kiến chi bao nhiêu mỗi tháng?':'Chào bạn! Mình đang tìm người ở ghép. Bạn thường ngủ lúc mấy giờ và muốn phòng yên tĩnh từ mấy giờ?']
+ return [theirs?'Tiếp lời bạn cùng phòng':'Bắt đầu trò chuyện','Hãy sửa lời nhắn theo cách của bạn. Chỉ chia sẻ những điều bạn thấy thoải mái.',theirs?'Cảm ơn bạn đã nhắn! Bạn muốn chuyển vào khi nào và dự kiến chi bao nhiêu mỗi tháng?':'Chào bạn! '+pairIdeas(p).question]
 }
 function showNextTogether(id){
  const p=threads().find(x=>x.id===id)
  if(!p||p.id!==activePeer||paused||hiddenByAdmin)return note('Kết nối không còn hiển thị.')
  const [title,hint,line]=nextTogether(p)
- open('<section class="rmRoute" data-peer="'+esc(id)+'"><small>Ở GHÉP CÙNG '+esc(p.name)+'</small><h2>'+title+'</h2><p>'+hint+'</p>'+
+ open('<section class="rmRoute" data-peer="'+esc(id)+'"><small>Ở GHÉP CÙNG '+esc(p.name)+'</small><h2>'+title+'</h2><p>'+hint+'</p>'+pairProgress(p)+pairActions(p)+
  (line?'<blockquote>'+esc(line)+'</blockquote>'+btn('prepareLine',unsent.get(id)?.trim()?'Tiếp tục bản nháp':'Đưa vào ô nhắn','primary',id)+'<small>Bạn tự kiểm tra và nhấn Gửi.</small>':'')+
- btn('nest',p.note?.livingTogether?'Mở không gian chung':'Xem các mốc và xác nhận','outline',id)+'</section>',false)
+ btn('nest',p.note?.livingTogether?'Mở không gian chung':'Xem các mốc và xác nhận','outline',id)+pairMute(p)+'</section>',false)
 }
 function pollDelay(screen,quiet,active,typing){
  if(screen==='inbox')return typing||quiet<3?4500:active?9000:20000
@@ -2278,7 +2333,7 @@ function showBrowse(index){
  $('#browseTitle')?.focus({preventScroll:true});
 }
 function shareReach(){
- return '<section class="shareReach"><div><small>ROOMMATEMATCH · HÀ NỘI</small><h3>Mở rộng tìm kiếm qua bạn bè</h3><p>Tạo ảnh đăng nhóm tìm trọ hoặc gửi đường dẫn cho bạn bè. Bạn tự chọn nơi chia sẻ.</p></div><div>'+btn('poster','Tạo thẻ từ hồ sơ','primary')+btn('share','Mời bạn bè')+'</div></section>'
+ return '<section class="shareReach"><div><small>ROOMMATEMATCH · HÀ NỘI</small><h3>Tìm thêm bạn cùng khu vực</h3><p>Tạo thẻ kèm câu hỏi để người cùng nhu cầu dễ bắt chuyện. Liên kết mở trang tìm bạn, không dẫn tới hồ sơ cá nhân.</p></div><div>'+btn('poster','Tạo thẻ từ hồ sơ','primary')+btn('share','Mời bạn bè')+'</div></section>'
 }
 function discover(list,score,model){
  rcSync()
@@ -3073,7 +3128,7 @@ function threadList(value=$('#rmThreadFind')?.value||''){
  if(!list.length&&query)return '<p class="rmNoThread" role="status">Không tìm thấy tên này.</p>';
  return list.map(p=>{
   const last=p.messages.at(-1)
-  return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+ (unsent.get(p.id)?.trim()?'<b class="draftFlag" data-fresh="'+(!last)+'">Bản nháp chưa gửi</b>':last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small></span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
+  return btn('talk',portrait(p)+'<span><strong>'+esc(p.name)+'</strong><small>'+ (unsent.get(p.id)?.trim()?'<b class="draftFlag" data-fresh="'+(!last)+'">Bản nháp chưa gửi</b>':last?(last.to===p.id?'Bạn: ':'')+esc(last.text):'Bắt đầu trò chuyện')+'</small>'+pairReminder(p)+'</span>'+countBadge(unread(p)),p.id===activePeer?'chosen':'',p.id)
  }).join('')
 }
 function inbox(){
@@ -3081,7 +3136,7 @@ function inbox(){
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
- (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Bước tiếp','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="send" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
+ (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Hành trình','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="send" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p){
    messages(p)
@@ -3148,7 +3203,7 @@ function planViewing(id){
  }
 }
 function viewingPrompt(p){
- if(!p.messages.length||p.note?.planned||p.note?.visited||p.note?.moved||!p.messages.some(m=>m.to===p.id)||!p.messages.some(m=>m.to!==p.id))return ''
+ if(!p.messages.length||p.note?.planned||p.note?.bothPlanned||p.note?.visited||p.note?.bothVisited||p.note?.livingTogether||p.note?.moved||!p.messages.some(m=>m.to===p.id)||!p.messages.some(m=>m.to!==p.id))return ''
  return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn xem phòng','',p.id)+'</div>'
 }
 
@@ -3168,7 +3223,7 @@ function messages(p){
   const divider=date===day?'':'<div class="rmDay">'+dayLabel+'</div>'
   day=date
   return divider+'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</time></p>'
- }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối! Bắt đầu từ điều bạn muốn biết nhất nhé.</div>'
+ }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối!'+btn('nextTogether','Gợi ý riêng cho hai bạn','duetFirst',p.id)+'</div>'
  const prompt=viewingPrompt(p)
  if(prompt)el.insertAdjacentHTML('beforeend',prompt)
  el.dataset.lastAt=String(latest)
@@ -3541,6 +3596,15 @@ document.onclick = async (e) => {
     signal('inbox');modal.close();page='inbox';activePeer=p.id;render();scrollTo(0,0)
     if(unsent.get(p.id)?.trim())return $('#chat input')?.focus()
     return showNextTogether(p.id)
+  }
+  if(a==='pairQuiet'){
+    const p=threads().find(x=>x.id===activePeer&&x.id===b.dataset.id)
+    if(!p||paused||hiddenByAdmin)return
+    const key=me.id+'/'+p.id
+    if(quietPairs.has(key))quietPairs.delete(key);else quietPairs.add(key)
+    if($('#mailList'))$('#mailList').innerHTML=threadList()
+    b.textContent=quietPairs.has(key)?'Hiện lại gợi ý trong danh sách tin nhắn':'Ẩn gợi ý của cặp này đến khi tải lại trang'
+    return
   }
   if(a==='nextTogether')return showNextTogether(b.dataset.id)
   if(a==='prepareLine'){

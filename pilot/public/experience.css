@@ -298,3 +298,30 @@ body .finder .presets{display:flex;flex-wrap:wrap;gap:7px;overflow:visible}
 
 
 body .mailbox #msgs>.pkMeet.mine{background:transparent!important;box-shadow:none;border:0}
+
+/* Shared discovery, invitation and private milestones */
+.duetFit,.duetAsk,.duetLink{background:linear-gradient(120deg,#e2f7ee,#f5faf4);border:1px solid #c9e7dc;border-radius:16px;color:#114e44;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
+.entry .duetFit{margin:8px 0;font-size:14px;line-height:1.5}
+.duetFit summary{cursor:pointer;font-weight:700;color:#006254}
+.duetFit[open] summary{padding-bottom:6px}
+.duetFit small,.duetLink small{display:block;font-weight:700;color:#146756;margin:7px 0 3px}
+.duetAsk label,.duetAsk small{display:block;line-height:1.45}
+.duetAsk select,.duetLink input{width:100%;min-width:0;max-width:100%;font-size:16px;margin:6px 0}
+.duetLink{margin:16px 0}
+.duetLink button,.mailbox .firstChat .duetFirst,.rmRoute .duetDate{background:#00594e;color:white;min-height:44px;border:0;padding:10px 16px;border-radius:24px;white-space:normal;line-height:1.4}
+.mailbox .firstChat .duetFirst{margin:10px auto 0}
+#mailList button span.duetHint{display:block;max-width:100%;width:fit-content;border-radius:10px;background:#e2f7ee;color:#075949;font-size:12px;font-weight:650;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;line-height:1.45;margin-top:5px;padding:3px 8px}
+.rmRoute .duetPath{padding:15px;border-radius:18px;background:linear-gradient(145deg,#083e3a,#075b4e);color:white;margin:14px 0;text-align:left}
+.rmRoute .duetPath ol{display:grid;gap:0;list-style:none;padding:0;margin:0 0 10px}
+.rmRoute .duetPath li{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1.22fr);gap:8px;align-items:center;min-height:40px;line-height:1.35;padding:5px 0;font-size:14px}
+.duetPath li+li{border-top:1px solid #ffffff21}
+.duetPath li b{display:grid;place-items:center;border-radius:50%;height:26px;width:26px;background:#ffffff25;color:#fff;font-size:13px}
+.duetPath li strong{color:white;font-size:14px}
+.duetPath li span{font-size:13px;text-align:right;color:#d2eee5}
+.duetPath [data-state="2"] b{background:#a1f4d2;color:#073f35}
+.duetPath [data-state="1"] b{background:#ffdc99;color:#603f16}
+.duetPath [data-state="1"] span{color:#ffdfaa}
+.rmRoute .duetPath small{color:#cceddf;font-size:12px;line-height:1.55}
+.rmRoute button.duetQuiet{background:transparent;border:none;color:#166456;font-size:13px;text-decoration:underline;white-space:normal;line-height:1.5;min-height:44px}
+@media(max-width:420px){.rmRoute .duetPath{padding:12px}.rmRoute .duetPath li{gap:5px}.rmRoute .duetPath li strong,.rmRoute .duetPath li span{font-size:12px}.duetAsk,.duetLink{padding:10px}.mailbox .mailTools .routeBtn{padding-inline:8px}}
+.entry .duetFit{position:relative;z-index:2;pointer-events:auto}.entry .duetFit summary{min-height:24px;display:flex;align-items:center;justify-content:space-between;gap:6px}.entry .duetFit summary::after{content:"+"}.entry .duetFit[open] summary::after{content:"−"}
