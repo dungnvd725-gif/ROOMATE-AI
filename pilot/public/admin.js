@@ -52,6 +52,7 @@ function nextActionPanel(j,o){
  '<small>Chỉ xét cặp kết nối trong kỳ và còn duy trì. Xác nhận do hai bên tự khai. Mốc xem phòng là tùy chọn.</small>')
 }
 function deny(){
+ pairFilter=pairDefaults()
  overviewTimes.length=0
  $('#matrix')?.close();$('#rightsPast')?.close()
  previewBar.hidden=true;pvSelect.replaceChildren();filters={};pageNo=0;D=null;exportRows=[];view.replaceChildren();dlg.close();dlg.replaceChildren();$('#workspace').hidden=true;$('#gate').hidden=false;
@@ -476,7 +477,7 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
  if(changing)$('#workspace').inert=true
  const data=await api('overview',{...q,open:!D&&!target},target)
  if((data.previewAdmin||'')!==target||target&&data.admins)throw Error('Không xác nhận được chế độ xem trước.')
- if(changing){tab=target&&tab!==9?tab:0;search='';state='';queue=freshQueue();filters={};pageNo=0;exportRows=[];view.replaceChildren()}
+ if(changing){pairFilter=pairDefaults();tab=target&&tab!==9?tab:0;search='';state='';queue=freshQueue();filters={};pageNo=0;exportRows=[];view.replaceChildren()}
  if(auto&&(!idleReport()||!interval)){$('#notice').textContent='';return}
  const positions=auto?[...view.querySelectorAll('.scroll,.columns')].map(el=>el.scrollLeft):[]
  const navX=$('nav').scrollLeft
@@ -758,6 +759,104 @@ function setupRetention(){
  draw()
 }
 
+function launchGoal(g){
+ if(!Number.isInteger(g.registered))return ''
+ const left=Math.max(0,g.limit-g.registered)
+ const ready=g.activeComplete
+ return '<section class="hundred"><div><small>HÀ NỘI · MỤC TIÊU 100</small><h2>'+ready+' / 100 hồ sơ hoạt động đủ thông tin</h2>'+
+ '<progress aria-label="Hồ sơ hoạt động đủ thông tin" value="'+Math.min(100,ready)+'" max="100"></progress>'+
+ '<p>Hồ sơ đang hiển thị, đủ 3 mục và có thao tác được ghi nhận trong 30 ngày qua. Đây là số tài khoản, chưa xác minh danh tính.</p></div>'+
+ '<dl>'+[['Đã đăng ký',g.registered+' / '+g.limit],['Còn chỗ đăng ký',left],['Hiển thị đủ 3 mục',g.complete],['Đang hiển thị, cần bổ sung',g.visible-g.complete]].map(([k,n])=>'<div><dt>'+k+'</dt><dd>'+n+'</dd></div>').join('')+'</dl>'+
+ '<div class="hundredAction">'+(left?'Ưu tiên mời người đang tìm phòng ở cùng khu vực. So sánh tỷ lệ hoàn thiện theo nguồn trong mục Hành vi.':'Đã hết chỗ đăng ký. Ưu tiên hỗ trợ người đã tham gia hoàn thiện hồ sơ và kết nối.')+'</div></section>'
+}
+const pairDefaults=()=>({q:'',stage:'all',period:'all',order:'recent',index:0})
+let pairFilter=pairDefaults()
+const pairLabels={all:'Tất cả các cặp',silent:'Chưa nhắn',one:'Nhắn một chiều',chat:'Nhắn hai chiều',plan:'Đã hẹn',visit:'Đã xem',waiting:'Một bên xác nhận ở chung',live:'Cùng xác nhận ở chung',unknown:'Thiếu ngày kết nối'}
+function pairMatches(l,stage){
+ const p=l.path
+ switch(stage){
+  case 'silent':return p.sides===0
+  case 'one':return p.sides===1
+  case 'chat':return p.sides===2
+  case 'plan':return p.plan.count===2
+  case 'visit':return p.visit.count===2
+  case 'waiting':return p.live.count===1
+  case 'live':return p.live.count===2
+  case 'unknown':return !l.since
+  default:return true
+ }
+}
+function pairGuide(p){
+ if(p.live.count===2)return 'Đang ở chung'
+ if(p.live.count===1)return 'Chờ bên còn lại'
+ if(p.visit.count===2)return 'Trao đổi điều kiện ở chung'
+ if(p.visit.count===1)return 'Một bên đã xem'
+ if(p.plan.count===2)return 'Chờ xem phòng'
+ if(p.plan.count===1)return 'Thống nhất lịch hẹn'
+ return ['Mở lời','Chờ phản hồi','Trao đổi lịch xem'][p.sides]
+}
+function pairBoard(links,s){
+ const ui=pairFilter
+ const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').trim()
+ const names=new Map(D.profiles.map(p=>[p.id,p.name]))
+ const who=id=>names.get(id)||'Đã xóa'
+ const recent=l=>l.since&&adminDate(l.since)>=s.from&&adminDate(l.since)<=s.today
+ const options=(obj,key)=>Object.entries(obj).map(([v,label])=>'<option value="'+v+'" '+(ui[key]===v?'selected':'')+'>'+label+'</option>').join('')
+ const labels=['Chưa nhắn','Một chiều','Hai chiều']
+ const confirmation=['Chưa xác nhận','1/2 xác nhận','2/2 xác nhận']
+ const header=['Thành viên A','Thành viên B','Tương thích','Gửi lời mời','Kết nối','Thời gian chờ','Nhắn tin','Tin gần nhất','Hẹn xem','Ngày xác nhận hẹn','Đã xem','Ngày xác nhận xem','Ở chung','Ngày cùng xác nhận','Trạng thái']
+ const stamp=t=>t?time(t):'Chưa rõ ngày'
+ const when=m=>m.count===2?stamp(m.at):'—'
+ const row=l=>{
+  const p=l.path
+  return [who(l.a),who(l.b),l.score+'%',stamp(l.since&&l.delay!=null?l.since-l.delay:null),stamp(l.since),duration(l.delay),labels[p.sides],p.last?time(p.last):'—',...[p.plan,p.visit,p.live].flatMap(m=>[confirmation[m.count],when(m)]),pairGuide(p)]
+ }
+ const host=$('#pairBoard')
+ host.innerHTML='<div class="pathTop"><div><small>GHÉP ĐÔI · HÀ NỘI</small><h2>Hành trình từng cặp</h2></div><span>'+links.length+' cặp còn kết nối</span></div>'+
+ '<div class="pathTools"><label>Tên thành viên<input type="search" maxlength="70" placeholder="Tìm một trong hai người" id="pathName"></label>'+
+ '<label>Chọn mốc<select id="pathStage">'+options(pairLabels,'stage')+'</select></label>'+
+ '<label>Ngày kết nối<select id="pathPeriod">'+options({all:'Mọi thời điểm',recent:'Trong kỳ báo cáo'},'period')+'</select></label>'+
+ '<label>Sắp xếp<select id="pathOrder">'+options({recent:'Kết nối mới nhất',old:'Kết nối lâu nhất',last:'Tin nhắn gần nhất',live:'Ở chung gần nhất'},'order')+'</select></label></div>'+
+ '<div id="pathNumbers"></div><div id="pathList"></div><p class="hint">Hẹn, xem và ở chung là các mốc độc lập, do hai bên tự xác nhận. Ngày hiển thị là ngày xác nhận chung gần nhất, có thể khác ngày diễn ra. Chỉ tính tin còn lưu từ khi kết nối, hoặc toàn bộ tin còn lưu nếu thiếu ngày kết nối. Không hiển thị nội dung tin nhắn.</p>'
+ const input=$('#pathName')
+ input.value=ui.q
+ const compare=(a,b)=>a&&b?(ui.order==='old'?a-b:b-a):a?-1:b?1:0
+ const field=l=>ui.order==='last'?l.path.last:ui.order==='live'?l.path.live.at:l.since
+ function draw(){
+  const needle=fold(ui.q)
+  const group=links.filter(l=>(ui.period==='all'||recent(l))&&(!needle||[l.a,l.b].some(id=>fold(who(id)).includes(needle))))
+  const list=group.filter(l=>pairMatches(l,ui.stage)).sort((a,b)=>compare(field(a),field(b)))
+  const pages=Math.max(1,Math.ceil(list.length/10))
+  ui.index=Math.max(0,Math.min(ui.index,pages-1))
+  const start=ui.index*10
+  $('#pathNumbers').innerHTML=['all','chat','plan','visit','live'].map(k=>'<button type="button" data-path="'+k+'" aria-pressed="'+(ui.stage===k)+'"><b>'+group.filter(l=>pairMatches(l,k)).length+'</b>'+pairLabels[k]+'</button>').join('')
+  const cell=(label,value,sub,level)=>'<div role="cell" data-label="'+label+'"><span class="pathState level'+level+'">'+esc(value)+'</span>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'
+  const entries=list.slice(start,start+10).map(l=>{
+   const p=l.path,r=row(l)
+   return '<div class="pathRow" role="row"><div role="cell" data-label="Thành viên"><strong>'+esc(r[0])+' &amp; '+esc(r[1])+'</strong><small>'+r[2]+' phù hợp</small></div>'+
+    '<div role="cell" data-label="Kết nối"><strong>'+r[4]+'</strong><small>Chờ '+esc(r[5])+'</small></div>'+
+    cell('Nhắn tin',r[6],p.last?r[7]:'',p.sides)+
+    [p.plan,p.visit,p.live].map((m,i)=>cell(['Hẹn xem','Đã xem','Ở chung'][i],confirmation[m.count],m.count===2?when(m):'',m.count)).join('')+
+    '<div role="cell" data-label="Trạng thái"><strong>'+r[14]+'</strong></div></div>'
+  }).join('')
+  $('#pathList').innerHTML='<div class="pathNav"><span role="status">'+list.length+' cặp · Trang '+(ui.index+1)+' / '+pages+'</span><button type="button" data-offset="-1" '+(!start?'disabled':'')+'>Trước</button><button type="button" data-offset="1" '+(ui.index>=pages-1?'disabled':'')+'>Sau</button><button type="button" data-reset>Đặt lại</button></div>'+
+   (entries?'<div role="table" aria-label="Các mốc ghép ở"><div role="row" class="pathRow pathHead">'+['Thành viên','Kết nối','Nhắn tin','Hẹn xem','Đã xem','Ở chung','Trạng thái'].map(x=>'<div role="columnheader">'+x+'</div>').join('')+'</div>'+entries+'</div>':'<p>Không có cặp phù hợp. Thử đặt lại bộ lọc.</p>')
+  exportRows=[['Cặp còn kết nối',pairLabels[ui.stage],ui.period==='all'?'Mọi thời điểm':s.from+' – '+s.today],header,...list.map(row)]
+ }
+ input.oninput=()=>{ui.q=input.value;ui.index=0;draw()}
+ for(const key of ['Stage','Period','Order'])$('#path'+key).onchange=e=>{ui[key.toLowerCase()]=e.target.value;ui.index=0;draw()}
+ host.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.hasAttribute('data-reset')){Object.assign(ui,pairDefaults());return pairBoard(links,s)}
+  if(b.dataset.path){ui.stage=b.dataset.path;$('#pathStage').value=ui.stage;ui.index=0}
+  else if(b.dataset.offset)ui.index+=Number(b.dataset.offset)
+  else return
+  draw()
+  if(b.dataset.offset)$('#pathList').scrollIntoView({block:'start'})
+ }
+ draw()
+}
 function growthPanel(note){
  const {growth:g,s,areas,hours,usage}=D
  if(!g){view.innerHTML=card('Chưa có dữ liệu','Hãy tải lại trang quản trị.');exportRows=[];return}
@@ -795,7 +894,7 @@ function growthPanel(note){
   ['Cùng xác nhận ở ghép',o.moved,'Cặp còn kết nối từ kỳ này']
  ]
  const stamp=time(s.now)
- view.innerHTML='<div class="grDash"><h2>Hiện tại</h2><p class="hint">Số liệu tại lần tải gần nhất, độc lập với kỳ báo cáo. Hoạt động gần đây không đồng nghĩa đang trực tuyến.</p>'+tiles(summary)+
+ view.innerHTML='<div class="grDash">'+launchGoal(g)+'<h2>Hiện tại</h2><p class="hint">Số liệu tại lần tải gần nhất, độc lập với kỳ báo cáo. Hoạt động gần đây không đồng nghĩa đang trực tuyến.</p>'+tiles(summary)+
  '<div class="grid">'+card('Hồ sơ còn thiếu thông tin',bars(missing)+'<p>Chỉ tính hồ sơ hiển thị. Một người có thể thiếu nhiều mục. Ảnh đại diện là tùy chọn.</p>')+
  card('Thời gian chờ phản hồi',bars(wait)+'<p>Không tính tài khoản bị khóa, bị quản trị ẩn, tạm dừng hoặc cặp đã chặn nhau.</p>')+'</div>'+
  '<h2>Phân tích theo kỳ</h2>'+note+tiles(performanceRows)+
@@ -1269,7 +1368,7 @@ function render(){
  const {s,profiles,links,flags}=D,a=s.all,c=s.current;
  const pending=flags.filter(f=>!f.closed).length;
  $('nav').innerHTML=available.map(i=>`<button data-tab="${i}" aria-pressed="${tab===i}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>${titles[i]}${i===4&&pending?' ('+pending+')':''}</button>`).join('');
- $('h1').textContent=titles[tab]||'Quyền truy cập';range.hidden=![0,3,6,7,8].includes(tab);
+ $('h1').textContent=titles[tab]||'Quyền truy cập';range.hidden=![0,2,3,6,7,8].includes(tab);
  let jump=$('#adminJump')
  if(!jump){
    jump=document.createElement('select');jump.id='adminJump'
@@ -1316,6 +1415,8 @@ function render(){
  $('#search').value=search;$('#state').value=state;
  $('#search').oninput=$('#state').onchange=people;people();
  }else if(tab===2){
+ const detailed=can('history')&&can('behavior')&&links.every(l=>l.path)
+ if(!detailed)pairFilter=pairDefaults()
  const hist=[0,0,0,0]
  const recent=links.filter(l=>l.since&&adminDate(l.since)>=s.from&&adminDate(l.since)<=s.today)
  const {n,average,median,within}=waits(recent)
@@ -1324,12 +1425,13 @@ function render(){
   return [name(l.a),name(l.b),l.score+'%',time(l.since&&l.delay!=null?l.since-l.delay:null),time(l.since),duration(l.delay),l.chat?'Có':'Chưa']
  })
  const head=['Thành viên A','Thành viên B','Tương thích','Gửi lời mời','Chấp nhận','Thời gian đến khi đồng ý','Chat hai chiều']
- const summary=[[n===1?'Thời gian nhận lời':'Thời gian nhận lời trung bình',duration(average),n+' cặp có đủ dữ liệu'],['Trung vị',n>1?duration(median):'Chưa đủ mẫu','Một nửa số cặp nhận lời trong khoảng này hoặc nhanh hơn'],['Trong 24 giờ',pct(within,n),within+' trên '+n+' cặp'],['Ngắt kết nối',s.current.ended,'Trong kỳ đã chọn']]
- view.innerHTML=note+tiles(summary)+
+ const summary=[[n===1?'Thời gian nhận lời':'Thời gian nhận lời trung bình',duration(average),n+' cặp có đủ dữ liệu'],['Trung vị',n>1?duration(median):'Chưa đủ mẫu','Một nửa số cặp nhận lời trong khoảng này hoặc nhanh hơn'],['Trong 24 giờ',pct(within,n),within+' trên '+n+' cặp'],['Ngắt kết nối',s.current?.ended??'—','Trong kỳ đã chọn']]
+ view.innerHTML=note+(detailed?'<section id="pairBoard"></section>':'<p class="hint">Hành trình chi tiết cần quyền xem cặp ghép, lịch sử thành viên và hành vi.</p>')+tiles(summary)+
  card('Từ khi gửi lời mời đến khi đồng ý','<p>Tính trên các cặp nhận lời trong kỳ và hiện còn kết nối. Loại trừ lời mời đang chờ và cặp thiếu mốc thời gian. Đây là thời gian hai người phản hồi nhau.</p>')+
  card('Điểm của '+links.length+' cặp hiện còn kết nối',bars(hist.map((v,i)=>[['Dưới 70%','70% đến dưới 80%','80% đến dưới 90%','Từ 90%'][i],v])))+
- card('Tất cả cặp hiện còn kết nối',table(head,rows)+'<p>Không gồm cặp bị chặn, tạm dừng hoặc khóa. Chat hai chiều dựa trên tin nhắn còn lưu.</p>')
+ (detailed?'':card('Tất cả cặp hiện còn kết nối',table(head,rows)+'<p>Không gồm cặp bị chặn, tạm dừng hoặc khóa. Chat hai chiều dựa trên tin nhắn còn lưu.</p>'))
  exportRows=[['Từ ngày',s.from,'Đến ngày',s.today],...summary,head,...rows]
+ if(detailed)pairBoard(links,s)
  }else if(tab===3){
  const ranked=(obj,titles)=>Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[titles[k],n]);
  const h=Array.from({length:24},(_,i)=>[i+'h',D.hours[i]||0]);

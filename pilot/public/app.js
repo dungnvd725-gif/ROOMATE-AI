@@ -1749,8 +1749,12 @@ function mountHomie(){
  }
  setTimeout(greet,10000)
 }
+function startByNeed(){
+ const district=invitedDistrict!==''?' tại '+esc(fields.area[1][invitedDistrict]):' tại Hà Nội'
+ return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn muốn ở ghép'+district+'?</h2><p>Chọn nhu cầu để điền trước tình trạng phòng. Bạn có thể sửa trước khi đăng. Nếu có bản nháp, thông tin đã nhập được ưu tiên.</p></div><div>'+btn('needJoin','Mình có phòng trống','primary','ready')+btn('needJoin','Mình cần cùng tìm phòng','outline','seeking')+'</div></section>'
+}
 function landing(){
- main.innerHTML=mast()+`<div class="wrap landing">${quickPanel()}${weekBanner()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
+ main.innerHTML=mast()+`<div class="wrap landing">${startByNeed()}${quickPanel()}${weekBanner()}${homeTools()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
  ${!tested&&!Object.keys(sampleFilter).length?districts():''}<section id="examples"></section>${tested||Object.keys(sampleFilter).length?districts():''}
  ${spotlight()}${moveGuide()}${benefits()}</div>`
@@ -2457,7 +2461,7 @@ function form(type,seed) {
     ],
     [
       "Kế hoạch ở ghép",
-      `${join?'<fieldset class="housingChoice"><legend>Tình trạng phòng <sup class="requiredMark" aria-hidden="true">*</sup></legend><div><label><input type="radio" required name="housing" value="ready">Đã có phòng</label><label><input type="radio" required name="housing" value="seeking">Chưa có phòng</label></div></fieldset>':`<label>Tình trạng phòng<select name="housing" ${me?.room?'disabled':''}><option value="">Bổ sung sau</option><option value="seeking" ${!me?.room&&x.housing==='seeking'?'selected':''}>Chưa có phòng</option><option value="ready" ${me?.room||x.housing==='ready'?'selected':''}>Đã có phòng</option></select></label>`}
+      `${join?'<fieldset class="housingChoice"><legend>Tình trạng phòng <sup class="requiredMark" aria-hidden="true">*</sup></legend><div><label><input type="radio" required name="housing" value="ready" '+(p.initialHousing==="ready"?"checked":"")+'>Đã có phòng</label><label><input type="radio" required name="housing" value="seeking" '+(p.initialHousing==="seeking"?"checked":"")+'>Chưa có phòng</label></div></fieldset>':`<label>Tình trạng phòng<select name="housing" ${me?.room?'disabled':''}><option value="">Bổ sung sau</option><option value="seeking" ${!me?.room&&x.housing==='seeking'?'selected':''}>Chưa có phòng</option><option value="ready" ${me?.room||x.housing==='ready'?'selected':''}>Đã có phòng</option></select></label>`}
  <div class="pairs">${select("area", p)}<label>Phố hoặc khu muốn ở (tùy chọn)<select name="zone">${zoneOptions(p.area,x.zone)}</select></label></div><div><label>Ngày chuyển (nếu biết)<input type="date" name="move" value="${esc(x.move)}"></label></div>
  <div class="pairs">${pick("Mỗi người từ", "min", fields.budget[1], x.min)}${pick("Đến", "budget", fields.budget[1], p.budget)}</div>
  <div class="pairs">${select("smoke", p)}${select("noise", p)}</div>
@@ -3351,6 +3355,11 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='needJoin'&&!me&&['ready','seeking'].includes(b.dataset.id)){
+    const seed=guestPlan(sampleFilter,joinSeed('join'))
+    open(form('join',{...seed,initialHousing:b.dataset.id}))
+    return
+  }
   if(a==='joinFromSearch'&&!me)return open(form('join',guestPlan(sampleFilter,joinSeed('join'))))
   if(a==='fixProfile')return returnToField(b.closest('form'),Number(b.dataset.id))
   if(a==='nextTogether')return showNextTogether(b.dataset.id)

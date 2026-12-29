@@ -84,7 +84,20 @@ function addJourney(user,history,joined,end,result){
 export function memberLimit(value=process.env.RM_MEMBER_LIMIT){
  return ['100','150','250','500','750','1000'].includes(value)?Number(value):100;
 }
-export function overview(users,me,b,now,check){
+// Only counts and times for the current connection. Messages are a bounded window.
+function milestones(u,v,home,since,now){
+ const valid=t=>Number.isSafeInteger(t)&&t>0&&t<=now&&(!since||t>=since)
+ const times=(a,b)=>a.messages.filter(m=>m.to===b.id&&valid(m.at)).map(m=>m.at)
+ const a=times(u,v),b=times(v,u),all=[...a,...b]
+ const step=(key,at)=>{
+  const list=Array.isArray(home?.[key])?home[key]:[]
+  const count=Number(list.includes(u.id))+Number(list.includes(v.id))
+  return {count,at:count===2&&valid(home?.[at])?home[at]:null}
+ }
+ return {sides:Number(!!a.length)+Number(!!b.length),last:all.length?Math.max(...all):null,
+  plan:step('planned','plannedAt'),visit:step('visited','visitedAt'),live:step('residents','togetherAt')}
+}
+export function overview(users,me,b,now,check,includePath=false){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
   const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
@@ -101,7 +114,7 @@ export function overview(users,me,b,now,check){
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
   const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
   const growth={
-    recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
+    registered:users.length, limit:memberLimit(), activeComplete:0, recent:[0,0], visible:0, housing:0, intro:0, scenarios:0, complete:0,
     byArea:{}, hourPeople:Array(24).fill(0),
     cohorts:retention(), sameCohort:retention(),
     pending:[0,0,0], unknownWait:0
@@ -201,6 +214,7 @@ export function overview(users,me,b,now,check){
       if(scenarios)growth.scenarios++;
       if(housing&&intro&&scenarios){
         growth.complete++;if(source)source.complete++;
+        if(windowTime(u.lastSeen)&&date(u.lastSeen)>=move.from)growth.activeComplete++;
         growth.byArea[p.area]=(growth.byArea[p.area]||0)+1;
       }
     }
@@ -325,7 +339,11 @@ export function overview(users,me,b,now,check){
           if(n?.tasks?.some(t=>t.done))outcomes.chores++;
           if(n?.ledger?.some(t=>t.confirmed&&t.kind==="split"))outcomes.ledger++;
         }
-        links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p).score,chat:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),since:e?.since??null,delay:e?.delay??null});
+        const since=windowTime(e?.since)?e.since:null;
+        const path=includePath?milestones(u,v,home,since,now):null;
+        links.push({a:u.id,b:v.id,score:fullScore(u.p,v.p,true).score,
+          chat:path?path.sides===2:u.messages.some(m=>m.to===v.id)&&v.messages.some(m=>m.to===u.id),
+          since,delay:e?.delay??null,...(path?{path}:{})});
       }
     }
     if(source&&connected)source.connected++;

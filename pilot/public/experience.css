@@ -125,3 +125,12 @@ body .mailbox #msgs p.rmHit{outline:3px solid #ed9b36;outline-offset:2px}
 .rmRoute button,.rmBridge button,.rmReview button{min-height:44px;white-space:normal}
 .mailTools button.routeBtn{background:#e0f5ef;color:#07574c;border:1px solid #b5ded3;border-radius:24px;padding:7px 12px;min-height:40px;font-weight:700;white-space:nowrap}
 @media(max-width:650px){.rmBridge button,.rmReview button{width:100%}.mailTools:has(.routeBtn){flex-wrap:wrap;gap:4px}.mailTools button.routeBtn{min-height:44px}.rmRoute{padding:4px}}
+
+.rmNeed{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;padding:clamp(16px,3vw,28px);background:linear-gradient(115deg,#e2f6ec,#f9f7eb);border:1px solid #cde5db;border-radius:22px;color:#0c4841;margin:18px 0}
+.rmNeed>div:first-child{flex:1 1 340px}
+.rmNeed small{font-size:12px;letter-spacing:.08em;font-weight:800;color:#08675d}
+.rmNeed h2{line-height:1.24;font-size:clamp(21px,3vw,29px);margin:6px 0}
+.rmNeed p{font-size:15px;color:#335b56;line-height:1.55;margin:0;max-width:62ch}
+.rmNeed>div:last-child{display:grid;gap:10px;min-width:min(100%,250px)}
+.rmNeed button{min-height:46px;white-space:normal}
+@media(max-width:650px){.rmNeed>div:last-child{width:100%}}

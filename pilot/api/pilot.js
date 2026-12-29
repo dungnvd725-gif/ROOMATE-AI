@@ -721,7 +721,8 @@ export async function run(req, res, path) {
             return ()=>res.json({items});
           }
           if(action==="overview"){
-            const full=overview(users,me,b,now,check);
+            const showPath=can("members")&&can("pairs")&&can("history")&&can("behavior");
+            const full=overview(users,me,b,now,check,showPath);
             const {now:stamp,from,today,launch}=full.s;
             const result={rights,s:{now:stamp,from,today,launch,daily:[]},profiles:[],links:[],flags:[],audit:[]};
             if(owner)Object.assign(result,settings());
@@ -873,9 +874,13 @@ export async function run(req, res, path) {
               const ledger=space.ledger??=[];
               if(b.op==="viewing"){
                 check(['planned','visited'].includes(b.stage)&&typeof b.value==='boolean');
-                const list=(space[b.stage]||[]).filter(id=>id!==me.id);
+                const previous=space[b.stage]||[];
+                const list=previous.filter(id=>id!==me.id);
                 if(b.value)list.push(me.id);
                 space[b.stage]=list;
+                const key=b.stage==='planned'?'plannedAt':'visitedAt';
+                if(list.length!==2)delete space[key];
+                else if(previous.length!==2)space[key]=now;
               }else if(b.op==="moveIn"){
                 check(typeof b.value==="boolean");
                 const wasTogether=space.residents?.length===2;

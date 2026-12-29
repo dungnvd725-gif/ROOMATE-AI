@@ -724,3 +724,51 @@ aside nav{height:auto;min-height:0}aside nav button{width:100%}aside .logo:hover
 .rmOps small,.rmChannelRate{display:block;color:#40625b;font-size:13px;line-height:1.45}
 .rmOps b{font-size:clamp(18px,2.1vw,24px);display:block;color:#094f44;line-height:1.35;margin-top:6px;letter-spacing:0;font-variant-numeric:tabular-nums}
 .growSources .rmChannelRate{color:#066354;font-weight:650;margin-top:3px}
+
+.hundred,#pairBoard{margin:16px 0;border:1px solid #cde4dd;border-radius:20px;background:white;padding:clamp(12px,2vw,24px);min-width:0;color:#123c37}
+section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background:linear-gradient(115deg,#093d37,#0d594f);color:#fff}
+.hundred h2,.hundred p,.hundred small{color:#fff!important}
+.hundred p{font-size:14px;line-height:1.6}
+.hundred progress{width:100%;height:14px;accent-color:#5edbb0}
+.hundred dl{margin:0}
+.hundred dl>div{display:flex;gap:14px;justify-content:space-between;border-bottom:1px solid #ffffff36;padding:8px 0}
+.hundred dd{margin:0;white-space:nowrap;font-weight:750}
+.hundredAction{grid-column:1/-1;border-radius:12px;padding:12px;background:#ffffff1a;color:#dcfff4;line-height:1.5}
+.pathTop,.pathNav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.pathTop small,.hundred small{font-weight:750;letter-spacing:.08em}
+.pathTop h2,.hundred h2{margin:6px 0 10px;line-height:1.25}
+.pathTools,#pathNumbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.pathTools label{font-weight:600;font-size:13px;display:grid;gap:6px;min-width:0}
+.pathTools input,.pathTools select{box-sizing:border-box;width:100%;min-width:0;font-size:16px;min-height:44px}
+#pathNumbers{grid-template-columns:repeat(5,minmax(0,1fr))}
+#pathNumbers button,.pathNav button{border:1px solid #cce3db;border-radius:12px;color:#125047;background:#f0faf6;min-height:42px;font-size:14px;white-space:normal;padding:10px}
+#pathNumbers button{text-align:left;display:block;line-height:1.35}
+#pathNumbers button b{font-size:24px;display:block}
+#pathNumbers button[aria-pressed=true]{background:#075c51;color:white}
+.pathNav{margin:16px 0}
+.pathNav span{margin-right:auto}
+.pathNav button:disabled{opacity:.52}
+#pathList{scroll-margin-top:110px}
+.pathRow{display:grid;grid-template-columns:1.3fr repeat(5,1fr) 1.18fr;gap:8px;border-bottom:1px solid #dfeae7;font-size:14px;line-height:1.45;padding:15px 10px;align-items:center;overflow-wrap:anywhere}
+.pathRow:nth-child(odd){background:#f7faf9}
+.pathRow.pathHead{background:#e7f1ee;font-weight:750;border-radius:12px 12px 0 0}
+.pathRow small{display:block;font-size:12px;color:#45625d;margin-top:6px}
+.pathState{display:inline-block;padding:4px 7px;border-radius:8px;font-size:13px;color:#475b60;background:#ecf0f1;font-weight:650}
+.pathState.level2{color:#085449;background:#d6f4e7}
+.pathState.level1{color:#844206;background:#fff0cf}
+#pairBoard{container-type:inline-size}
+@container (max-width: 980px){
+ .pathRow.pathHead{display:none}
+ .pathRow{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;border:1px solid #d9e9e4;border-radius:14px;margin-bottom:12px;gap:14px}
+ .pathRow>div:before{display:block;content:attr(data-label);font-weight:550;color:#476960;margin-bottom:5px;font-size:12px}
+ .pathRow>div:first-child{grid-column:1/-1}
+ .pathTools{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width: 540px){
+ .pathTools{grid-template-columns:1fr}
+ #pathNumbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pathNumbers button:first-child{grid-column:1/-1}
+ .pathNav span{width:100%}
+}
+@media(max-width:760px){section.hundred{grid-template-columns:1fr}}
+@media print{.pathTools,.pathNav button{display:none}.pathRow{break-inside:avoid}}
