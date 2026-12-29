@@ -11,7 +11,7 @@ export function studio(root,areas,profile=null){
  root.innerHTML='<h2>Poster tìm bạn ở ghép</h2><p>Tạo ảnh và lời đăng cho nhóm tìm trọ. Bạn tự chọn nội dung công khai.</p>'+
  (profile?'<div class="psImport"><button type="button" id="psImport">Dùng thông tin hồ sơ</button><small>Chỉ lấy khu vực, nhu cầu và ngân sách tìm phòng. Bạn có thể sửa trước khi đăng lên Facebook, Zalo hoặc Messenger.</small></div>':'')+
  '<div class="psGrid"><div class="psPreview"><canvas width="1080" height="1350" role="img"></canvas><small>Tranh minh họa bằng AI</small></div>'+
- '<div class="psConfig">'+list('Channel','Nơi đăng',['Nhóm tìm trọ','Nhóm trường','Bạn bè'])+list('Mode','Nhu cầu',['Cùng tìm phòng','Đã có phòng'])+list('Area','Khu vực',['Hà Nội',...areas.filter(area=>area!=='Khác ở Hà Nội')])+
+ '<div class="psConfig">'+list('Channel','Nơi đăng',['Nhóm tìm trọ','Nhóm trường','Bạn bè'])+list('Network','Nền tảng chia sẻ',['Không gắn nhãn','Facebook','Zalo','Messenger'])+list('Mode','Nhu cầu',['Cùng tìm phòng','Đã có phòng'])+list('Area','Khu vực',['Hà Nội',...areas.filter(area=>area!=='Khác ở Hà Nội')])+
  '<label><span class="psPrice">Ngân sách tối đa mỗi người mỗi tháng</span><input id="psMoney" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="Ví dụ 2.500.000"><small class="psValue">Để trống để ẩn giá</small></label>'+
  list('Time','Chuyển vào',['Chưa ấn định','Có thể vào ngay','Trong tháng này','Đầu tháng sau','Tháng sau'])+
  '<fieldset><legend>Nếp sống của mình (tối đa 3)</legend><div class="psTags">'+habits.map(x=>'<button type="button" aria-pressed="false">'+x+'</button>').join('')+'</div></fieldset>'+
@@ -50,7 +50,7 @@ export function studio(root,areas,profile=null){
   q('.psValue').textContent=valid?amount||'Để trống để ẩn giá':'Nhập số tiền bằng đồng, ví dụ 2500000.'
   q('#psMoney').setAttribute('aria-invalid',String(!valid))
   q('.psPreview').classList.toggle('psTall',!!story)
-  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'','Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Cùng tìm bạn ở ghép tại '+location.origin+'/?via='+['housing','campus','friends'][index('Channel')]+(areas.includes(area)?'&district='+areas.indexOf(area):'')].filter(Boolean).join('\n')
+  caption=[own?'Mình có phòng ở '+area+', đang tìm bạn ở ghép.':'Mình tìm bạn cùng thuê phòng ở '+area+'.',money&&money+'.',move&&(index('Time')===1?move:'Dự kiến chuyển vào '+move.toLowerCase())+'.',traits.length?'Nếp sống của mình gồm '+traits.map(t=>t.toLowerCase()).join(', ')+'.':'','Nếu thấy phù hợp, nhắn riêng cho mình nhé!','','Cùng tìm bạn ở ghép tại '+location.origin+'/?via='+['housing','campus','friends'][index('Channel')]+['','&channel=facebook','&channel=zalo','&channel=messenger'][index('Network')]+(areas.includes(area)?'&district='+areas.indexOf(area):'')].filter(Boolean).join('\n')
   q('.psCaption').textContent=caption
   q('#psCopy').disabled=!valid
   canvas.setAttribute('aria-label',caption)

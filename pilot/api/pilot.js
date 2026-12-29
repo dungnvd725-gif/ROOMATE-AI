@@ -581,7 +581,10 @@ export async function run(req, res, path) {
 
           me = {
             joinedAt:now,
-            ...(b.traffic?.visit&&['friends','campus','housing'].includes(b.inviteVia)?{inviteVia:b.inviteVia}:{}),
+            ...(/^[a-f0-9]{32}$/.test(b.traffic?.visit||'')&&['friends','campus','housing'].includes(b.inviteVia)?{
+              inviteVia:b.inviteVia,
+              ...(['facebook','zalo','messenger'].includes(b.inviteChannel)?{inviteChannel:b.inviteChannel}:{})
+            }:{}),
             permissions:{revision,acceptedAt:now,account:true,matching:true},
             login,
             salt,
@@ -735,7 +738,7 @@ export async function run(req, res, path) {
                 Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
                 result.usage.journey.limit=memberLimit();
                 result.usage.journey.registered=users.length;
-                if(!can("traffic"))delete result.usage.sources;
+                if(!can("traffic")){delete result.usage.sources;delete result.usage.platforms;delete result.usage.sourceTotal;}
               }
             }
             if(can("members")){

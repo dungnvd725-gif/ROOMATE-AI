@@ -1574,6 +1574,8 @@ function sceneImage(i){
 }
 const inviteKinds={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ'}
 const via=new URLSearchParams(location.search).get('via')
+const invitePlatform=value=>['facebook','zalo','messenger'].includes(value)?value:''
+const inviteChannel=invitePlatform(new URLSearchParams(location.search).get('channel'))
 const inviteKind=Object.hasOwn(inviteKinds,via||'')?via:''
 const inviteLine={friends:'Cùng thử 4 tình huống ở ghép để xem mình hợp nhau ở điểm nào nhé!',campus:'Bạn đang tìm người ở ghép gần trường tại Hà Nội? Tạo hồ sơ miễn phí và tìm bạn cùng khu vực, hợp giờ giấc.',housing:'Đang có phòng trống hay cần người cùng thuê tại Hà Nội? Tìm bạn theo khu vực, ngân sách và nếp sống trên RoommateMatch.'}
 function invitationArea(value){
@@ -1590,7 +1592,8 @@ function updateInvitation(field){
  const kind=dialog.dataset.kind
  const district=invitationArea(field.value)
  const input=dialog.querySelector('input[readonly]')
- input.value=inviteURL(kind,district)
+ const platform=invitePlatform(dialog.querySelector('#invitePlatform').value)
+ input.value=inviteURL(kind,district)+(platform?'&channel='+platform:'')
  const msg=dialog.querySelector('textarea')
  if(msg.value===msg.defaultValue){
   const wording=(district!==''?'Tìm bạn ở ghép tại '+fields.area[1][district]+'. ':'')+inviteLine[kind]
@@ -1601,7 +1604,7 @@ function updateInvitation(field){
 function inviteKit(kind='friends'){
  if(!Object.hasOwn(inviteKinds,kind))return
  const url=inviteURL(kind,'')
- open('<section class="inviteKit" data-kind="'+kind+'"><h2>Mời bạn tìm người ở ghép</h2><p>Chọn nơi bạn muốn chia sẻ để soạn lời mời.</p><div class="viaButtons">'+Object.entries(inviteKinds).map(([k,v])=>btn('viaPick',v,k===kind?'primary':'outline',k)).join('')+'</div><label>Khu vực mời (tùy chọn)<select id="inviteDistrict"><option value="">Toàn Hà Nội</option>'+opts(fields.area[1],-1)+'</select></label><label>Lời mời<textarea maxlength="400" rows="4">'+esc(inviteLine[kind])+'</textarea></label><label>Đường dẫn<input readonly value="'+esc(url)+'"></label><small>Link chỉ gồm kênh mời và khu vực nếu bạn chọn. Không kèm tên, ảnh hay địa chỉ cụ thể.</small><div class="viaButtons">'+(navigator.share?btn('sendLink','Chia sẻ','primary'):'')+btn('copyPost','Sao chép cả bài','primary')+btn('copyLink','Chép link','outline')+'</div></section>',false)
+ open('<section class="inviteKit" data-kind="'+kind+'"><h2>Mời bạn tìm người ở ghép</h2><p>Chọn nơi bạn muốn chia sẻ để soạn lời mời.</p><div class="viaButtons">'+Object.entries(inviteKinds).map(([k,v])=>btn('viaPick',v,k===kind?'primary':'outline',k)).join('')+'</div><label>Nền tảng chia sẻ<select id="invitePlatform"><option value="">Không gắn nhãn</option><option value="facebook">Facebook</option><option value="zalo">Zalo</option><option value="messenger">Messenger</option></select></label><label>Khu vực mời (tùy chọn)<select id="inviteDistrict"><option value="">Toàn Hà Nội</option>'+opts(fields.area[1],-1)+'</select></label><label>Lời mời<textarea maxlength="400" rows="4">'+esc(inviteLine[kind])+'</textarea></label><label>Đường dẫn<input readonly value="'+esc(url)+'"></label><small>Link gồm loại lời mời và các nhãn nền tảng, khu vực bạn chọn. Không kèm tên, ảnh hay địa chỉ cụ thể.</small><div class="viaButtons">'+(navigator.share?btn('sendLink','Chia sẻ','primary'):'')+btn('copyPost','Sao chép cả bài','primary')+btn('copyLink','Chép link','outline')+'</div></section>',false)
 }
 function mast(){
  const [,,caption]=homeScenes[sceneIndex];
@@ -3318,7 +3321,7 @@ document.addEventListener("submit", async (e) => {
     }
     if (f.matches(".wizard")) {
       b.extra = readExtra(b);
-      if(f.id==="join"){b.profileForm=2;b.traffic=visitSnapshot();if(b.traffic&&inviteKind)b.inviteVia=inviteKind}
+      if(f.id==="join"){b.profileForm=2;b.traffic=visitSnapshot();if(b.traffic&&inviteKind){b.inviteVia=inviteKind;if(inviteChannel)b.inviteChannel=inviteChannel}}
       b.sleep = Math.floor((b.extra.habits.sleep - 1) / 2);
       b.clean =
         b.extra.habits.clean >= 4 ? 0 : b.extra.habits.clean === 3 ? 1 : 2;
@@ -3376,6 +3379,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.oninput=e=>{if(e.target.matches('.cityFind input'))return findDistricts(e.target);if(e.target.id==='rmThreadFind'){$('#mailList').innerHTML=threadList();return}if(e.target.id==='hubSearch'){hubQuery=e.target.value;hubLimit=8;$('#hubResults').innerHTML=hubResults();return}if(e.target.matches('#roomForm input[name=price]'))return prettyMoney(e.target);if(e.target.matches('#expense input[name=amount]'))return prettyMoney(e.target);if(e.target.closest("#chat"))setChatDraft(activePeer,e.target.value);if(e.target.closest("#fast"))return previewSearch(e);if(e.target.closest('#costs')){if(e.target.type==='text')prettyMoney(e.target);split()}if(e.target.id==='lookup')showGuide(e.target.value)}
 document.onchange = (e) => {
+ if(e.target.id==='invitePlatform')return updateInvitation($('#inviteDistrict'))
  if(e.target.id==='inviteDistrict')return updateInvitation(e.target)
  if(e.target.name==='area'&&e.target.closest('.wizard')){
   const f=e.target.form;f.elements.zone.innerHTML=zoneOptions(e.target.value,'');f.saveDraft?.()
@@ -3446,7 +3450,18 @@ document.onclick = async (e) => {
     status.textContent='Đã thêm · '+next.length+'/250 ký tự. Hãy đọc lại trước khi lưu.'
     return
   }
-  if(a==='viaPick')return inviteKit(b.dataset.id)
+  if(a==='viaPick'){
+    const kit=b.closest('.inviteKit')
+    if(!kit||!Object.hasOwn(inviteKinds,b.dataset.id))return
+    kit.dataset.kind=b.dataset.id
+    for(const option of kit.querySelectorAll('[data-a=viaPick]')){
+      const current=option===b
+      option.classList.toggle('primary',current)
+      option.classList.toggle('outline',!current)
+      option.setAttribute('aria-pressed',String(current))
+    }
+    return updateInvitation(kit.querySelector('#inviteDistrict'))
+  }
   if(a==='draftVisit'){
     const p=threads().find(x=>x.id===b.dataset.id)
     if(!p)return note('Kết nối không còn hiển thị.')

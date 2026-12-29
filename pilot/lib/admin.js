@@ -169,7 +169,19 @@ export function overview(users,me,b,now,check,includePath=false){
   const featureReturn=usage.featureReturn=retention().map(({day})=>({day,n:0,y:0,waiting:0,by:Object.create(null)}));
   const localToday=date(now);
   const journey=usage.journey={none:0,one:0,planned:0,visited:0,slots:Math.max(0,memberLimit()-users.length)};
-  const sources=usage.sources=Object.fromEntries(['friends','campus','housing','other'].map(k=>[k,{joined:0,complete:0,connected:0}]));
+  const daily=new Map(usage.days.map(row=>[row.date,row]));
+  const bucket=()=>({joined:0,complete:0,connected:0,chat:0,plan:0,visit:0,live:0,pairs:0})
+  const rowsFor=keys=>Object.fromEntries(keys.map(k=>[k,bucket()]))
+  const sources=usage.sources=rowsFor(['friends','campus','housing','other'])
+  const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
+  const total=usage.sourceTotal=bucket(),cohort=new Map()
+  for(const person of users){
+    if(!(person.joinedAt>0&&person.joinedAt<=now&&daily.has(date(person.joinedAt))))continue
+    const via=['friends','campus','housing'].includes(person.inviteVia)?person.inviteVia:'other'
+    const network=via!=='other'&&['facebook','zalo','messenger'].includes(person.inviteChannel)?person.inviteChannel:'unknown'
+    cohort.set(person.id,[sources[via],platforms[network],total])
+  }
+
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};
   const windowTime=t=>Number.isSafeInteger(t)&&t>0&&t<=now;
   const follow=[7,30].map(day=>({day,eligible:0,answers:0,still:0,both:0,sum:0,reasons:[0,0,0,0,0]}));
@@ -198,7 +210,7 @@ export function overview(users,me,b,now,check,includePath=false){
     c.groups.sort((a,b)=>a.date.localeCompare(b.date));
     return index;
   });
-  const daily=new Map(usage.days.map(row=>[row.date,row]));
+  
   let searches=0,assistant=0,active=0,returning=0;
   // Group local signup dates, including empty and partial weeks.
   const weeks=new Map(),bySignupDay=new Map();
@@ -223,9 +235,12 @@ export function overview(users,me,b,now,check,includePath=false){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
-    const source=u.joinedAt>0&&u.joinedAt<=now&&daily.has(date(u.joinedAt))?sources[['friends','campus','housing'].includes(u.inviteVia)?u.inviteVia:'other']:null;
+    const segment=cohort.get(u.id)
+    const source=segment?.[0]
+    const reached=new Set()
+    const mark=k=>{if(segment&&!reached.has(k)){reached.add(k);for(const row of segment)row[k]++}}
     if(source){
-      source.joined++;
+      mark('joined');
       // The report interval selects signups. Observe completed local days up to now.
       const signup=date(u.joinedAt),initial=u.usage?.[signup];
       const seen=new Set(Object.keys(initial?.features||{}).filter(k=>initial.features[k]>0));
@@ -273,7 +288,7 @@ export function overview(users,me,b,now,check,includePath=false){
       if(intro)growth.intro++;
       if(scenarios)growth.scenarios++;
       if(housing&&intro&&scenarios){
-        growth.complete++;if(source)source.complete++;
+        growth.complete++;mark('complete');
         if(windowTime(u.lastSeen)&&date(u.lastSeen)>=move.from)growth.activeComplete++;
         growth.byArea[p.area]=(growth.byArea[p.area]||0)+1;
       }
@@ -374,6 +389,22 @@ export function overview(users,me,b,now,check,includePath=false){
 
       if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.adminHidden||v.adminHidden||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
       connected++;
+      if(segment){
+        mark('connected')
+        const home=u.id<v.id?u.notes?.[v.id]:v.notes?.[u.id]
+        const since=u.activity?.[v.id]?.since||v.activity?.[u.id]?.since||0
+        const sentAfter=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=since&&m.at<=now&&m.at>0)
+        if(!reached.has('chat')&&sentAfter(u,v)&&sentAfter(v,u))mark('chat')
+        const confirmed=key=>Array.isArray(home?.[key])&&home[key].includes(u.id)&&home[key].includes(v.id)
+        if(confirmed('planned'))mark('plan')
+        if(confirmed('visited'))mark('visit')
+        if(confirmed('residents')){
+          mark('live')
+          // Count this pair once per bucket, even if both members signed up together.
+          const peerRows=cohort.get(v.id)
+          for(const row of segment)if(u.id<v.id||!peerRows?.includes(row))row.pairs++
+        }
+      }
       if(u.id<v.id){
         const e=[u.activity?.[v.id],v.activity?.[u.id]].find(a=>a?.since);
         const home=u.notes?.[v.id];
@@ -407,7 +438,7 @@ export function overview(users,me,b,now,check,includePath=false){
           since,delay:e?.delay??null,...(path?{path}:{})});
       }
     }
-    if(source&&connected)source.connected++;
+    
     profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
       adminHidden:!!u.adminHidden,inviteLimited:!!u.inviteLimited,
       state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',

@@ -541,7 +541,7 @@ function featureExport(){
  const sets=D.usage.featureReturn
  if(!sets)return []
  const m=D.usage.moveWindow
- return [...(D.usage.journey?[['Kết nối trong kỳ','Số cặp','Tổng cặp'],...outreach().map(r=>[...r,D.usage.outcomes.pairs])]:[]),...(D.usage.sources?[['Nguồn mời','Đăng ký','Hiển thị đủ 3 mục','Còn kết nối'],...channelRows()]:[]),...(m?[[ 'Xác nhận tự khai • cặp còn kết nối và hiển thị',m.from,m.until],['Cùng xác nhận trong 30 ngày',m.recent],['Tổng đang cùng xác nhận',m.total],['Trong đó chưa rõ ngày',m.unknown],['Chỉ một bên xác nhận',m.waiting]]:[]),[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
+ return [...(D.usage.journey?[['Kết nối trong kỳ','Số cặp','Tổng cặp'],...outreach().map(r=>[...r,D.usage.outcomes.pairs])]:[]),...sourceExport(),...(m?[[ 'Xác nhận tự khai • cặp còn kết nối và hiển thị',m.from,m.until],['Cùng xác nhận trong 30 ngày',m.recent],['Tổng đang cùng xác nhận',m.total],['Trong đó chưa rõ ngày',m.unknown],['Chỉ một bên xác nhận',m.waiting]]:[]),[actionNote],['Mốc','Hành vi','Có • quay lại','Có • đủ hạn','Có • tỷ lệ','Chưa ghi nhận • quay lại','Chưa ghi nhận • đủ hạn','Chưa ghi nhận • tỷ lệ','Chênh lệch (điểm %)','Chưa đủ hạn'],
  ...sets.flatMap(s=>featureStats(s).map(r=>['D'+s.day,r.name,r.y,r.n,pct(r.y,r.n),r.z,r.m,pct(r.z,r.m),r.gap??'—',s.waiting]))]
 }
 const acquisition={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ',other:'Khác hoặc chưa rõ'}
@@ -550,15 +550,57 @@ function outreach(){
  if(!j)return []
  return [['Chưa nhắn',j.none],['Chỉ một bên nhắn',j.one],['Nhắn hai chiều',o.chat],['Đã hẹn xem phòng',j.planned],['Đã cùng xem phòng',j.visited],['Đã ở cùng',o.moved]]
 }
-function channelRows(){
- return Object.entries(D.usage.sources||{}).map(([key,x])=>[acquisition[key],x.joined,x.complete,x.connected])
+const channelNames={...acquisition,facebook:'Facebook',zalo:'Zalo',messenger:'Messenger',unknown:'Chưa rõ nền tảng',all:'Toàn kỳ'}
+const sourceMeasures={joined:'Đăng ký',complete:'Đủ hồ sơ',connected:'Kết nối',chat:'Nhắn hai chiều',plan:'Hẹn xem',visit:'Đã xem',live:'Ở chung'}
+function sourceExport(){
+ const {sources,platforms,sourceTotal}=D.usage
+ if(!sources||!platforms||!sourceTotal)return []
+ const groups=[['Loại lời mời',sources],['Nền tảng',platforms]]
+ return [['Đăng ký từ',D.s.from,'đến',D.s.today,'Tình trạng lúc tải báo cáo'],...groups.flatMap(([title,rows])=>[
+  [title,...Object.values(sourceMeasures),'Cặp ở chung liên quan','Đủ hồ sơ / đăng ký','Kết nối / đăng ký','Nhắn hai chiều / đăng ký','Hẹn / đăng ký','Đã xem / đăng ký','Ở chung / đăng ký','Ở chung / kết nối'],
+  ...Object.entries({...rows,all:sourceTotal}).map(([k,r])=>[channelNames[k],...Object.keys(sourceMeasures).map(m=>r[m]),r.pairs,...Object.keys(sourceMeasures).slice(1).map(m=>pct(r[m],r.joined)),pct(r.live,r.connected)])
+ ]),['Mỗi người tính một lần mỗi mốc. Một cặp có thể thuộc hai nguồn. Không cộng các dòng hoặc hai bảng. Ở chung do cả hai tự xác nhận.']]
 }
+function sourceBoard(){
+ if(!D.usage.sources||!D.usage.platforms||!D.usage.sourceTotal)return ''
+ return '<section class="acq"><div class="acTop"><small>HÀ NỘI · NGƯỜI ĐĂNG KÝ TRONG KỲ</small><h3>Hiệu quả từng nguồn</h3><p>'+D.s.from+' – '+D.s.today+' · Xem tình trạng hiện tại của những người đăng ký trong khoảng này.</p><div class="acKpi"></div></div>'+
+ '<div class="acTools"><label>So sánh theo<select id="bySource"><option value="sources">Loại lời mời</option><option value="platforms">Nền tảng chia sẻ</option></select></label><label>Xếp theo<select id="byOutcome"><option value="live">Số người ở chung</option><option value="joined">Số đăng ký</option><option value="complete">Số hồ sơ đủ</option><option value="connected">Số người kết nối</option><option value="ratio">Tỷ lệ ở chung / đăng ký</option></select></label></div>'+
+ '<div id="acResult" aria-live="polite"></div><details class="acNote"><summary>Cách tính và giới hạn</summary><p>Đủ hồ sơ gồm tình trạng phòng, giới thiệu và ít nhất 3 câu trả lời tình huống hợp lệ trên hồ sơ đang hiển thị. Kết nối tính khi hai người vẫn kết nối hợp lệ. Nhắn hai chiều dựa trên tin còn lưu từ lúc kết nối, hoặc toàn bộ tin còn lưu nếu thiếu ngày.</p><p>Hẹn, xem phòng và ở chung cần cả hai tự xác nhận. Các mốc độc lập. Mỗi tài khoản được tính tối đa một lần mỗi mốc, có thể với các bạn khác nhau. Một cặp khác nguồn xuất hiện ở cả hai dòng nhưng chỉ tính một lần trong tổng. Bạn cùng phòng có thể đăng ký ngoài kỳ.</p><p>Loại lời mời và nền tảng là hai cách phân nhóm cùng tập tài khoản. Nhãn do người chia sẻ chọn, có thể được chuyển tiếp. Tài khoản cũ hoặc thiếu đồng ý phân tích có thể chưa rõ nguồn. Dấu — nghĩa là chưa có mẫu số. Nhóm dưới 5 đăng ký được đánh dấu để tránh kết luận sớm.</p></details></section>'
+}
+function setupSources(){
+ const root=view.querySelector('.acq')
+ if(!root)return
+ const by=root.querySelector('#bySource'),order=root.querySelector('#byOutcome'),total=D.usage.sourceTotal
+ const draw=()=>{
+  const rows=D.usage[by.value],unknown=rows.other||rows.unknown,known=total.joined-unknown.joined
+  const score=r=>order.value==='ratio'?(r.joined?r.live/r.joined:-1):r[order.value]
+  const flat=Object.entries(rows).sort((a,b)=>score(b[1])-score(a[1])||b[1].joined-a[1].joined)
+  root.querySelector('.acKpi').innerHTML=[[total.joined,'Đăng ký'],[pct(known,total.joined),'Có nhãn nguồn'],[total.live,'Người ở chung'],[total.pairs,'Cặp riêng biệt']].map(([n,t])=>'<div><b>'+n+'</b>'+t+'</div>').join('')
+  const tip=r=>{
+    if(r.joined<5)return 'Chưa đủ 5 đăng ký để so sánh ổn định.'
+    const gaps=[[r.joined-r.complete,'chưa hiển thị đủ hồ sơ. Thử nhắc điền nhu cầu, giới thiệu và 3 tình huống.'],[r.joined-r.connected,'chưa có kết nối hiện tại. Thử mời thêm người cùng khu vực, có nhu cầu bổ sung cho nhau.'],[r.connected-r.chat,'đã kết nối nhưng chưa ghi nhận nhắn hai chiều. Thử gợi ý câu mở đầu ngắn.']]
+    const [n,msg]=gaps.sort((a,b)=>b[0]-a[0])[0]
+    return n?n+' người '+msg:'Hãy theo dõi tiếp các mốc hẹn, xem phòng và xác nhận ở chung.'
+  }
+  const cell=(r,m)=>'<div><small>'+sourceMeasures[m]+'</small><b>'+r[m]+'</b>'+(m==='joined'?'':'<span>'+pct(r[m],r.joined)+'</span><i style="--v:'+(r.joined?100*r[m]/r.joined:0)+'%"></i>')+'</div>'
+  const row=([k,r])=>'<article class="acRow"><div class="acLine"><strong>'+channelNames[k]+(r.joined>0&&r.joined<5?'<em>Mẫu nhỏ</em>':'')+'</strong>'+['joined','complete','connected','live'].map(m=>cell(r,m)).join('')+'</div>'+
+   (r.joined?'<details><summary>'+r.pairs+' cặp ở chung · Xem các mốc</summary><div class="acSteps">'+['chat','plan','visit'].map(m=>cell(r,m)).join('')+'</div><p>Trong '+r.connected+' người có kết nối, '+r.live+' người cùng bạn xác nhận ở chung ('+pct(r.live,r.connected)+').</p><p>'+tip(r)+'</p></details>':'')+'</article>'
+  const missing=total.joined-total.complete
+  root.querySelector('#acResult').innerHTML='<p>Số người và tỷ lệ trên đăng ký của mỗi dòng. '+(total.joined?unknown.joined+' đăng ký chưa rõ nhãn.':'Chưa có đăng ký trong kỳ.')+'</p>'+
+   '<div class="acLine acHeader"><b>Nguồn</b><b>Đăng ký</b><b>Đủ hồ sơ</b><b>Kết nối</b><b>Ở chung</b></div>'+flat.map(row).join('')+row(['all',total])+
+   (total.joined?'<p class="acHelp">'+(missing?'Có '+missing+' tài khoản chưa hiển thị đủ hồ sơ. ':'')+(total.connected-total.chat)+' người đã kết nối nhưng chưa ghi nhận nhắn hai chiều. '+(unknown.joined?'Chọn nền tảng khi tạo lời mời hoặc poster để đo nguồn ở các lượt đăng ký mới.':'')+'</p>':'')
+ }
+ by.onchange=order.onchange=draw
+ draw()
+}
+
+
 function outreachPanel(){
  const {journey:j,outcomes:o,sources}=D.usage
  if(!j)return ''
  const rows=outreach().map(([label,n])=>'<div><span>'+label+'</span><b>'+n+' / '+o.pairs+'</b><meter min="0" max="'+(o.pairs||1)+'" value="'+n+'" aria-label="'+label+'"></meter><strong>'+(o.pairs?pct(n,o.pairs):'—')+'</strong></div>')
  return nextActionPanel(j,o)+operatingPanel()+card('Từ kết nối đến ở cùng','<p>'+o.pairs+' cặp kết nối trong kỳ và còn kết nối. Mỗi tỷ lệ tính trên toàn bộ nhóm này.</p><div class="growRows"><h4>Trò chuyện</h4>'+rows.slice(0,3).join('')+'<h4>Hai người cùng xác nhận</h4>'+rows.slice(3).join('')+'</div><p>Tin nhắn dựa trên lịch sử còn lưu. Các mốc tự khai độc lập, có thể bỏ qua. Chưa xác nhận không có nghĩa là chưa gặp.</p>')+
- card('Hồ sơ mới theo nguồn mời','<p><b>Đã đăng ký '+(j.registered??(100-j.slots))+' / '+(j.limit||100)+' tài khoản</b> · Còn '+j.slots+' chỗ</p><progress style="width:100%;accent-color:#007263" aria-label="Tài khoản đã đăng ký" value="'+(j.registered??(100-j.slots))+'" max="'+(j.limit||100)+'"></progress>'+(j.slots<=(j.limit||100)*0.1?'<p role="status"><b>'+(j.slots?'Sắp đủ chỗ':'Đã tạm dừng nhận thêm tài khoản')+'</b>. Kiểm tra sao lưu, dung lượng và tốc độ máy chủ trước khi mở thêm chỗ.</p>':'')+(sources?'<div class="growSources"><b>Nguồn</b><b>Đăng ký</b><b>Đủ 3 mục</b><b>Kết nối</b>'+channelRows().map(row=>row.map((x,i)=>'<span>'+x+(i>1&&row[1]?'<small class="rmChannelRate">'+pct(x,row[1])+'</small>':'')+'</span>').join('')).join('')+'</div><p>Tỷ lệ tính trên số đăng ký của từng nguồn. Đếm tài khoản đăng ký trong kỳ, hồ sơ hiện đang hiển thị đủ 3 mục và người còn ít nhất một kết nối. Nguồn theo loại liên kết đã chọn, chỉ ghi khi có đồng ý phân tích. Liên kết có thể được chuyển tiếp.</p>':'<p>Cần quyền xem lưu lượng truy cập để xem nguồn đăng ký.</p>'))
+ card('Sức chứa tài khoản','<p><b>Đã đăng ký '+(j.registered??(100-j.slots))+' / '+(j.limit||100)+' tài khoản</b> · Còn '+j.slots+' chỗ</p><progress style="width:100%;accent-color:#007263" aria-label="Tài khoản đã đăng ký" value="'+(j.registered??(100-j.slots))+'" max="'+(j.limit||100)+'"></progress>'+(j.slots<=(j.limit||100)*0.1?'<p role="status"><b>'+(j.slots?'Sắp đủ chỗ':'Đã tạm dừng nhận thêm tài khoản')+'</b>. Kiểm tra sao lưu, dung lượng và tốc độ máy chủ trước khi mở thêm chỗ.</p>':'')+(sources?'':'<p>Cần quyền xem lưu lượng truy cập để xem nguồn đăng ký.</p>'))
 }
 function movePanel(){
  const m=D.usage.moveWindow
@@ -1470,7 +1512,7 @@ function render(){
  const windowsRows=windows.map((v,i)=>[['1 ngày','7 ngày','30 ngày'][i],v??'—']);
  const headStats=[['Có hoạt động',D.active,'Thành viên trong kỳ'],['Hoạt động từ 2 ngày',trend.length>=2?pct(D.returning,D.active):'—',D.returning+' người hoạt động từ 2 ngày'],['Mời thành công',pct(sendersMatched,c.senders),sendersMatched+' / '+c.senders+' người mời có phản hồi đồng ý'],['Tin nhắn',c.messages,'Trong kỳ báo cáo']];
  const adoptionReport=adoption(),journey=journeyReport()
- view.innerHTML=note+tiles(headStats)+featurePanel()+retentionPanel()+weekPanel()+journey.html+cohortPanel()+adoptionReport.html+
+ view.innerHTML=note+tiles(headStats)+sourceBoard()+featurePanel()+retentionPanel()+weekPanel()+journey.html+cohortPanel()+adoptionReport.html+
  comparePeriods(s).html+compare+
  card('Sau khi kết nối',table(outcomeHeads,outcomeRows)+'<p>Chỉ tính cặp bắt đầu trong kỳ và còn kết nối. Mỗi mốc tính độc lập theo dữ liệu còn lưu, gồm tối đa 40 tin mỗi người gửi. Ở cùng do hai bên tự khai, chưa kiểm chứng độc lập. Không phản hồi không có nghĩa là không ở cùng.</p>')+
  '<div class="grid">'+card('Thành viên hoạt động mỗi ngày',plot+'<details><summary>Xem số liệu từng ngày</summary>'+table(['Ngày','Thành viên','Thao tác'],dailyRows)+'</details>')+
@@ -1480,6 +1522,7 @@ function render(){
  '<p>Chỉ tính thao tác ghi nhận được của thành viên, kể cả quản trị. Không tính khách, lần tự tải tin nhắn hay thời gian mở trang. Mời thành công tính theo người có ít nhất một lời mời gửi trong kỳ đã được chấp nhận. Báo cáo không chứa nội dung tìm kiếm và tin nhắn.</p>';
  exportRows=[['Kỳ',s.from,s.today],...headStats,...featureExport(),...retentionExport(),...weekRows(),...journey.rows,...adoptionReport.rows,...comparePeriods(s).rows,bhHeads,...bh.rows,[bhNote],outcomeHeads,...outcomeRows,['Số ngày đến cuối kỳ','Người'],...windowsRows,heads,...metrics,['Ngày','Thành viên','Thao tác'],...dailyRows,['Tần suất','Thành viên'],...freq,...groups.flatMap(([t,items])=>[[t,'Lượt'],...items])];
  setupFeatures()
+ setupSources()
  setupRetention()
  setupWeeks()
  setupJourney()
