@@ -843,6 +843,72 @@ const cleanCriteria=c=>Object.fromEntries(Object.entries(c).filter(([,v])=>v!=='
 const currentCriteria=()=>cleanCriteria(me?filter:sampleFilter)
 const searchPool=()=>me?people:examples
 const countMatches=c=>searchPool().filter(p=>fits(p,c,match)).length
+function setupPocket(f){
+ if(!f||f.dataset.pocket)return
+ f.dataset.pocket='1'
+ const stages=[...f.querySelectorAll('.stage')]
+ const bio=f.elements.namedItem('bio')
+ const preview=f.querySelector('.pkPreview')
+ const buttons=f.querySelectorAll('.progress button')
+ const titles=['Cá nhân','Ở ghép','Thói quen','Tình huống','Xem lại']
+ buttons.forEach((b,i)=>{
+   b.setAttribute('aria-label','Bước '+(i+1)+' · '+titles[i])
+   const label=document.createElement('small')
+   label.textContent=titles[i]
+   b.append(label)
+ })
+ function missing(stage){
+   return [...stage.querySelectorAll('input,select,textarea')].filter((e,i,a)=>e.willValidate&&!e.validity.valid&&(e.type!=='radio'||a.find(x=>x.name===e.name)===e))
+ }
+ function refresh(){
+   const i=Number(f.dataset.step),stage=stages[i]
+   if(!stage)return
+   const bad=missing(stage)
+   buttons.forEach((el,j)=>{if(i===j)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current')})
+   const jump=stage.querySelector('.pkJump')
+   if(jump){
+     jump.hidden=!bad.length
+     jump.textContent='Kiểm tra '+bad.length+' mục còn thiếu hoặc chưa hợp lệ ↓'
+   }
+   const s=stage.querySelector('.pkCount')
+   if(s)s.textContent=['quiet','chores','expenses'].filter(k=>+f.elements.namedItem('q_'+k)?.value>0).length+' / 3 câu chính'
+   if(!preview||!bio)return
+   const first=f.elements.namedItem('name').value.trim()
+   preview.querySelector('strong').textContent=first||'Tên hiển thị của bạn'
+   preview.querySelector('b').textContent=Array.from(first)[0]?.toLocaleUpperCase('vi')||'♡'
+   preview.querySelector('p').textContent=bio.value.trim()||'Bạn thích không gian thế nào? Hãy kể một thói quen để người khác dễ bắt chuyện.'
+   preview.querySelector('small').textContent=bio.value.length+' / '+bio.maxLength
+ }
+ for(const stage of stages){
+   stage.querySelector('.pkJump')?.addEventListener('click',()=>{
+     const field=missing(stage)[0]
+     if(!field)return refresh()
+     if(field.closest('details'))field.closest('details').open=true
+     field.focus({preventScroll:true})
+     field.scrollIntoView({block:'center',behavior:'instant'})
+   })
+ }
+ f.addEventListener('input',refresh)
+ f.addEventListener('change',refresh)
+ f.addEventListener('click',()=>requestAnimationFrame(refresh))
+ new MutationObserver(refresh).observe(f,{attributes:true,attributeFilter:['data-step']})
+ refresh()
+}
+function quickFit(){
+ if(!me||paused||!$('#fast'))return
+ const {criteria,error}=queryDraft()
+ if(error){$('.readQuery').textContent=error;return}
+ const matching=criteria.area===String(me.area)&&criteria.budget===String(me.budget)
+ if(matching){delete criteria.area;delete criteria.budget;delete criteria.zone}
+ else{delete criteria.zone;criteria.area=String(me.area);criteria.budget=String(me.budget)}
+ quickResults(criteria)
+}
+function fitShortcut(c){
+ if(!me||paused||fields.area[1][me.area]==null||fields.budget[1][me.budget]==null)return ''
+ const picked=c.area===String(me.area)&&c.budget===String(me.budget)
+ return '<button type="button" class="pkFit" data-a="quickFit" aria-pressed="'+picked+'">'+pin+'<span><strong>'+(picked?'Bỏ khu vực và ngân sách':'Tìm theo hồ sơ của bạn')+'</strong><small>'+esc(fields.area[1][me.area])+' · Tối đa '+esc(fields.budget[1][me.budget])+'</small></span>'+icon(picked?'M6 6L18 18M18 6L6 18':'M4 12H20M13 5L20 12L13 19')+'</button>'
+}
+
 function quickPanel(){
  const c=currentCriteria()
  const presets=me?[['area',String(me.area),'Cùng khu vực'],['budget',String(me.budget),'Trong ngân sách'],['score','1','Từ 80% phù hợp'],['noise','0','Yên tĩnh'],['smoke','0','Không hút thuốc']]:[['area','0','Cầu Giấy'],['budget','4','Đến 2,5 triệu'],['noise','0','Yên tĩnh'],['clean','0','Dọn hằng ngày']]
@@ -851,7 +917,7 @@ function quickPanel(){
  ${me&&!paused?'<div class="rmReturn" hidden></div>':""}
  <div class="findTop">${me?'<h2>Tìm nhanh</h2>'+btn('searches','Tìm kiếm đã lưu ('+searches.length+')','toSaved'):btn('findMode','Tìm nhanh',trialMode?'':'selected','quick')+btn('findMode','Ghép thử',trialMode?'selected':'','try')}</div>
  <div id="finderBody" ${!me&&trialMode?'hidden':''}>
- <form id="fast" autocomplete="off">
+ ${fitShortcut(c)}<form id="fast" autocomplete="off">
  <div class="qField">${lens}<label for="phrase">Bạn muốn ở cùng ai?</label><input id="phrase" name="phrase" type="search" aria-describedby="searchHelp" aria-controls="hints" aria-autocomplete="list" aria-expanded="false" role="combobox" maxlength="100" placeholder="${me?'Khu vực, trường, tên, thói quen…':'Khu vực, tên, thói quen…'}">
  <div id="hints" role="listbox" hidden></div></div>
  <label>${wallet}Ngân sách tối đa<select name="budget">${opt('budget',fields.budget[1])}</select></label>
@@ -1927,7 +1993,7 @@ function dashboard() {
     main.innerHTML =
       '<div class="wrap rmProfile">'+memberTitle('profile','Hồ sơ của bạn',paused?'Bạn đang tạm dừng ghép đôi.':'Đã trả lời '+countAnswers(me)+' / '+prompts.length+' tình huống sống chung.',btn('jumpProfile','Chỉnh sửa','primary','edit')+btn('jumpProfile','Bảo mật','outline','security'))+profileProgress(true)+'<div class="profilePage"><aside>'+ownerSummary()+'</aside><div><h2>Chỉnh sửa hồ sơ</h2>'+ form("edit") + settings() + "</div></div></div>";
     $("#edit").dataset.version=String(profileVersion);
-    bindDraft($("#edit"),draftKey,changePhoto);
+    bindDraft($("#edit"),draftKey,changePhoto);setupPocket($("#edit"));
     return;
   }
   if(paused){
@@ -2485,6 +2551,7 @@ function form(type,seed) {
  <details class="introGuide"><summary>Gợi ý viết giới thiệu</summary><p>Chọn ý đúng với bạn để thêm vào phần giới thiệu. Bạn có thể sửa trước khi lưu.</p>
  <div>${['Mình thích phòng yên tĩnh sau 23 giờ.','Mình thường nấu ăn ở nhà.','Mình muốn chia lịch dọn dẹp theo tuần.','Mình thích trao đổi rõ các khoản chi ngay từ đầu.','Mình muốn cùng đi xem phòng trước khi quyết định.'].map(line=>btn('introLine',line)).join('')}</div>
  <small role="status">Tránh ghi số điện thoại và địa chỉ cụ thể.</small></details>
+ <div class="pkPreview"><b aria-hidden="true"></b><div><small></small><span>Xem trước giới thiệu</span><strong></strong><p></p></div></div>
  <details><summary>Trường học và quê quán (tùy chọn)</summary>${catalog(
    "Trường học",
    "school",
@@ -2518,7 +2585,7 @@ function form(type,seed) {
     ],
   ];
   return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => join ? `<button type="button" data-a="step" data-id="${i}" aria-label="Bước ${i+1}, ${esc(t)}" ${i?'disabled':'class="current" aria-current="step"'}>${i+1}</button>` : btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
- ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2>${html}</section>`).join("")}
+ ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2><div class="pkTips"><span>${['Chỉ dùng tên bạn muốn người khác thấy.','Chọn mức chi cho một người mỗi tháng.','Phân biệt thói quen của bạn và điều bạn chấp nhận.','Bạn có thể bổ sung các chủ đề khác sau.','Kiểm tra lại trước khi lưu hồ sơ.'][i]}</span>${i===3?'<strong class="pkCount"></strong>':''}<button type="button" class="pkJump" hidden></button></div>${html}</section>`).join("")}
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
 // Preserve native selection, validation, keyboard and form serialization.
@@ -2727,7 +2794,7 @@ function open(html, withGoogle = true) {
   }else modal.removeAttribute('aria-label');
   if (!modal.open) modal.showModal();
   stashInputs();
-  if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto)}
+  if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
   if (withGoogle) mountGoogle();
   if ($("#recover")) mountChallenge($("#recover"));
   modal
@@ -3014,7 +3081,7 @@ function inbox(){
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
- (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Bước tiếp','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" placeholder="Viết tin nhắn…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
+ (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Bước tiếp','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="send" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p){
    messages(p)
@@ -3040,6 +3107,51 @@ function queueComposerCheck(){
 }
 window.visualViewport?.addEventListener('resize',queueComposerCheck)
 window.addEventListener('resize',queueComposerCheck)
+function planViewing(id){
+ const person=threads().find(x=>x.id===id),input=$('#chat input')
+ if(!person||id!==activePeer||input?.form.dataset.peer!==id||paused||hiddenByAdmin)return
+ const original=input.value
+ const local=()=>new Date(Date.now()+7*3600000).toISOString()
+ const today=local().slice(0,10)
+ open('<section class="pkPlan"><small>HẸN XEM PHÒNG</small><h2>Hẹn '+esc(person.name)+' lúc nào?</h2><p>Chọn giờ Hà Nội và hẹn ở nơi công cộng. Tránh gửi địa chỉ nhà riêng.</p>'+
+ '<div><label>Ngày gặp<input id="pkDate" type="date" min="'+today+'" required></label><label>Giờ gặp<input id="pkHour" type="time" value="18:00" required></label></div>'+
+ '<label>Điểm hẹn gợi ý<select id="pkWhere"><option>quán cà phê gần phòng</option><option>sảnh tòa nhà</option><option>cổng trường</option></select></label>'+
+ '<label>Nội dung sẽ thêm vào ô nhắn<textarea rows="4" id="pkText" readonly></textarea></label><p role="status"></p>'+
+ btn('useViewing',original.trim()?'Thêm vào bản nháp':'Đưa vào ô nhắn','primary',id)+
+ '<small>Bạn có thể sửa trước khi gửi. Lời nhắn chưa xác nhận lịch hẹn cho hai người.</small></section>',false)
+ const box=modal.querySelector('.pkPlan'),date=box.querySelector('#pkDate'),hour=box.querySelector('#pkHour')
+ date.value=new Date(Date.now()+31*3600000).toISOString().slice(0,10)
+ function compose(){
+   const when=Date.parse(date.value+'T'+hour.value+':00+07:00')
+   const valid=date.validity.valid&&hour.validity.valid&&Number.isFinite(when)&&when>Date.now()
+   const line=valid?'Bạn có tiện xem phòng lúc '+hour.value+' ngày '+date.value.split('-').reverse().join('/')+' không? Mình gặp nhau ở '+box.querySelector('#pkWhere').value+' trước nhé.':''
+   const draft=original+(original.trim()?' ':'')+line
+   box.querySelector('textarea').value=line
+   const error=!valid?'Chọn ngày và giờ sắp tới.':draft.length>input.maxLength?'Bản nháp sẽ vượt 350 ký tự. Hãy rút gọn tin đang viết.':''
+   box.querySelector('[role=status]').textContent=error
+   box.querySelector('button').disabled=!!error
+   return error?'':draft
+ }
+ box.oninput=box.onchange=compose
+ compose()
+ box.querySelector('button').onclick=e=>{
+   e.stopPropagation()
+   const draft=compose()
+   if(!draft)return
+   if(!input.isConnected||activePeer!==id||input.value!==original||!threads().some(x=>x.id===id)||paused||hiddenByAdmin){
+    modal.close();return note('Cuộc trò chuyện đã thay đổi. Hãy mở lại lời hẹn.')
+   }
+   input.value=draft
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   modal.close();input.focus()
+   input.setSelectionRange(draft.length,draft.length)
+ }
+}
+function viewingPrompt(p){
+ if(!p.messages.length||p.note?.planned||p.note?.visited||p.note?.moved||!p.messages.some(m=>m.to===p.id)||!p.messages.some(m=>m.to!==p.id))return ''
+ return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn xem phòng','',p.id)+'</div>'
+}
+
 function messages(p){
  const el=$("#msgs")
  if(!el||!p||p.id!==activePeer)return
@@ -3050,12 +3162,17 @@ function messages(p){
  let day=''
  el.innerHTML=p.messages.map(m=>{
   const date=new Date(m.at).toLocaleDateString('vi-VN')
-  const divider=date===day?'':'<div class="rmDay">'+date+'</div>'
+  const now=new Date(),prior=new Date(now)
+  prior.setDate(now.getDate()-1)
+  const dayLabel=date===now.toLocaleDateString('vi-VN')?'Hôm nay':date===prior.toLocaleDateString('vi-VN')?'Hôm qua':date
+  const divider=date===day?'':'<div class="rmDay">'+dayLabel+'</div>'
   day=date
   return divider+'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</time></p>'
- }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối. Hãy chào nhau nhé!</div>'
+ }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối! Bắt đầu từ điều bạn muốn biết nhất nhé.</div>'
+ const prompt=viewingPrompt(p)
+ if(prompt)el.insertAdjacentHTML('beforeend',prompt)
  el.dataset.lastAt=String(latest)
- if(previousCount&&latest>lastSeen)el.lastElementChild?.classList.add('rmArrived')
+ if(previousCount&&latest>lastSeen)el.querySelector('p:last-of-type')?.classList.add('rmArrived')
  if(end||(latest>lastSeen&&p.messages.at(-1)?.to===p.id))el.scrollTop=el.scrollHeight
  const mark=()=>{if(!document.hidden&&!modal.open&&el.scrollHeight-el.clientHeight-el.scrollTop<72){unread(p,true);counters();$('#mailList').innerHTML=threadList()}}
  el.onscroll=mark;mark()
@@ -3409,6 +3526,8 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='quickFit')return quickFit()
+  if(a==='planViewing')return planViewing(b.dataset.id)
   if(a==='needJoin'&&!me&&['ready','seeking'].includes(b.dataset.id)){
     const seed=guestPlan(sampleFilter,joinSeed('join'))
     open(form('join',{...seed,initialHousing:b.dataset.id}))
