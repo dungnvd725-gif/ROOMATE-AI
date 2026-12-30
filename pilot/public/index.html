@@ -24,7 +24,7 @@
     <meta name="twitter:image:alt" content="Hai sinh viên cùng dọn vào nhà mới ở Hà Nội." />
     <meta name="description" content="Chọn khu vực, ngân sách và giờ giấc. Xem hai bạn hợp nhau ở điểm nào trước khi gửi lời mời kết nối." />
     <link rel="preload" as="image" type="image/webp" imagesrcset="/first-day-640.webp 640w, /first-day-1200.webp 1200w" imagesizes="(max-width: 760px) 86vw, (max-width: 1250px) 43vw, 570px" fetchpriority="high" />
-    <script type="module" async src="/session-start.js"></script>
+    <script type="module" async fetchpriority="high" src="/session-start.js"></script>
     <link rel="modulepreload" href="/app.js">
     <link rel="modulepreload" href="/model.js">
     <link rel="modulepreload" href="/cohabitation.js">
@@ -34,7 +34,6 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <script defer src="/passkeys.js"></script>
     <script type="module" src="/app.js"></script>
   <script type="module" src="/interface.js"></script>
     <script defer src="/metrics.js"></script>
@@ -44,7 +43,14 @@
   <body>
     <a class="rmJumpMain" href="#rmContent">Đến nội dung chính</a>
     <header></header>
-    <main id="rmContent" tabindex="-1"></main>
+    <main id="rmContent" tabindex="-1">
+      <div class="rmBoot">
+        <div><img width="36" height="36" alt="" src="/logo.svg">RoommateMatch</div>
+        <p role="status">Đang kết nối…</p>
+        <button type="button" class="primary" hidden>Thử lại</button>
+        <a href="">Tải lại trang</a>
+      </div>
+    </main>
     <footer></footer>
     <dialog></dialog>
     <div role="alert" hidden></div>

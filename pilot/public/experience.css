@@ -650,3 +650,15 @@ body .previewFit .previewRow div{overflow-wrap:anywhere}
 body .previewFit :is(.quizEdit,.guSkip){border:1px solid #cee2dc;background:#f5faf8;min-height:44px;border-radius:13px;font-weight:650;text-decoration:none;width:calc(50% - 4px);margin:10px 0 4px;font-size:14px}
 body .previewFit .quizEdit{margin-right:8px}
 @media(max-width:365px){body .previewFit :is(.quizEdit,.guSkip){font-size:13px;padding-inline:3px}}
+
+/* Delay the loader for quick responses. No motion or looping animation. */
+body .rmBoot{position:fixed;inset:0;z-index:40;overflow:auto;background:white;padding:clamp(80px,25vh,230px) 24px 24px;text-align:center;color:#123733;animation:rmReveal 0s .45s backwards}
+body .rmBoot.problem{animation:none}
+body .rmBoot>div{display:flex;justify-content:center;align-items:center;gap:9px;font-weight:800;font-size:22px;letter-spacing:-.8px}
+body .rmBoot p{min-height:3.1em;margin:16px auto;max-width:32ch;color:#47665e;font-size:16px;line-height:1.55}
+body .rmBoot button{min-height:48px;border-radius:16px;min-width:154px}
+body .rmBoot button[hidden],body .rmBoot.problem a{display:none}
+body .rmBoot a{display:inline-flex;padding:12px;color:#00675b;text-decoration:underline;animation:rmReveal 0s 9s backwards}
+@keyframes rmReveal{from{visibility:hidden}to{visibility:visible}}
+
+body:has(.rmBoot) footer:empty{display:none}

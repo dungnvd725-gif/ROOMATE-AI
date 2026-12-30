@@ -2561,11 +2561,19 @@ function googleHelpState(box){
    'Đã tải cấu hình và khung Google. Chưa xác nhận đăng nhập.'
 }
 let googleAttempt=0
-let checkGoogleFrame
+let checkGoogleFrame,googleExpiryTimer
+function scheduleGoogleExpiry(at){
+ clearTimeout(googleExpiryTimer)
+ googleExpiryTimer=setTimeout(()=>checkGoogleFrame?.(),Math.max(0,at-Date.now()))
+}
 window.addEventListener('pageshow',event=>{
  if(!event.persisted)return
  const box=modal.querySelector('.googleArea')
- if(modal.open&&box&&!box.dataset.busy&&box.querySelector('.googleButton')&&!embedded)mountGoogle()
+ if(!modal.open||!box||box.dataset.busy||!box.querySelector('.googleButton')||embedded)return
+ // A returning account picker can still deliver the active callback.
+ // Issuing another nonce here would invalidate that pending response.
+ if(box.dataset.flow==='waiting'&&checkGoogleFrame){checkGoogleFrame();return}
+ if(box.dataset.flow!=='retry')mountGoogle()
 })
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden){
@@ -2574,13 +2582,14 @@ document.addEventListener('visibilitychange',()=>{
    if(box?.querySelector('.gisSupport[open]'))googleHelpState(box)
  }
 })
-modal.addEventListener('close',()=>{if(!modal.open)checkGoogleFrame=null})
+modal.addEventListener('close',()=>{if(!modal.open){checkGoogleFrame=null;clearTimeout(googleExpiryTimer)}})
 let configRequest
 async function mountGoogle() {
   const box = modal.querySelector(".googleArea");
   if (!box) return;
   const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
   checkGoogleFrame=null
+  clearTimeout(googleExpiryTimer)
   box.dataset.flow='loading'
   const attempt=++googleAttempt
   const active=()=>attempt===googleAttempt&&box.isConnected&&modal.open
@@ -2612,6 +2621,9 @@ async function mountGoogle() {
     }
     // Start both downloads only after the sign-in form has opened.
     const scriptReady=loadGIS().then(()=>true,()=>false)
+    const issuedAt=Date.now()
+    const expired=()=>Date.now()-issuedAt>=30*60*1000
+    const renew=()=>retry('Phiên Google đã hết hạn. Bấm Thử lại để chọn lại tài khoản.')
     const config=await configRequest
     if(!active())return
     if(!config?.clientId||!config.nonce)return retry()
@@ -2626,6 +2638,7 @@ async function mountGoogle() {
 
       callback: async ({ credential }={}) => {
         if(!active()||box.dataset.busy||box.dataset.flow==='retry')return
+        if(expired())return renew()
         if(!credential)return retry('Google chưa trả về thông tin đăng nhập.')
         checkGoogleFrame=null
         box.dataset.flow='checking'
@@ -2688,6 +2701,7 @@ async function mountGoogle() {
     const since=Date.now()
     const inspect=()=>{
       if(checkGoogleFrame!==inspect||!active()||box.dataset.busy||document.hidden||Date.now()-since<8400)return
+      if(expired())return renew()
       if(!box.getClientRects().length)return
       offerHelp()
       if(panel.open)googleHelpState(box)
@@ -2695,6 +2709,7 @@ async function mountGoogle() {
     }
     checkGoogleFrame=inspect
     setTimeout(inspect,8500)
+    scheduleGoogleExpiry(issuedAt+1800000)
     gis.renderButton(target, {
       click_listener:remind,
       type: "standard",
@@ -2709,6 +2724,31 @@ async function mountGoogle() {
   }
 }
 
+// Only fetch the local WebAuthn library when the visitor opens a passkey form.
+let keyLibrary
+function prepareKeys(){
+ if(window.SimpleWebAuthnBrowser)return Promise.resolve(window.SimpleWebAuthnBrowser)
+ if(!keyLibrary)keyLibrary=new Promise((resolve,reject)=>{
+   const tag=document.createElement('script')
+   const fail=()=>{
+     clearTimeout(timer)
+     tag.onload=tag.onerror=null
+     tag.remove()
+     keyLibrary=null
+     reject(Error('Chưa tải được tính năng khóa truy cập. Hãy thử lại hoặc dùng mật khẩu.'))
+   }
+   const timer=setTimeout(fail,12000)
+   tag.src='/passkeys.js'
+   tag.onload=()=>{
+     if(!window.SimpleWebAuthnBrowser)return fail()
+     clearTimeout(timer)
+     resolve(window.SimpleWebAuthnBrowser)
+   }
+   tag.onerror=fail
+   document.head.append(tag)
+ })
+ return keyLibrary
+}
 let hasKey = false;
 const supportKey = () => window.PublicKeyCredential && window.isSecureContext;
 const account =
@@ -3165,6 +3205,7 @@ function open(html, withGoogle = true) {
   stashInputs();
   if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
   if (withGoogle) mountGoogle();
+  if(modal.querySelector('[data-a=keyLogin],#enroll'))prepareKeys().catch(()=>{})
   if ($("#recover")) mountChallenge($("#recover"));
   modal
     .querySelectorAll(".progress button:not(.current)")
@@ -3843,8 +3884,11 @@ document.addEventListener("submit", async (e) => {
   try {
     if (["rotate", "removeKey", "enroll"].includes(f.id)) {
       if (f.id === "enroll") {
+        const keys=await prepareKeys()
+        if(!f.isConnected||!modal.open)return
         const { optionsJSON } = await request("enrollStart", b);
-        b.response = await SimpleWebAuthnBrowser.startRegistration({
+        if(!f.isConnected||!modal.open)return
+        b.response = await keys.startRegistration({
           optionsJSON,
         });
       }
@@ -4403,8 +4447,11 @@ document.onclick = async (e) => {
       const field = $("#login [name=login]");
       if (!field.reportValidity()) return;
       const login = field.value;
+      const keys=await prepareKeys()
+      if(!field.isConnected||!modal.open)return
       const { optionsJSON } = await request("keyStart", { login });
-      const response = await SimpleWebAuthnBrowser.startAuthentication({
+      if(!field.isConnected||!modal.open)return
+      const response = await keys.startAuthentication({
         optionsJSON,
       });
       await request("keyLogin", { login, response });
@@ -4472,9 +4519,10 @@ document.onclick = async (e) => {
   }
 };
 async function start() {
-  const configPromise = fetch("/api/pilot",{signal:deadline(12000)})
-    .then((r) => r.json())
+  const loadConfig = () => fetch("/api/pilot",{signal:deadline(12000)})
+    .then((r) => r.ok?r.json():null)
     .then((d) => {
+      if(!d)return null
       googleReady = !!d.google;
       geminiReady = !!d.gemini;
       mapsKey=d.mapsEmbed||'';
@@ -4483,10 +4531,25 @@ async function start() {
       return d;
     })
     .catch(() => null);
-  try {
-    await request("read",{},undefined,true);
-  } catch (e) {
-    if (e.message !== "Vui lòng đăng nhập lại.") note('Chưa tải được tài khoản. Kiểm tra kết nối rồi tải lại trang.');
+  let configPromise=loadConfig()
+  let first=true
+  for(;;){
+    try{
+      await request('read',{},undefined,first)
+      break
+    }catch(e){
+      const boot=main.querySelector('.rmBoot')
+      if(!boot||e.message==='Vui lòng đăng nhập lại.')break
+      first=false
+      boot.classList.add('problem')
+      boot.querySelector('p').textContent=navigator.onLine===false?'Bạn đang ngoại tuyến. Kết nối mạng rồi thử lại.':'Chưa tải được phiên của bạn. Kiểm tra kết nối rồi thử lại.'
+      const retry=boot.querySelector('button')
+      retry.hidden=false
+      await new Promise(resolve=>retry.addEventListener('click',resolve,{once:true}))
+      retry.hidden=true
+      configPromise=configPromise.then(value=>value||loadConfig())
+      boot.querySelector('p').textContent='Đang kết nối lại…'
+    }
   }
   render();
   mountHomie();
