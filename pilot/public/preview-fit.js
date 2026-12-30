@@ -16,20 +16,22 @@ export function startPreview(root,member){
   const i=picks.length
   const [,time,topic,question,options]=rounds[i]
   show('<span class="llStep">Tình huống '+(i+1)+' trên 4</span>'+topic,
-   '<progress aria-label="Tiến độ" max="4" value="'+(i+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+question+'</h3></div><b>Bạn sẽ làm gì?</b>'+
+   '<progress aria-label="Tiến độ" max="4" value="'+(i+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+(i===0?'Bạn cùng phòng phải thi sớm ngày mai. Bạn đang họp nhóm trực tuyến và còn 40 phút nữa mới xong.':question)+'</h3></div><b>Bạn sẽ làm gì?</b>'+
    options.map((o,j)=>action('ABC'[j],o,'previewChoice')).join('')+
    (i?action('back','Quay lại'):'<small>Chọn theo ý bạn. Không có đáp án đúng hay sai. Bạn có thể nhập mã của bạn bè sau câu cuối.</small>'))
  }
  const summary=()=>rounds.map((r,i)=>'<div class="previewRow"><b>'+r[2]+'</b><div>'+r[4]['ABC'.indexOf(picks[i])]+'</div></div>').join('')
  function result(){
-  show('Gu ở ghép của bạn','<button type="button" class="guSkip">Có mã? So sánh ngay</button><div class="guCard"></div><h3>So sánh cùng bạn bè</h3><div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
+  show('Gu ở ghép của bạn','<p class="quizLead">Kết quả tham khảo từ 4 tình huống.</p><button type="button" class="primary quizSearch" data-a="findAfterQuiz">Tìm người phù hợp</button>'+action('back','Sửa lựa chọn','quizEdit')+'<button type="button" class="guSkip">So sánh mã</button><div class="guCard"></div><h3>So sánh cùng bạn bè</h3><div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
    '<p>Gửi mã này để bạn bè trả lời bốn câu rồi so sánh. Người có mã có thể xem các lựa chọn của bạn.</p>'+
    action('share','Gửi lời mời kèm mã','primary')+
    '<p role="status"></p><form class="codeForm"><label>Mã của bạn cùng phòng<input name="code" placeholder="Ví dụ ABCA" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><button type="submit">So sánh</button></form>'+
    '<div aria-live="polite" class="codeError"></div>'+
-   '<div class="previewList">'+summary()+'</div><p>Muốn tìm người cùng khu vực, vừa ngân sách và hợp nếp sống? Xem mức độ phù hợp từ cả hai phía.</p>'+cta+
-   action('back','Sửa lựa chọn')+action('reset','Thử lại từ đầu')+'<small>Đóng cửa sổ sẽ xóa lượt thử trên trang này.</small>')
+   '<div class="previewList">'+summary()+'</div>'+cta+
+   action('reset','Thử lại từ đầu')+'<small>Đóng cửa sổ sẽ xóa lượt thử trên trang này.</small>')
   setupCard(root.querySelector('.guCard'),picks)
+  const meaning=root.querySelector('.guCard canvas')?.getAttribute('aria-label')
+  if(meaning)root.querySelector('.quizLead').textContent=meaning
   root.querySelector('.guSkip').onclick=()=>{
    const input=root.querySelector('[name=code]')
    input.focus();input.scrollIntoView({block:'center'})

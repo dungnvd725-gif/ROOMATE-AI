@@ -873,6 +873,9 @@ function setupPocket(f){
    const s=stage.querySelector('.pkCount')
    if(s)s.textContent=['quiet','chores','expenses'].filter(k=>+f.elements.namedItem('q_'+k)?.value>0).length+' / 3 câu chính'
    if(!preview||!bio)return
+   for(const opt of f.querySelectorAll('[data-a=introLine]')){
+     opt.setAttribute('aria-pressed',String(bio.value.includes(opt.textContent)))
+   }
    const first=f.elements.namedItem('name').value.trim()
    preview.querySelector('strong').textContent=first||'Tên hiển thị của bạn'
    syncPortrait(f)
@@ -918,7 +921,7 @@ function quickPanel(){
  <div class="presets">${presets.map(([key,v,label])=>btn('preset',label,c[key]===v?'picked':'',key+':'+v).replace('<button ','<button aria-pressed="'+(c[key]===v)+'" ')).join('')}</div>
  <button type="submit" form="fast" class="primary applyChoices">Áp dụng bộ lọc<span class="choiceTotal">${Object.keys(c).length||""}</span></button>
  <small id="searchHelp">${me?'Thử “Hà Đông 2tr5”, “HUST 22 tuổi” hoặc “80% yên tĩnh”.':'Thử “nữ Cầu Giấy 2tr5” hoặc nhập tên trong hồ sơ mẫu.'}</small>
- <div class="readQuery" role="status" aria-live="polite"></div>
+ <div class="readQuery" role="status" aria-live="polite" aria-atomic="true"></div>
  </div></section>`
 }
 function tags(c){
@@ -940,7 +943,7 @@ function quickResults(c){
  if(me){filter=c;filtersOpen=false;page='discover';render();if(!(pageMeta?.all??people.length)&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
  else{sampleFilter=c;tested=false;trialMode=false;landing()}
  if(main.hasAttribute('aria-busy'))return
- const target=me?$('.resultsList h2'):$('#examples')
+ const target=me?($('.resultsList h2')||$('.resultsList .noResults')||$('.noResults')):$('#examples')
  if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
 }
 const reduceMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -960,6 +963,14 @@ function paintChoices(criteria){
    fit.querySelector('strong').textContent=active?'Bỏ khu vực và ngân sách':'Tìm theo hồ sơ của bạn'
  }
 }
+function draftSummary(criteria){
+ const total=Object.keys(criteria).length
+ const feedback=$('.readQuery')
+ if(!total){feedback.textContent=Object.keys(currentCriteria()).length?'Áp dụng để xem tất cả hồ sơ.':'';return}
+ if(me&&pageMeta){feedback.textContent='Đã chọn '+total+' tiêu chí. Áp dụng để xem kết quả.';return}
+ const n=countMatches(criteria)
+ feedback.textContent=n?n+(me?' hồ sơ phù hợp':' hồ sơ mẫu phù hợp'):'Chưa có kết quả. Thử bỏ bớt một tiêu chí.'
+}
 function stageChoices(criteria,keys){
  const form=$('#fast')
  form.pendingChoices??={}
@@ -969,7 +980,7 @@ function stageChoices(criteria,keys){
  }
  hideHints()
  paintChoices(criteria)
- $('.readQuery').textContent=Object.keys(criteria).length?'':(Object.keys(currentCriteria()).length?'Áp dụng để xem tất cả hồ sơ.':'')
+ draftSummary(criteria)
 }
 
 function queryDraft(){
@@ -1000,7 +1011,7 @@ function previewSearch(e){
  const {criteria,error}=queryDraft()
  if(criteria)paintChoices(criteria)
  else $('[data-a=resetDraft]').disabled=false
- $('.readQuery').textContent=error||(!me?'Hồ sơ mẫu. ':'')+(criteriaTitle(criteria)||'Tất cả')+(pageMeta?' · Chưa áp dụng':', '+countMatches(criteria)+' kết quả')
+ if(error)$('.readQuery').textContent=error;else draftSummary(criteria)
 }
 document.addEventListener('keydown',e=>{
  if(e.target.id!=='phrase'||$('#hints').hidden)return
@@ -1309,17 +1320,17 @@ function pollDelay(screen,quiet,active,typing){
 function showExamples() {
  if(Object.keys(sampleFilter).length){
  const list=examples.filter(p=>fits(p,sampleFilter,match))
- $('#examples').innerHTML=guestStart()+'<h2>'+list.length+' hồ sơ mẫu phù hợp</h2>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')
+ $('#examples').innerHTML='<h2>'+list.length+' hồ sơ mẫu phù hợp</h2>'+tags(sampleFilter)+(list.length?'<div class="grid">'+list.map(p=>card(p)).join('')+'</div>':'<div class="noResults"><h3>Thử bớt một điều kiện</h3>'+fallback(sampleFilter)+'</div>')+guestStart()
  return
  }
 
-  $("#examples").innerHTML = (tested?guestStart():"")+
+  $("#examples").innerHTML = 
     `<h2>${tested ? "Mức độ phù hợp với bạn" : "Gặp gỡ bạn ở ghép"}</h2>
  <p>4 hồ sơ mẫu. ${tested ? "Điểm tạm tính theo lựa chọn của bạn ở " + fields.area[1][choice.area] + ", " + fields.budget[1][choice.budget] + ", ngủ " + fields.sleep[1][choice.sleep] + "." : "Chọn một hồ sơ để khám phá điểm chung."}</p>
  <div class="grid">${[...examples]
    .sort((a, b) => (tested ? match(b).score - match(a).score : 0))
    .map(p=>card(p))
-   .join("")}</div>`;
+   .join("")}</div>`+ (tested?guestStart():"");
 }
 const placeIds=[0,1,7,11,2,3,4,5,8,10,6,9,12,13,14,15,16,17,18]
 const landmarks=['Công viên Cầu Giấy','Tuyến Cát Linh – Hà Đông','Chùa Trấn Quốc','Hồ Hoàn Kiếm','Royal City','Văn Miếu','Công viên Thống Nhất','Sân vận động Mỹ Đình','Cầu Long Biên','Phố Phan Đình Phùng','Công viên Hòa Bình','Công viên Yên Sở','Làng gốm Bát Tràng','An Khánh','Chợ Văn Điển','Cổ Loa','Khu vực Hòa Lạc','Thành cổ Sơn Tây','Hồ Đồng Quan']
@@ -2846,6 +2857,8 @@ function advance(f, next) {
     next === 4 ? (me ? "Lưu thay đổi" : "Tạo hồ sơ và tìm bạn") : "Tiếp tục";
   if (modal.open) modal.scrollTop = 0;
   else scrollTo(0, 0);
+  const heading=stages[next].querySelector('h2')
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
   return false;
 }
 import {SCORE_WEIGHTS} from './match-score.js'
@@ -2918,6 +2931,7 @@ async function gemini(b){
   else {result.textContent=data.reason==='quota'?'Đã hết lượt Gemini hôm nay. Gợi ý theo hồ sơ vẫn dùng được.':'Chưa nhận được phản hồi từ Gemini. Gợi ý theo hồ sơ vẫn dùng được.';b.disabled=false}
  }catch{result.textContent='Không kết nối được. Gợi ý theo hồ sơ vẫn dùng được.';b.disabled=false}
 }
+let opener
 modal.addEventListener("close", () => {
   if (modal.open) return;
   if(page==='connections'&&me&&hubIndex?.source!==people)dashboard()
@@ -2929,8 +2943,12 @@ modal.addEventListener("close", () => {
   }
   clearChallenge();
   modal.replaceChildren();
+  const back=opener
+  opener=null
+  if(back?.isConnected&&document.activeElement===document.body)back.focus({preventScroll:true})
 });
 function open(html, withGoogle = true) {
+  if(!modal.open)opener=document.activeElement
   if (modal.querySelector("[role=alert]"))
     document.body.append(modal.querySelector("[role=alert]"));
   if($("#googlePrompt"))window.google?.accounts?.id?.cancel();
@@ -3149,7 +3167,7 @@ function detail(id,trackView=true) {
  ${me ? breakdown(m,p)+feedback(p) : ""}
  <h3 class="rmCompare">So sánh từng tiêu chí</h3>
  <table aria-label="So sánh từng tiêu chí"><thead><tr><th>Tiêu chí</th><th>Bạn</th><th>${esc(p.name)}</th></tr></thead><tbody>
- ${rows.map((r) => `<tr class="${r.same ? "yes" : ""}"><td>${r.label}</td><td>${r.you}</td><td>${r.them}</td></tr>`).join("")}</tbody></table>
+ ${rows.map((r) => `<tr class="${r.same ? "yes" : ""}"><td>${r.label}</td><td data-owner="Bạn">${r.you}</td><td data-owner="${esc(p.name)}">${r.them}</td></tr>`).join("")}</tbody></table>
  <p>${
    !me&&score==null ? "Chọn đủ khu vực, ngân sách và giờ ngủ để xem điểm tương thích." : rows.some((r) => !r.same)
      ? "Nên trao đổi thêm về " +
@@ -3216,7 +3234,16 @@ function counters(){
  document.title=(n+invites?'('+ (n+invites)+') ':'')+'Tìm bạn ở ghép tại Hà Nội cùng RoommateMatch'
 }
 const stamp=at=>new Date(at).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+function sizeChat(field){
+ if(!field||!field.isConnected)return
+ const log=$('#msgs'),bottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<60
+ field.style.height='auto'
+ field.style.height=(field.scrollHeight+2)+'px'
+ if(bottom)log.scrollTop=log.scrollHeight
+}
 function setChatDraft(id,text){
+ const field=$('#chat textarea')
+ if(field?.form.dataset.peer===String(id)&&field.value)sizeChat(field)
  const changed=!!unsent.get(id)?.trim()!==!!text.trim()
  unsent.set(id,text)
  if(changed&&$('#mailList'))$('#mailList').innerHTML=threadList()
@@ -3235,12 +3262,21 @@ function inbox(){
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
- (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Hành trình','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><input autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="send" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required value="'+esc(unsent.get(p.id))+'"><button class="primary">Gửi</button></form></article>':
+ (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Hành trình','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><textarea rows="1" autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="enter" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required></textarea><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p){
    messages(p)
-   const input=$('#chat input')
-   input.addEventListener('focus',()=>{queueComposerCheck();if(quietPolls>=3){quietPolls=0;scheduleMail()}})
+   const input=$('#chat textarea')
+   input.value=unsent.get(p.id)||''
+   input.addEventListener('input',()=>{if(!input.value)sizeChat(input)})
+   input.addEventListener('keydown',event=>{
+     if(event.key!=='Enter'||event.isComposing||event.keyCode===229||event.shiftKey||event.altKey)return
+     if(!event.ctrlKey&&!event.metaKey&&matchMedia('(pointer:coarse)').matches)return
+     event.preventDefault()
+     if(!event.repeat&&input.value.trim())input.form.requestSubmit()
+   })
+   sizeChat(input)
+   input.addEventListener('focus',()=>{sizeChat(input);queueComposerCheck();if(quietPolls>=3){quietPolls=0;scheduleMail()}})
    queueComposerCheck()
  }
  counters()
@@ -3279,7 +3315,7 @@ function queueComposerCheck(){
 window.visualViewport?.addEventListener('resize',queueComposerCheck)
 window.addEventListener('resize',queueComposerCheck)
 function planViewing(id){
- const person=threads().find(x=>x.id===id),input=$('#chat input')
+ const person=threads().find(x=>x.id===id),input=$('#chat textarea')
  if(!person||id!==activePeer||input?.form.dataset.peer!==id||paused||hiddenByAdmin)return
  const original=input.value
  const local=()=>new Date(Date.now()+7*3600000).toISOString()
@@ -3409,7 +3445,7 @@ let mailTimer
 function scheduleMail(){
  clearTimeout(mailTimer)
  if(document.hidden||!navigator.onLine)return
- const base=pollDelay(page,quietPolls,!!activePeer,document.activeElement?.matches('#chat input'))
+ const base=pollDelay(page,quietPolls,!!activePeer,document.activeElement?.matches('#chat textarea'))
  const delay=mailErrors?Math.min(120000,5000*2**mailErrors):base
  mailTimer=setTimeout(watchMail,delay+Math.random()*(page==='inbox'?900:Math.min(7000,delay*0.2)))
 }
@@ -3629,7 +3665,7 @@ document.addEventListener("submit", async (e) => {
       checking=true
       try{
        await request("message",{to:id,text:b.text})
-       if(unsent.get(id)===b.text){unsent.delete(id);if($("#chat")?.dataset.peer===id&&$("#chat input").value===b.text)$("#chat input").value=""}
+       if(unsent.get(id)===b.text){unsent.delete(id);if($("#chat")?.dataset.peer===id&&$("#chat textarea").value===b.text){$("#chat textarea").value="";$("#chat textarea").dispatchEvent(new Event("input"))}}
        if(page==="inbox"){$("#mailList").innerHTML=threadList();messages(threads().find(p=>p.id===id))}
       }finally{checking=false}
       return;
@@ -3724,6 +3760,18 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='findAfterQuiz'){
+    modal.close()
+    if(me&&page!=='discover'){page='discover';render()}
+    if(!me&&trialMode){trialMode=false;landing()}
+    requestAnimationFrame(()=>{
+      const panel=$('.finder')||$('.noResults')
+      if(!panel)return
+      panel.tabIndex=-1;panel.focus({preventScroll:true})
+      panel.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})
+    })
+    return
+  }
   if(a==='quickFit')return quickFit()
   if(a==='planViewing')return planViewing(b.dataset.id)
   if(a==='needJoin'&&!me&&['ready','seeking'].includes(b.dataset.id)){
@@ -3737,7 +3785,7 @@ document.onclick = async (e) => {
     const p=threads().find(x=>x.id===b.dataset.id)
     if(!p||paused||hiddenByAdmin)return
     signal('inbox');modal.close();page='inbox';activePeer=p.id;render();scrollTo(0,0)
-    if(unsent.get(p.id)?.trim())return $('#chat input')?.focus()
+    if(unsent.get(p.id)?.trim())return $('#chat textarea')?.focus()
     return showNextTogether(p.id)
   }
   if(a==='pairQuiet'){
@@ -3765,15 +3813,28 @@ document.onclick = async (e) => {
     return
   }
   if(a==='rmMenu')return accountPanel()
+  if(a==='undoIntro'){
+    const box=b.closest('.introGuide'),field=b.closest('form').elements.bio
+    if(field.value===box.addedBio){
+      field.value=box.priorBio
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      box.querySelector('[role=status]').textContent='Đã hoàn tác.'
+      box.querySelector('summary').focus({preventScroll:true})
+    }
+    return
+  }
   if(a==='introLine'){
     const field=b.closest('form')?.querySelector('textarea[name=bio]')
     if(!field)return
     const status=b.closest('details').querySelector('[role=status]'),line=b.textContent
-    if(field.value.includes(line)){status.textContent='Câu này đã có trong giới thiệu.';return}
+    if(field.value.includes(line))return
     const next=field.value.trimEnd()+(field.value.trim()?' ':'')+line
-    if(next.length>field.maxLength){status.textContent='Vượt 250 ký tự. Hãy rút gọn trước khi thêm.';return}
+    if(next.length>field.maxLength){note('Hãy rút gọn giới thiệu trước khi thêm câu này.');return}
+    const box=b.closest('details'),prior=field.value
     field.value=next;field.dispatchEvent(new Event('input',{bubbles:true}))
-    status.textContent='Đã thêm · '+next.length+'/250 ký tự. Hãy đọc lại trước khi lưu.'
+    box.priorBio=prior;box.addedBio=next
+    status.innerHTML='Đã thêm · '+next.length+'/250 '+btn('undoIntro','Hoàn tác')
+    field.addEventListener('input',()=>{status.textContent='';delete box.priorBio;delete box.addedBio},{once:true})
     return
   }
   if(a==='viaPick'){
@@ -3795,7 +3856,7 @@ document.onclick = async (e) => {
     const before=unsent.get(p.id)||''
     if(!before.trim())unsent.set(p.id,text)
     modal.close();page='inbox';activePeer=p.id;render();scrollTo(0,0)
-    const field=$('#chat input')
+    const field=$('#chat textarea')
     if(field){field.focus();field.dispatchEvent(new Event('input',{bubbles:true}))}
     if(before.trim())note('Đã giữ bản nháp của bạn.')
     return
@@ -3853,7 +3914,7 @@ document.onclick = async (e) => {
    return
   }
   if(a==='addEmoji'){
-   const field=$('#chat input')
+   const field=$('#chat textarea')
    if(!field)return
    const value=b.dataset.id
    if(field.value.length+value.length-(field.selectionEnd-field.selectionStart)>field.maxLength)return note('Tin nhắn tối đa 350 ký tự.')
@@ -4072,7 +4133,7 @@ document.onclick = async (e) => {
   if (a === "versus") return versus();
   if(a==='suggest'){
     const p=people.find(v=>v.id===activePeer&&paired(v))
-    if(!p||!$('#chat input'))return
+    if(!p||!$('#chat textarea'))return
     const topics=match(p).lifestyle.discuss
     const questions=prompts.filter(v=>topics.includes(v.id)).map(v=>v.discussion).filter(Boolean)
     const groups=conversationIdeas(p.room||p.extra?.housing==='ready',fields.area[1][p.area],questions)
@@ -4082,7 +4143,7 @@ document.onclick = async (e) => {
     return
   }
   if(a==='useIdea'){
-    const input=$('#chat input')
+    const input=$('#chat textarea')
     if(!input||activePeer!==b.dataset.id||input.form.dataset.peer!==activePeer)return modal.close()
     const next=input.value+(input.value&&!/\s$/.test(input.value)?' ':'')+b.textContent
     if(next.length>input.maxLength)return note('Bản nháp sẽ vượt 350 ký tự. Bạn hãy rút gọn trước nhé.')

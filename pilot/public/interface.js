@@ -90,7 +90,7 @@ function enhanceSearch(){
  }
 }
 function pagingAndMessages(){
- const field=main.querySelector('#chat input[name="text"]'),tools=main.querySelector('.mailTools')
+ const field=main.querySelector('#chat textarea[name="text"]'),tools=main.querySelector('.mailTools')
  if(!field||!tools||tools.querySelector('.rmRemaining')||field.maxLength<1)return
  const note=document.createElement('small')
  note.className='rmRemaining';note.setAttribute('role','status')
@@ -205,7 +205,7 @@ function filterShortcuts(){
  form.prepend(links)
 }
 function chatStarters(){
- const thread=main.querySelector('#msgs'),input=main.querySelector('#chat input[name="text"]')
+ const thread=main.querySelector('#msgs'),input=main.querySelector('#chat textarea[name="text"]')
  if(!thread||!input||thread.dataset.starters)return
  thread.dataset.starters='1'
  function offer(){
