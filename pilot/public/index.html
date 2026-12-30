@@ -23,7 +23,12 @@
     <meta name="twitter:image" content="https://roommatematch-hanoi.vercel.app/roommatematch-hanoi-v1.jpg" />
     <meta name="twitter:image:alt" content="Hai sinh viên cùng dọn vào nhà mới ở Hà Nội." />
     <meta name="description" content="Chọn khu vực, ngân sách và giờ giấc. Xem hai bạn hợp nhau ở điểm nào trước khi gửi lời mời kết nối." />
-    <link rel="stylesheet" href="/leaflet/leaflet.css" />
+    <link rel="preload" as="image" type="image/webp" imagesrcset="/first-day-640.webp 640w, /first-day-1200.webp 1200w" imagesizes="(max-width: 760px) 86vw, (max-width: 1250px) 43vw, 570px" fetchpriority="high" />
+    <script type="module" async src="/session-start.js"></script>
+    <link rel="modulepreload" href="/app.js">
+    <link rel="modulepreload" href="/model.js">
+    <link rel="modulepreload" href="/cohabitation.js">
+    <link rel="modulepreload" href="/matching.js">
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/experience.css" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">

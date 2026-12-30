@@ -6,8 +6,25 @@ export function areaCounts(list){
  for(const p of list){if(Number.isInteger(p.area)&&p.area>=0&&p.area<areas.length)counts.set(p.area,(counts.get(p.area)||0)+1)}
  return [...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0])
 }
-let loading
-export function leafletReady(){
+let loading,mapStyles
+function leafletStyles(){
+ if(document.querySelector('link[href="/leaflet/leaflet.css"]')?.sheet)return Promise.resolve()
+ return mapStyles??=new Promise((resolve,reject)=>{
+   const link=document.createElement('link')
+   link.rel='stylesheet'
+   link.href='/leaflet/leaflet.css'
+   link.onload=()=>resolve()
+   link.onerror=()=>{mapStyles=null;link.remove();reject(Error('map styles'))}
+   const base=document.querySelector('link[href="/style.css"]')
+   if(base)base.before(link)
+   else document.head.append(link)
+ })
+}
+export async function leafletReady(){
+ const [library]=await Promise.all([leafletScript(),leafletStyles()])
+ return library
+}
+function leafletScript(){
  if(globalThis.L)return Promise.resolve(globalThis.L)
  loading??=new Promise((resolve,reject)=>{
   const s=document.createElement('script')

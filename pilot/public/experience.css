@@ -495,15 +495,13 @@ body .googleArea .googleHelp button{min-height:44px;padding:5px 9px}
  body .haHero .rmDeck .rmCaption{font-size:13px}
 }
 
-.cityHomie{display:none}
 @media(max-width:700px){
- body:has(.landing) .miuDock{display:none!important}
- body .haHero .rmCopy:has(.cityHomie){position:relative}
- body .haHero .rmCopy .cityHomie{display:flex;position:absolute;right:0;top:-12px;min-height:44px;align-items:center;padding:0;gap:6px;background:none;border:0;color:#fff;font-size:13px;font-weight:650}
- body .haHero .cityHomie img{border-radius:50%}
- body .haHero .rmCopy:has(.cityHomie) .rmCity{max-width:calc(100% - 112px);white-space:normal;flex-wrap:wrap}
+ body:has(.landing) .miuDock{right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));bottom:clamp(calc(20px + env(safe-area-inset-bottom,0px)),var(--lift,20px),calc(100dvh - 110px))}
+ body:has(.landing) .miuDock.leftSide{right:auto;left:14px}
+ body:has(.landing) .miuDock .launcher{display:grid;place-items:center;padding:2px;border-radius:50%;width:48px;height:48px}
+ body:has(.landing) .miuDock .launcher img{width:42px;height:42px}
+ body:has(.landing) .miuDock .launcher span{display:none}
 }
-@media(max-width:365px){body .haHero .rmCopy .cityHomie{font-size:0;min-width:44px;justify-content:center;gap:0}body .haHero .rmCopy:has(.cityHomie) .rmCity{max-width:calc(100% - 48px)}}
 
 body .hubPick .pickDetail{display:block;color:#006457;font-size:14px;font-weight:700;margin-top:6px;text-decoration:underline;text-underline-offset:3px}
 body .landing .findTop{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#edf5f2;padding:4px;border-radius:16px}
@@ -576,3 +574,25 @@ body .wizard .stage :is(input,textarea,select,button){scroll-margin-block:84px 1
 body .landing #examples .rmBridge{margin:18px 0 0}
 body>header:empty{height:76px;min-height:76px}
 @media(max-width:760px){body>header:empty{height:70px;min-height:70px}}
+
+/* Compact sign-in recovery */
+body .googleArea:has(.recoveryActions) .googleButton:empty{display:none}
+body .googleArea .googleHelp:has(.recoveryActions){
+ display:flex;flex-direction:column;gap:8px;text-align:left;
+ background:#f1f8f6;border-radius:16px;padding:12px 14px;
+ color:#234b46;font-size:14px;line-height:1.5
+}
+body .googleArea .recoveryActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+body .googleArea .recoveryActions button{border-radius:12px;text-decoration:none;padding:6px 10px;font-size:14px;min-height:44px}
+body .googleArea .recoveryActions button[data-a="retryGIS"]{background:#fff;color:#00594f;border:1px solid #bed8d1}
+body .googleArea .googleHelp summary{min-height:44px}
+@media(max-width:650px){
+ body #login{gap:12px;scroll-padding-block:16px}
+ body #login input{font-size:16px;scroll-margin-block:20px}
+ body #login .googleArea .divider{margin-block:10px 0}
+ body #login .googleHelp details[open] p{text-align:left;line-height:1.55}
+ body #login .googleArea .googleHelp button:active{background:#d8efe9}
+}
+
+@media(max-width:700px){body:has(.landing) .miuDock{margin-bottom:var(--avoid,0px)}}
+@media(max-width:700px){body .landing .rmNeed>div:first-child{padding-right:58px;box-sizing:border-box}}

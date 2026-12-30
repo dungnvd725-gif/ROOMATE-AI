@@ -1,3 +1,4 @@
+import {takeInitialRead} from './session-start.js'
 import {greeting,conversationIdeas} from './homie.js'
 import {zones,zoneOf} from './localities.js'
 import {areaCounts,drawAreaMap,stopAreaMap} from './area-map.js'
@@ -801,12 +802,19 @@ function flushPhotos(){
  const pairs=[...batch];
  for(let i=0;i<pairs.length;i+=12)loadPhotos(pairs.slice(i,i+12));
 }
+// Some iOS versions provide AbortController but no AbortSignal.timeout.
+function deadline(ms){
+ if(typeof globalThis.AbortSignal?.timeout==='function')return AbortSignal.timeout(ms)
+ const controller=new AbortController()
+ setTimeout(()=>controller.abort(),ms)
+ return controller.signal
+}
 async function loadPhotos(entries){
  const wanted=new Map(entries);
  for(const key of wanted.keys())loadingPhotos.add(key);
  try{
   const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({action:'avatarPage',viewer:avatarViewer,ids:[...wanted.values()]}),signal:AbortSignal.timeout(10000)});
+   body:JSON.stringify({action:'avatarPage',viewer:avatarViewer,ids:[...wanted.values()]}),signal:deadline(10000)});
   if(!res.ok)return;
   const {photos}=await res.json();
   for(const {id,tag,photo} of photos){
@@ -1338,7 +1346,17 @@ function areaCount(id){
  if(pageMeta)return pageMeta.areas[id]||0
  return people.filter(p=>p.area===id).length
 }
-import {campus} from './campus.js'
+async function campus(root,area,signal){
+ if(!root)return
+ root.setAttribute('aria-busy','true')
+ root.textContent='Đang mở bản đồ…'
+ try{
+   const module=await import('./campus.js')
+   if(root.isConnected)await module.campus(root,area,signal)
+ }catch{
+   if(root.isConnected)root.textContent='Chưa tải được bản đồ. Bạn có thể đóng và mở lại khu vực này.'
+ }finally{root.removeAttribute('aria-busy')}
+}
 import {guidesByArea,dayIdeas} from './places.js'
 const mapsBase="https://www.google.com/maps/"
 const mapLink=(q,t)=>'<a target="_blank" rel="noopener noreferrer" href="'+mapsBase+'search/?api=1&query='+encodeURIComponent(q+', Hà Nội')+'">'+esc(t)+'</a>'
@@ -1785,7 +1803,7 @@ function mast(){
  <div class="rmSpread">
  <div class="rmCopy">
  <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?(invitedDistrict!==''?'Ở ghép tại '+esc(fields.area[1][invitedDistrict]):'Lời mời ở ghép'):'Tìm bạn ở ghép'}</div>
- ${me?'':'<button class="cityHomie" type="button" data-a="assistant" aria-label="Hỏi Homie"><img src="/muop.svg" width="36" height="36" alt="">Hỏi Homie</button>'}
+
  <h1 id="rmHeadline">Tìm bạn ở ghép<br><em>hợp nếp sống<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
  <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Cùng tầm giá, liệu có hợp giờ giấc? So sánh khu vực, ngân sách và thói quen trước khi hẹn xem phòng.'}</p>
  <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('exploreNow',lens+' Tìm nhanh','primary')+btn('previewFit','Thử độ hợp gu','rmAlt')}</div>
@@ -1905,6 +1923,7 @@ function mountHomie(){
  face.onpointermove=e=>{
   if(!drag||!e.isPrimary||(!skip&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7))return
   skip=true
+  dock.style.removeProperty('--avoid')
   dock.classList.toggle('leftSide',e.clientX<innerWidth/2)
   dock.style.setProperty('--lift',Math.max(16,innerHeight-e.clientY-face.offsetHeight/2)+'px')
  }
@@ -1913,8 +1932,31 @@ function mountHomie(){
  window.addEventListener('scroll',()=>{
   hide()
   if(!rest)dock.classList.add('moving')
-  clearTimeout(rest);rest=setTimeout(()=>{dock.classList.remove('moving');rest=0},220)
+  clearTimeout(rest);rest=setTimeout(()=>{dock.classList.remove('moving');rest=0;placeHomie()},220)
  },{passive:true})
+ // Keep the floating control clear of landing-page actions at rest.
+ const phone=matchMedia('(max-width:700px)')
+ function placeHomie(){
+  if(drag||dock.style.getPropertyValue('--lift'))return
+  const page=phone.matches&&$('.landing')
+  if(!page){dock.style.removeProperty('--avoid');return}
+  if(modal.open||!dock.offsetWidth)return
+  const rect=dock.getBoundingClientRect()
+  const bottom=rect.bottom+(parseFloat(dock.style.getPropertyValue('--avoid'))||0)
+  const targets=Array.from(page.querySelectorAll('button,a[href],input,summary,select'),el=>el.getBoundingClientRect())
+   .filter(r=>r.width&&r.right>rect.left-6&&r.left<rect.right+6&&r.top<bottom+6)
+   .sort((a,b)=>b.bottom-a.bottom)
+  let y=bottom
+  for(const r of targets){
+   if(r.bottom<=y-rect.height-6)break
+   if(r.top<y+6)y=r.top-8
+  }
+  dock.style.setProperty('--avoid',bottom-y<=Math.min(185,innerHeight/3)?(bottom-y)+'px':'0px')
+ }
+ placeHomie()
+ window.addEventListener('resize',placeHomie,{passive:true})
+ modal.addEventListener('close',placeHomie)
+ if(window.ResizeObserver)new ResizeObserver(placeHomie).observe(document.body)
  function greet(){
   if(muted||shown>=3)return
   if(!document.hidden&&!modal.open&&!rest&&!drag&&dock.offsetWidth&&!$('.mailbox')&&!$('#analyticsConsent')){
@@ -2431,6 +2473,7 @@ let googleReady = false,
   googleLinked = false,
   googleScript;
 const embedded=/Zalo|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
+const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function googleArea() {
   return '<div class="googleArea"><div class="googleButton"></div><div class="googleHelp" role="status">Đang tải Google…</div><div class="divider">hoặc</div></div>';
 }
@@ -2459,13 +2502,17 @@ async function mountGoogle() {
   const active=()=>attempt===googleAttempt&&box.isConnected&&modal.open
   if(embedded){
     target.hidden=true;
-    help.innerHTML="Để dùng Google, hãy mở trang này trong Safari hoặc Chrome. "+btn("copySite","Sao chép liên kết");
+    help.innerHTML=(appleTouch?'Mở trang trong Safari để dùng Google. Trong menu của ứng dụng, chọn “Mở bằng trình duyệt” hoặc dán liên kết vào Safari. ':'Mở trang bằng trình duyệt để dùng Google. ')+btn("copySite","Sao chép liên kết");
     return
   }
-  const retry=()=>{
-    if(!active())return
-    help.innerHTML='Chưa tải được nút Google. '+btn('retryGIS','Thử lại')+(f.id==='linkGoogle'?'':' Bạn cũng có thể dùng mật khẩu.')
+  const retry=(message='Chưa tải được nút Google.')=>{
+    if(!active()||box.dataset.busy)return
+    target.replaceChildren()
+    help.textContent=navigator.onLine===false?'Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.':message
+    help.insertAdjacentHTML('beforeend','<div class="recoveryActions">'+btn('retryGIS','Thử lại')+(f.id==='linkGoogle'?'':btn('passwordFocus','Dùng mật khẩu'))+'</div>')
   }
+  if(navigator.onLine===false)return retry()
+  if(navigator.cookieEnabled===false)return retry('Trình duyệt đang chặn cookie. Hãy cho phép cookie của RoommateMatch để duy trì phiên đăng nhập.')
   help.textContent="Đang tải Google…";
   target.replaceChildren();
   try {
@@ -2480,7 +2527,7 @@ async function mountGoogle() {
     const config=await configRequest
     if(!active())return
     if(!config?.clientId||!config.nonce)return retry()
-    await loadGIS();
+    try{await loadGIS()}catch{return retry('Google chưa tải được. Kiểm tra mạng hoặc trình chặn nội dung cho trang này.')}
     if (!active()) return;
     const gis = window.google.accounts.id;
     gis.initialize({
@@ -2491,7 +2538,7 @@ async function mountGoogle() {
 
       callback: async ({ credential }={}) => {
         if(!active()||box.dataset.busy)return
-        if(!credential)return retry()
+        if(!credential)return retry('Google chưa trả về thông tin đăng nhập.')
         box.dataset.busy='1'
         help.textContent='Đang xác nhận tài khoản…'
         try {
@@ -2502,6 +2549,7 @@ async function mountGoogle() {
             return;
           }
           const result = await request("google", { credential });
+          if(!result?.me&&!result?.signup&&!result?.operatorOnly)throw Error('Chưa xác nhận được tài khoản. Hãy thử lại.')
           if(!active()){if(me&&!modal.open)render();return}
           if (result.operatorOnly) {location.assign("/admin");return;}
           if (result.signup) {
@@ -2525,15 +2573,28 @@ async function mountGoogle() {
         } catch (e) {
           if(active()){
             delete box.dataset.busy
-            help.textContent=e.message||'Chưa đăng nhập được.'
-            help.insertAdjacentHTML('beforeend',btn('retryGIS','Tải lại nút Google'))
+            help.textContent=e.name==='AbortError'||e.name==='TimeoutError'?'Phản hồi từ máy chủ quá lâu. Kiểm tra kết nối trước khi thử lại.':e instanceof TypeError?'Kết nối bị gián đoạn. Vui lòng thử lại.':e.message||'Chưa đăng nhập được.'
+            help.insertAdjacentHTML('beforeend','<div class="recoveryActions">'+btn('retryGIS','Tải lại nút Google')+'</div>')
           }else if(!modal.open)note(e.message)
         }
       },
     });
-    help.innerHTML='<details><summary>Không mở được Google?</summary><p>Trên iPhone, mở trang bằng Safari rồi chạm lại nút Google. Nếu cửa sổ không hiện, hãy kiểm tra quyền mở cửa sổ bật lên cho trang này.</p>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</details>'
-    setTimeout(()=>{if(active()&&!box.dataset.busy&&!target.querySelector("iframe"))retry()},8500);
-    gis.renderButton(box.querySelector(".googleButton"), {
+    help.innerHTML='<details><summary>Không mở được Google?</summary><p>'+(appleTouch?'Mở trang trong Safari. Nếu đã chọn tài khoản mà chưa quay lại được, trở về tab này rồi thử lại.':'Trở lại tab RoommateMatch sau khi chọn tài khoản. Nếu cửa sổ bị chặn, hãy kiểm tra quyền mở cửa sổ cho trang này.')+'</p>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</details>'
+    let hintTimer
+    function remind(){
+      clearTimeout(hintTimer)
+      hintTimer=setTimeout(()=>{
+        if(!active()||box.dataset.busy||document.hidden)return
+        const panel=help.querySelector('details')
+        if(panel&&appleTouch)panel.open=true
+      },18000)
+    }
+    setTimeout(()=>{
+      if(!active()||box.dataset.busy)return
+      if(!target.querySelector('iframe'))retry('Không thấy nút đăng nhập Google. Hãy tải lại nút hoặc thử trong trình duyệt.')
+    },8500);
+    gis.renderButton(target, {
+      click_listener:remind,
       type: "standard",
       theme: "outline",
       size: "large",
@@ -3391,7 +3452,7 @@ async function pollMail(force=false,full=false){
  if(main.hasAttribute('aria-busy')){pollBusy=false;return}
  const seq=latestRequest, key=draftKey,spec=pageSpec()
  try{
- const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,discovery:spec,syncTag:full||force?undefined:syncTag}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',pagedPhotos:true,discovery:spec,syncTag:full||force?undefined:syncTag}),signal:deadline(12000)})
  const data=await res.json()
  if(seq!==latestRequest||!me||JSON.stringify(spec)!==JSON.stringify(pageSpec()))return
  if(!res.ok||data.draftKey!==key){
@@ -3467,17 +3528,21 @@ function note(s) {
   clearTimeout(timer);
   timer = setTimeout(() => (a.hidden = true), 5000);
 }
-async function request(action, data = {}, navigation) {
+async function request(action, data = {}, navigation, initial=false) {
   const seq=++latestRequest, spec=navigation?navigation.spec:pageSpec()
   if(!navigation){pageBusy++;main.removeAttribute('aria-busy')}
-  const r = await fetch("/api/pilot", {
+  const body=JSON.stringify({ ...data, action, pagedPhotos:true, discovery:spec })
+  const early=initial ? await takeInitialRead(body) : null
+  if(early?.error)throw early.error
+  const r = early || await fetch("/api/pilot", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, action, pagedPhotos:true, discovery:spec }),
+    body,
+    ...(['read','google'].includes(action)?{signal:deadline(18000)}:{}),
   });
   const d = await r.json();
   if(navigation&&(navigation.ticket!==pageBusy||seq!==latestRequest||navigation.owner!==draftKey||navigation.origin!==page))return
-  if (r.status === 401) {
+  if (r.status === 401 && !(action==='google'&&!me)) {
     temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);
     modal.close();
     me = null;
@@ -4006,6 +4071,13 @@ document.onclick = async (e) => {
   if(a==="talk"){
     modal.close();page="inbox";activePeer=b.dataset.id;render();scrollTo(0,0);return
   }
+  if(a==='passwordFocus'){
+    const form=b.closest('form')
+    const user=form?.elements.namedItem('login')
+    const field=user&&!user.value?user:form?.elements.namedItem('pass')
+    field?.focus()
+    return
+  }
   if(a==="retryGIS")return mountGoogle()
   if(a==="copySite"){
     try{await navigator.clipboard.writeText(location.origin+"/");note("Đã sao chép liên kết.")}
@@ -4247,7 +4319,7 @@ document.onclick = async (e) => {
   }
 };
 async function start() {
-  const configPromise = fetch("/api/pilot")
+  const configPromise = fetch("/api/pilot",{signal:deadline(12000)})
     .then((r) => r.json())
     .then((d) => {
       googleReady = !!d.google;
@@ -4259,9 +4331,9 @@ async function start() {
     })
     .catch(() => null);
   try {
-    await request("read");
+    await request("read",{},undefined,true);
   } catch (e) {
-    if (e.message !== "Vui lòng đăng nhập lại.") note(e.message);
+    if (e.message !== "Vui lòng đăng nhập lại.") note('Chưa tải được tài khoản. Kiểm tra kết nối rồi tải lại trang.');
   }
   render();
   mountHomie();
