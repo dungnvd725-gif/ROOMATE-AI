@@ -1,9 +1,9 @@
-import {setupCard} from './gu-card.js'
+import {setupCard,quizProfile} from './gu-card.js'
 import {rounds,decorate} from './living-lab.js'
 
 // V1 codes follow the four original rounds in fixed order, independent of profile scores.
 export function startPreview(root,member){
- let picks=''
+ let picks='',editing=-1,peerCode=''
  const action=(key,label,style='')=>'<button type="button" data-preview="'+key+'" class="'+style+'">'+label+'</button>'
  const cta=member?'<button type="button" class="primary" data-a="living">Mở không gian sống chung</button>':'<button type="button" class="primary" data-a="join">Tạo hồ sơ miễn phí</button>'
  function show(title,body){
@@ -13,25 +13,32 @@ export function startPreview(root,member){
   root.closest('dialog').scrollTop=0
  }
  function ask(){
-  const i=picks.length
+  const i=editing<0?picks.length:editing
   const [,time,topic,question,options]=rounds[i]
   show('<span class="llStep">Tình huống '+(i+1)+' trên 4</span>'+topic,
    '<progress aria-label="Tiến độ" max="4" value="'+(i+1)+'"></progress><div class="llScene"><small>'+time+'</small><h3>'+(i===0?'Bạn cùng phòng phải thi sớm ngày mai. Bạn đang họp nhóm trực tuyến và còn 40 phút nữa mới xong.':question)+'</h3></div><b>Bạn sẽ làm gì?</b>'+
-   options.map((o,j)=>action('ABC'[j],o,'previewChoice')).join('')+
-   (i?action('back','Quay lại'):'<small>Chọn theo ý bạn. Không có đáp án đúng hay sai. Bạn có thể nhập mã của bạn bè sau câu cuối.</small>'))
+   options.map((o,j)=>action('ABC'[j],o,'previewChoice'+(editing===i&&picks[i]==='ABC'[j]?' chosenAnswer':''))).join('')+
+   (editing>=0?action('result','Giữ lựa chọn cũ'):i?action('back','Quay lại'):'<small>Chọn theo ý bạn. Không có đáp án đúng hay sai. Bạn có thể nhập mã của bạn bè sau câu cuối.</small>'))
  }
- const summary=()=>rounds.map((r,i)=>'<div class="previewRow"><b>'+r[2]+'</b><div>'+r[4]['ABC'.indexOf(picks[i])]+'</div></div>').join('')
+ const summary=()=>rounds.map((r,i)=>'<div class="previewRow"><button type="button" data-preview="edit'+i+'" aria-label="Sửa câu '+(i+1)+'">Sửa</button><b>'+r[2]+'</b><div>'+r[4]['ABC'.indexOf(picks[i])]+'</div></div>').join('')
  function result(){
-  show('Gu ở ghép của bạn','<p class="quizLead">Kết quả tham khảo từ 4 tình huống.</p><button type="button" class="primary quizSearch" data-a="findAfterQuiz">Tìm người phù hợp</button>'+action('back','Sửa lựa chọn','quizEdit')+'<button type="button" class="guSkip">So sánh mã</button><div class="guCard"></div><h3>So sánh cùng bạn bè</h3><div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
+  editing=-1
+  const {title,desc}=quizProfile(picks)
+  show('Gu ở ghép của bạn','<section class="styleResult"><small>Gợi ý từ 4 tình huống</small><h3>'+title+'</h3><p>'+desc+'</p></section><button type="button" class="primary quizSearch" data-a="findAfterQuiz">Tìm người phù hợp</button>'+action('review','Sửa câu trả lời','quizEdit')+'<button type="button" class="guSkip">So sánh mã</button><details class="makePoster"><summary>Tạo ảnh chia sẻ</summary><div class="guCard"></div></details><h3>So sánh cùng bạn bè</h3><div class="previewCode"><span>Mã lựa chọn</span><strong>'+picks+'</strong></div>'+
    '<p>Gửi mã này để bạn bè trả lời bốn câu rồi so sánh. Người có mã có thể xem các lựa chọn của bạn.</p>'+
    action('share','Gửi lời mời kèm mã','primary')+
    '<p role="status"></p><form class="codeForm"><label>Mã của bạn cùng phòng<input name="code" placeholder="Ví dụ ABCA" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><button type="submit">So sánh</button></form>'+
    '<div aria-live="polite" class="codeError"></div>'+
-   '<div class="previewList">'+summary()+'</div>'+cta+
+   '<div class="previewList"><h3>Câu trả lời của bạn</h3>'+summary()+'</div>'+cta+
    action('reset','Thử lại từ đầu')+'<small>Đóng cửa sổ sẽ xóa lượt thử trên trang này.</small>')
-  setupCard(root.querySelector('.guCard'),picks)
-  const meaning=root.querySelector('.guCard canvas')?.getAttribute('aria-label')
-  if(meaning)root.querySelector('.quizLead').textContent=meaning
+  const poster=root.querySelector('.makePoster')
+  poster.addEventListener('toggle',()=>{
+   const box=poster.querySelector('.guCard')
+   if(poster.open&&poster.isConnected&&!box.children.length)setupCard(box,picks)
+  })
+  const field=root.querySelector('[name=code]')
+  field.value=peerCode
+  field.oninput=()=>{peerCode=field.value}
   root.querySelector('.guSkip').onclick=()=>{
    const input=root.querySelector('[name=code]')
    input.focus();input.scrollIntoView({block:'center'})
@@ -71,11 +78,19 @@ export function startPreview(root,member){
  root.onclick=e=>{
   const k=e.target.closest('[data-preview]')?.dataset.preview
   if(!k)return
+  if(k==='review'){
+   const list=root.querySelector('.previewList')
+   list.querySelector('button').focus({preventScroll:true})
+   list.scrollIntoView({block:'start',behavior:'instant'})
+   return
+  }
   if(k==='share')return share()
   if(k==='result')return result()
-  if(k==='reset')picks=''
+  if(/^edit[0-3]$/.test(k)){editing=Number(k.slice(-1));return ask()}
+  if(k==='reset'){picks='';peerCode='';editing=-1}
+
   else if(k==='back')picks=picks.slice(0,-1)
-  else if(/^[ABC]$/.test(k))picks+=k
+  else if(/^[ABC]$/.test(k))picks=editing<0?picks+k:picks.slice(0,editing)+k+picks.slice(editing+1)
   if(picks.length===4)result();else ask()
  }
  ask()

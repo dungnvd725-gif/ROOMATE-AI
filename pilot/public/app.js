@@ -2378,6 +2378,28 @@ function rankedProfiles(rows,criteria,mode){
 const narrowResults=window.matchMedia('(max-width: 650px)')
 let resultPage=0, resultKey=''
 let pageMeta=null, pagedAvailable=false, loadedKey='', pageBusy=0, fullView=false
+// Resume only explicitly applied, public criteria. Never forward guest free text.
+function appliedGuestCriteria(){
+ const out={}
+ if(trialMode||tested)return out
+ for(const key of ['area','budget','sleep','noise','clean','smoke','gender','guest']){
+   const value=sampleFilter[key]
+   if(value!=null&&/^\d{1,2}$/.test(String(value))&&fields[key]?.[1]?.[Number(value)]!=null)out[key]=String(value)
+ }
+ return out
+}
+function finishLogin(){
+ modal.close()
+ page='discover'
+ render()
+ const results=Object.keys(filter).length&&document.querySelector('.resultsList')
+ if(results){
+   const title=results.querySelector('h2')||results
+   title.tabIndex=-1
+   title.focus({preventScroll:true})
+   title.scrollIntoView({block:'start',behavior:'instant'})
+ }else scrollTo(0,0)
+}
 function pageSpec(){
  if(fullView||page==='connections'||page==='places'||mapMode||sortBy==='fit')return
  const size=narrowResults.matches?4:12
@@ -2633,11 +2655,7 @@ async function mountGoogle() {
               "Đã chọn Google. Đặt mật khẩu dự phòng.";
             return;
           }
-          modal.close();
-          page = "discover";
-          filter = {};
-          render();
-          scrollTo(0, 0);
+          finishLogin()
         } catch (e) {
           if(active()){
             delete box.dataset.busy
@@ -2651,22 +2669,27 @@ async function mountGoogle() {
     help.innerHTML='<details class="gisSupport"><summary>Không mở được Google?</summary><div class="gisBody"><strong class="gisState"></strong><p>'+(appleTouch?'Nếu đã chọn tài khoản, hãy quay lại tab Safari này. Nếu vẫn chưa đăng nhập được, hãy tải lại nút rồi thử lại.':'Nếu cửa sổ chọn tài khoản bị chặn, hãy kiểm tra quyền mở cửa sổ cho trang này.')+'</p><div>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</div></div></details>'
     const panel=help.querySelector('details')
     panel.addEventListener('toggle',()=>{if(panel.open)googleHelpState(box)})
-    let hintTimer
+    let hintTimer,waitingSince=0
+    function offerHelp(){
+      if(!active()||box.dataset.busy||box.dataset.flow!=='waiting'||document.hidden||!appleTouch||!waitingSince)return
+      if(Date.now()-waitingSince<18000||f.querySelector('input:focus,textarea:focus'))return
+      waitingSince=0
+      panel.open=true
+      googleHelpState(box)
+    }
     function remind(){
       if(!active()||box.dataset.busy||box.dataset.flow==='retry')return
       box.dataset.flow='waiting'
       googleHelpState(box)
       clearTimeout(hintTimer)
-      hintTimer=setTimeout(()=>{
-        if(!active()||box.dataset.busy||document.hidden)return
-        const panel=help.querySelector('details')
-        if(panel&&appleTouch)panel.open=true
-      },18000)
+      waitingSince=Date.now()
+      hintTimer=setTimeout(offerHelp,18000)
     }
     const since=Date.now()
     const inspect=()=>{
       if(checkGoogleFrame!==inspect||!active()||box.dataset.busy||document.hidden||Date.now()-since<8400)return
       if(!box.getClientRects().length)return
+      offerHelp()
       if(panel.open)googleHelpState(box)
       if(!visibleGoogleButton(target))retry('Nút Google chưa hiển thị. Bạn có thể thử lại hoặc đăng nhập bằng mật khẩu.')
     }
@@ -3644,7 +3667,10 @@ function note(s) {
   timer = setTimeout(() => (a.hidden = true), 5000);
 }
 async function request(action, data = {}, navigation, initial=false) {
-  const seq=++latestRequest, spec=navigation?navigation.spec:pageSpec()
+  const signingIn=!me&&['google','login','keyLogin'].includes(action)
+  const seq=++latestRequest, spec=signingIn
+    ?{size:narrowResults.matches?4:12,index:0,sort:'match',filter:appliedGuestCriteria()}
+    :navigation?navigation.spec:pageSpec()
   if(!navigation){pageBusy++;main.removeAttribute('aria-busy')}
   const body=JSON.stringify({ ...data, action, pagedPhotos:true, discovery:spec })
   const early=initial ? await takeInitialRead(body) : null
@@ -3679,6 +3705,12 @@ async function request(action, data = {}, navigation, initial=false) {
   hasKey = d.hasKey;
   me = d.me;hiddenByAdmin=!!d.hiddenByAdmin;limited=!!d.limited;
   searches=d.searches||[];paused=!!d.paused;permissions=d.permissions
+  if(signingIn&&me){
+    filter=spec.filter
+    mapMode=false;sortBy='match';filtersOpen=false
+    resultKey='';resultPage=0
+    sampleFilter={};tested=false;trialMode=false
+  }
   rememberPage(d,spec);syncTag=d.syncTag;quietPolls=0;mailErrors=0;avatarViewer=d.avatarViewer;people = d.people || [];syncPhotos(people);latestRequest++;
   if(d.paused){temporary.clear();resetRoom(draftKey)}
   if(d.serverTime)clockOffset=d.serverTime-Date.now()
@@ -3877,6 +3909,7 @@ document.addEventListener("submit", async (e) => {
     const result = await request(f.id === "edit" ? "update" : f.id, b);
     modal.close();
     if(f.dataset.draft){f.dataset.done="true";forget(f.dataset.draft)}
+    if(f.id==='login')return finishLogin()
     page = f.id==="edit"?"edit":"discover";
     filter = {};
     render();
@@ -4375,11 +4408,7 @@ document.onclick = async (e) => {
         optionsJSON,
       });
       await request("keyLogin", { login, response });
-      modal.close();
-      page = "discover";
-      filter = {};
-      render();
-      scrollTo(0, 0);
+      finishLogin()
       return;
     }
 

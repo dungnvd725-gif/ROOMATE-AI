@@ -44,6 +44,10 @@ function draw(canvas,img,type,scene){
  line('Thử độ hợp gu',62,1290,34,accent,340)
  c.textAlign='right';line('roommatematch-hanoi.vercel.app',1018,1290,29,'white',598);c.textAlign='left'
 }
+export function quizProfile(code){
+ const [title,desc,question]=types[styleOf(code)]
+ return {title,desc,question}
+}
 export function setupCard(box,code){
  const type=styleOf(code),[title,desc,question]=types[type]
  box.innerHTML='<div class="guPoster"><canvas width="1080" height="1350" role="img"></canvas></div>'+
