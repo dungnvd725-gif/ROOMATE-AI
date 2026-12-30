@@ -662,3 +662,7 @@ body .rmBoot a{display:inline-flex;padding:12px;color:#00675b;text-decoration:un
 @keyframes rmReveal{from{visibility:hidden}to{visibility:visible}}
 
 body:has(.rmBoot) footer:empty{display:none}
+
+body #join .renewJoin{padding:14px 16px;border-radius:16px;background:#ecf8f2;color:#08493e;margin:4px 0 12px;text-align:left;line-height:1.5}
+body #join .renewJoin p{font-size:15px;line-height:1.5;margin:4px 0 0;color:#2e574d}
+body .mailGrid .rmLatest.hasNew:not([hidden]){color:#063d35;background:#ffdf9e;border:1px solid #ecc785;min-height:44px;font-weight:700}

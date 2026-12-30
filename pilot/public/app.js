@@ -2656,9 +2656,11 @@ async function mountGoogle() {
           if(!active()){if(me&&!modal.open)render();return}
           if (result.operatorOnly) {location.assign("/admin");return;}
           if (result.signup) {
-            if (f.id !== "join") open(form("join"), false);
+            if (f.id !== "join") open(form("join",guestPlan(sampleFilter,joinSeed("join"))), false);
             const formEl = $("#join");
             formEl.googleToken = credential;
+            formEl.googleUntil = issuedAt+1800000;
+            formEl.querySelector('.renewJoin')?.remove();
             const el = formEl.elements;
             el.login.value = result.signup.email;
             el.login.readOnly = true;
@@ -3004,6 +3006,21 @@ function wrapChoice(select){
   box.firstElementChild.textContent=select.selectedOptions[0]?.textContent||'Chọn mục';
   box.classList.toggle('isDisabled',select.disabled);
 }
+function renewJoin(f){
+ if(!f.isConnected||!modal.open||f.id!=='join'||!f.googleToken)return
+ delete f.googleToken
+ delete f.googleUntil
+ f.elements.login.readOnly=false
+ const hint=f.querySelector('.loginHint')
+ hint.textContent=''
+ const stage=f.querySelector('.stage')
+ stage.insertAdjacentHTML('afterbegin','<div class="renewJoin" role="status" tabindex="-1"><strong>Xác nhận lại Google</strong><p>Thông tin bạn vừa điền vẫn còn. Chọn lại tài khoản Google hoặc dùng email và mật khẩu để tiếp tục.</p></div>'+googleArea())
+ advance(f,0)
+ const banner=f.querySelector('.renewJoin')
+ banner.focus({preventScroll:true})
+ modal.scrollTop=0
+ mountGoogle()
+}
 function advance(f, next) {
  if(next===1 && f.dataset.step==='0'){
  for(const el of f.querySelectorAll('.lookupField input')){
@@ -3054,6 +3071,10 @@ function advance(f, next) {
           );
           return false;
         }
+    if(i===4&&f.id==='join'&&f.googleToken&&Date.now()>=f.googleUntil){
+      renewJoin(f)
+      return false
+    }
     if (i === 4) return true;
   }
   if (next < 0) {
@@ -3599,31 +3620,70 @@ function viewingPrompt(p){
  return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn xem phòng','',p.id)+'</div>'
 }
 
+const chatCache=new WeakMap()
+const chatDay=new Intl.DateTimeFormat('vi-VN'),chatTime=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit'})
 function messages(p){
  const el=$("#msgs")
  if(!el||!p||p.id!==activePeer)return
- const end=el.scrollHeight-el.scrollTop-el.clientHeight<72||!el.children.length
- const lastSeen=Number(el.dataset.lastAt||0)
- const latest=p.messages.at(-1)?.at||0
- const previousCount=el.children.length
- let day=''
- el.innerHTML=p.messages.map(m=>{
-  const date=new Date(m.at).toLocaleDateString('vi-VN')
-  const now=new Date(),prior=new Date(now)
-  prior.setDate(now.getDate()-1)
-  const dayLabel=date===now.toLocaleDateString('vi-VN')?'Hôm nay':date===prior.toLocaleDateString('vi-VN')?'Hôm qua':date
-  const divider=date===day?'':'<div class="rmDay">'+dayLabel+'</div>'
+ const old=chatCache.get(el),rows=p.messages,latest=rows.at(-1)?.at||0
+ const near=()=>el.scrollHeight-el.scrollTop-el.clientHeight<72
+ const end=!old||old.id!==p.id||near()
+ const fresh=old&&old.id===p.id&&latest>old.latest
+ const today=chatDay.format(),prior=new Date()
+ prior.setDate(prior.getDate()-1)
+ const yesterday=chatDay.format(prior)
+ const same=(m,n)=>n&&m.at===n.at&&m.to===n.to&&m.text===n.text
+ const append=old&&old.id===p.id&&old.today===today&&old.rows.length>0&&old.rows.every((m,i)=>same(m,rows[i]))
+ const top=el.scrollTop
+ let anchor=-1,offset=0
+ if(!append&&!end){
+  const rect=el.getBoundingClientRect()
+  const idx=Array.from(el.querySelectorAll('p')).findIndex(x=>x.getBoundingClientRect().bottom>rect.top)
+  if(idx>=0&&old.rows[idx]){
+   anchor=rows.findIndex(m=>same(m,old.rows[idx]))
+   offset=el.querySelectorAll('p')[idx].getBoundingClientRect().top
+  }
+ }
+ el.querySelector('.pkMeet')?.remove()
+ let day=append?old.day:''
+ const html=rows.slice(append?old.rows.length:0).map(m=>{
+  const date=chatDay.format(new Date(m.at))
+  const label=date===today?'Hôm nay':date===yesterday?'Hôm qua':date
+  const divider=date===day?'':'<div class="rmDay">'+label+'</div>'
   day=date
-  return divider+'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+'</time></p>'
- }).join("")||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối!'+btn('nextTogether','Gợi ý riêng cho hai bạn','duetFirst',p.id)+'</div>'
+  return divider+'<p class="'+(m.to===p.id?'mine':'')+'">'+esc(m.text)+'<time>'+chatTime.format(new Date(m.at))+'</time></p>'
+ }).join('')
+ if(!append)el.innerHTML=html||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối!'+btn('nextTogether','Gợi ý riêng cho hai bạn','duetFirst',p.id)+'</div>'
+ else if(html)el.insertAdjacentHTML('beforeend',html)
  const prompt=viewingPrompt(p)
  if(prompt)el.insertAdjacentHTML('beforeend',prompt)
+ const state={id:p.id,today,day,latest,rows:rows.map(({at,to,text})=>({at,to,text}))}
+ chatCache.set(el,state)
  el.dataset.lastAt=String(latest)
- if(previousCount&&latest>lastSeen)el.querySelector('p:last-of-type')?.classList.add('rmArrived')
- if(end||(latest>lastSeen&&p.messages.at(-1)?.to===p.id))el.scrollTop=el.scrollHeight
- const mark=()=>{if(!document.hidden&&!modal.open&&el.scrollHeight-el.clientHeight-el.scrollTop<72){unread(p,true);counters();$('#mailList').innerHTML=threadList()}}
+ if(fresh)el.querySelector('p:last-of-type')?.classList.add('rmArrived')
+ if(end||(fresh&&rows.at(-1)?.to===p.id))el.scrollTop=el.scrollHeight
+ else{
+  el.scrollTop=top
+  if(anchor>=0)el.scrollTop+=el.querySelectorAll('p')[anchor].getBoundingClientRect().top-offset
+
+ }
+ function mark(){
+  if(document.hidden||modal.open||!near()||!el.isConnected||p.id!==activePeer)return
+  if(!unread(p))return
+  unread(p,true);counters()
+  const list=$('#mailList')
+  if(list)list.innerHTML=threadList()
+ }
+ if(!old)el.closest('.mailGrid')?.querySelector('.mailTools')?.addEventListener('click',event=>{
+  if(event.target.closest('.rmLatest')&&el.isConnected){
+   event.stopPropagation()
+   el.scrollTop=el.scrollHeight
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{el.scrollTop=el.scrollHeight;el.onscroll?.()}))
+  }
+ },true)
  el.onscroll=mark;mark()
 }
+modal.addEventListener('close',()=>$('#msgs')?.onscroll?.())
 let syncTag,quietPolls=0,mailErrors=0
 async function pollMail(force=false,full=false){
  if(!me||document.hidden||pollBusy||checking||paused)return
@@ -3724,7 +3784,7 @@ async function request(action, data = {}, navigation, initial=false) {
   });
   const d = await r.json();
   if(navigation&&(navigation.ticket!==pageBusy||seq!==latestRequest||navigation.owner!==draftKey||navigation.origin!==page))return
-  if (r.status === 401 && !(action==='google'&&!me)) {
+  if (r.status === 401 && !(!me&&(action==='google'||(action==='join'&&data.credential)))) {
     temporary.clear();resetRoom(draftKey);votes.clear();drafts.clear();unsent.clear();activePeer="";forget(draftKey);
     modal.close();
     me = null;
@@ -3965,6 +4025,10 @@ document.addEventListener("submit", async (e) => {
     }
     if (result.recovery) backup(result.recovery);
   } catch (err) {
+    if(f.id==='join'&&f.googleToken&&/Không xác nhận được tài khoản Google|đóng và mở lại cửa sổ đăng nhập/i.test(err.message)){
+      renewJoin(f)
+      return
+    }
     if (b.turnstileToken && f.isConnected) {
       mountChallenge(f);
       if(f.id==="join" && f.querySelector(".googleArea") && /Xác minh đang|Máy chủ chưa xác minh/.test(err.message)){
@@ -3980,7 +4044,7 @@ document.addEventListener("submit", async (e) => {
   } finally {
     if(protectedForm){
       delete f.dataset.sending;
-      if(s)s.textContent=label;
+      if(s&&!f.querySelector('.renewJoin'))s.textContent=label;
     }
     if (s) s.disabled = waiting(f);
   }
