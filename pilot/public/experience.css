@@ -596,3 +596,15 @@ body .googleArea .googleHelp summary{min-height:44px}
 
 @media(max-width:700px){body:has(.landing) .miuDock{margin-bottom:var(--avoid,0px)}}
 @media(max-width:700px){body .landing .rmNeed>div:first-child{padding-right:58px;box-sizing:border-box}}
+
+.profileSheet .moreCriteria{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.profileSheet .moreCriteria button{background:#e7f6f0;border:1px solid #c2e5d8;padding:8px 13px;border-radius:14px;color:#005d50;font-size:14px;font-weight:700;min-height:44px;text-decoration:none}
+.profileSheet .moreCriteria button:active{background:#d0ede2}
+body .googleArea .googleButton{max-width:100%;min-width:0}
+body .googleArea .googleButton iframe{max-width:100%}
+@media(max-width:700px){
+ body .profileSheet .moreCriteria button{flex:1 1 126px}
+ body .profileSheet .scoreTitle{font-size:21px;line-height:1.3;letter-spacing:-.025em;margin-top:16px}
+ body #fast :is(select,input):focus-visible{outline:2px solid #007461;outline-offset:2px}
+ body .landing #examples{scroll-margin-top:80px}
+}

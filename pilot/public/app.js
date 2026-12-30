@@ -949,7 +949,18 @@ function quickResults(c){
  signal("search",c)
  c=cleanCriteria(c)
  if(me){filter=c;filtersOpen=false;page='discover';render();if(!(pageMeta?.all??people.length)&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
- else{sampleFilter=c;tested=false;trialMode=false;landing()}
+ else{
+   sampleFilter=c;tested=false;trialMode=false
+   // Preserve the hero, district gallery and map state when only criteria change.
+   const finder=main.querySelector('.landing .finder')
+   const trial=finder?.querySelector('#try')
+   if(finder&&trial&&main.querySelector('#examples')){
+     trial.hidden=true
+     finder.outerHTML=quickPanel()
+     main.querySelector('.landing .finder').append(trial)
+     showExamples()
+   }else landing()
+ }
  if(main.hasAttribute('aria-busy'))return
  const target=me?($('.resultsList h2')||$('.resultsList .noResults')||$('.noResults')):$('#examples')
  if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
@@ -1767,7 +1778,7 @@ const inviteKinds={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm t
 const via=new URLSearchParams(location.search).get('via')
 const invitePlatform=value=>['facebook','zalo','messenger'].includes(value)?value:''
 const inviteChannel=invitePlatform(new URLSearchParams(location.search).get('channel'))
-const inviteKind=Object.hasOwn(inviteKinds,via||'')?via:''
+const inviteKind=Object.prototype.hasOwnProperty.call(inviteKinds,via||'')?via:''
 const inviteLine={friends:'Cùng thử 4 tình huống ở ghép để xem mình hợp nhau ở điểm nào nhé!',campus:'Bạn đang tìm người ở ghép gần trường tại Hà Nội? Tạo hồ sơ miễn phí và tìm bạn cùng khu vực, hợp giờ giấc.',housing:'Đang có phòng trống hay cần người cùng thuê tại Hà Nội? Tìm bạn theo khu vực, ngân sách và nếp sống trên RoommateMatch.'}
 function invitationArea(value){
  if(typeof value!=='string'||!/^(0|[1-9]\d?)$/.test(value))return ''
@@ -1793,7 +1804,7 @@ function updateInvitation(field){
  }
 }
 function inviteKit(kind='friends'){
- if(!Object.hasOwn(inviteKinds,kind))return
+ if(!Object.prototype.hasOwnProperty.call(inviteKinds,kind))return
  const url=inviteURL(kind,'')
  open('<section class="inviteKit" data-kind="'+kind+'"><h2>Mời bạn tìm người ở ghép</h2><p>Chọn nơi bạn muốn chia sẻ để soạn lời mời.</p><div class="viaButtons">'+Object.entries(inviteKinds).map(([k,v])=>btn('viaPick',v,k===kind?'primary':'outline',k)).join('')+'</div><label>Nền tảng chia sẻ<select id="invitePlatform"><option value="">Không gắn nhãn</option><option value="facebook">Facebook</option><option value="zalo">Zalo</option><option value="messenger">Messenger</option></select></label><label>Khu vực mời (tùy chọn)<select id="inviteDistrict"><option value="">Toàn Hà Nội</option>'+opts(fields.area[1],-1)+'</select></label><label>Lời mời<textarea maxlength="400" rows="4">'+esc(inviteLine[kind])+'</textarea></label><label>Đường dẫn<input readonly value="'+esc(url)+'"></label><small>Link gồm loại lời mời và các nhãn nền tảng, khu vực bạn chọn. Không kèm tên, ảnh hay địa chỉ cụ thể.</small><div class="viaButtons">'+(navigator.share?btn('sendLink','Chia sẻ','primary'):'')+btn('copyPost','Sao chép cả bài','primary')+btn('copyLink','Chép link','outline')+'</div></section>',false)
 }
@@ -2492,12 +2503,24 @@ function loadGIS() {
     document.head.append(script);
   }));
 }
+// Returning from a suspended tab must never submit a previous credential.
 let googleAttempt=0
+let checkGoogleFrame
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return
+ const box=modal.querySelector('.googleArea')
+ if(modal.open&&box&&!box.dataset.busy&&box.querySelector('.googleButton')&&!embedded)mountGoogle()
+})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)checkGoogleFrame?.()
+})
+modal.addEventListener('close',()=>{if(!modal.open)checkGoogleFrame=null})
 let configRequest
 async function mountGoogle() {
   const box = modal.querySelector(".googleArea");
   if (!box) return;
   const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
+  checkGoogleFrame=null
   const attempt=++googleAttempt
   const active=()=>attempt===googleAttempt&&box.isConnected&&modal.open
   if(embedded){
@@ -2507,6 +2530,7 @@ async function mountGoogle() {
   }
   const retry=(message='Chưa tải được nút Google.')=>{
     if(!active()||box.dataset.busy)return
+    checkGoogleFrame=null
     target.replaceChildren()
     help.textContent=navigator.onLine===false?'Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.':message
     help.insertAdjacentHTML('beforeend','<div class="recoveryActions">'+btn('retryGIS','Thử lại')+(f.id==='linkGoogle'?'':btn('passwordFocus','Dùng mật khẩu'))+'</div>')
@@ -2524,10 +2548,12 @@ async function mountGoogle() {
         .then(r=>r.ok?r.json():null)
         .finally(()=>{clearTimeout(timer);configRequest=null})
     }
+    // Start both downloads only after the sign-in form has opened.
+    const scriptReady=loadGIS().then(()=>true,()=>false)
     const config=await configRequest
     if(!active())return
     if(!config?.clientId||!config.nonce)return retry()
-    try{await loadGIS()}catch{return retry('Google chưa tải được. Kiểm tra mạng hoặc trình chặn nội dung cho trang này.')}
+    if(!await scriptReady)return retry('Google chưa tải được. Kiểm tra mạng hoặc trình chặn nội dung cho trang này.')
     if (!active()) return;
     const gis = window.google.accounts.id;
     gis.initialize({
@@ -2539,6 +2565,7 @@ async function mountGoogle() {
       callback: async ({ credential }={}) => {
         if(!active()||box.dataset.busy)return
         if(!credential)return retry('Google chưa trả về thông tin đăng nhập.')
+        checkGoogleFrame=null
         box.dataset.busy='1'
         help.textContent='Đang xác nhận tài khoản…'
         try {
@@ -2574,7 +2601,7 @@ async function mountGoogle() {
           if(active()){
             delete box.dataset.busy
             help.textContent=e.name==='AbortError'||e.name==='TimeoutError'?'Phản hồi từ máy chủ quá lâu. Kiểm tra kết nối trước khi thử lại.':e instanceof TypeError?'Kết nối bị gián đoạn. Vui lòng thử lại.':e.message||'Chưa đăng nhập được.'
-            help.insertAdjacentHTML('beforeend','<div class="recoveryActions">'+btn('retryGIS','Tải lại nút Google')+'</div>')
+            retry(help.textContent)
           }else if(!modal.open)note(e.message)
         }
       },
@@ -2589,10 +2616,18 @@ async function mountGoogle() {
         if(panel&&appleTouch)panel.open=true
       },18000)
     }
-    setTimeout(()=>{
-      if(!active()||box.dataset.busy)return
-      if(!target.querySelector('iframe'))retry('Không thấy nút đăng nhập Google. Hãy tải lại nút hoặc thử trong trình duyệt.')
-    },8500);
+    const since=Date.now()
+    const inspect=()=>{
+      if(checkGoogleFrame!==inspect||!active()||box.dataset.busy||document.hidden||Date.now()-since<8400)return
+      if(!box.getClientRects().length)return
+      const usable=Array.from(target.querySelectorAll('iframe')).some(frame=>{
+        const rect=frame.getBoundingClientRect()
+        return rect.width>20&&rect.height>15&&getComputedStyle(frame).visibility!=='hidden'
+      })
+      if(!usable)retry('Nút Google chưa hiển thị. Bạn có thể thử lại hoặc đăng nhập bằng mật khẩu.')
+    }
+    checkGoogleFrame=inspect
+    setTimeout(inspect,8500)
     gis.renderButton(target, {
       click_listener:remind,
       type: "standard",
@@ -3217,6 +3252,7 @@ function detail(id,trackView=true) {
   const m = match(p),
     { score, rows } = m;
   const connected = p.sent && p.received;
+  const missing=!me&&score==null?['area','budget','sleep'].filter(k=>sampleFilter[k]==null||sampleFilter[k]===''):[]
   open(`<div class="profileSheet">${me?passport(p):`<small class="demoName">Hồ sơ mẫu</small><div class="person rmDemo">${portrait(p)}<div><h3>${esc(p.name)}, ${p.age}</h3>${genders[p.gender]} tại ${fields.area[1][p.area]}</div></div>
  <p>${[p.extra?.school, p.extra?.hometown].filter(Boolean).map(esc).join(", ")}</p><p>${esc(p.bio)}</p>`}<div class="sheetActions">${me ? btn("save", heart+(p.saved ? " Đã lưu" : " Lưu hồ sơ"), "bookmark") : ""}
  ${connected?btn("talk","Nhắn tin","primary",p.id):""}
@@ -3226,6 +3262,7 @@ function detail(id,trackView=true) {
  ${me?'<div id="pairPanel">'+btn('analyzePair','So sánh nếp sống của hai bạn','pairButton',p.id)+'</div>':''}
  ${me?'':'<h2 class="scoreTitle">'+(score==null?'Đã chọn '+m.selected+' trong 3 tiêu chí':score+'% tương thích')+'</h2><p>Hồ sơ mẫu'+(rows[0].same?' · Cùng khu vực '+rows[0].them:'')+'</p>'}
  ${me ? breakdown(m,p)+feedback(p) : ""}
+ ${missing.length?'<div class="moreCriteria">'+missing.map(k=>btn('fillCriterion',({area:'Chọn khu vực',budget:'Chọn ngân sách',sleep:'Chọn giờ ngủ'})[k],'',k)).join('')+'</div>':''}
  <h3 class="rmCompare">So sánh từng tiêu chí</h3>
  <table aria-label="So sánh từng tiêu chí"><thead><tr><th>Tiêu chí</th><th>Bạn</th><th>${esc(p.name)}</th></tr></thead><tbody>
  ${rows.map((r) => `<tr class="${r.same ? "yes" : ""}"><td>${r.label}</td><td data-owner="Bạn">${r.you}</td><td data-owner="${esc(p.name)}">${r.them}</td></tr>`).join("")}</tbody></table>
@@ -3904,7 +3941,7 @@ document.onclick = async (e) => {
   }
   if(a==='viaPick'){
     const kit=b.closest('.inviteKit')
-    if(!kit||!Object.hasOwn(inviteKinds,b.dataset.id))return
+    if(!kit||!Object.prototype.hasOwnProperty.call(inviteKinds,b.dataset.id))return
     kit.dataset.kind=b.dataset.id
     for(const option of kit.querySelectorAll('[data-a=viaPick]')){
       const current=option===b
@@ -3952,6 +3989,15 @@ document.onclick = async (e) => {
       heading.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'});
     }
     return;
+  }
+  if(a==='fillCriterion'&&!me){
+    const field=({area:'#phrase',budget:'#fast [name=budget]',sleep:'#fast [name=sleep]'})[b.dataset.id]
+    if(!field||!$(field))return
+    modal.close()
+    const input=$(field)
+    input.focus({preventScroll:true})
+    input.scrollIntoView({block:'center',behavior:'instant'})
+    return
   }
   if(a==='sheetJump'){
     const target=modal.querySelector(({start:'.profileSheet',fit:'.matchReport,.scoreTitle',compare:'.rmCompare'})[b.dataset.id]);
