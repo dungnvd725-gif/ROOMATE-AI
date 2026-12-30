@@ -963,7 +963,7 @@ function quickResults(c){
  }
  if(main.hasAttribute('aria-busy'))return
  const target=me?($('.resultsList h2')||$('.resultsList .noResults')||$('.noResults')):$('#examples')
- if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
+ if(target){target.removeAttribute('data-art-wait');target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:reduceMotion()?'instant':'smooth'})}
 }
 const reduceMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
 function paintChoices(criteria){
@@ -1602,7 +1602,7 @@ const perks=[
  ['Hai chiều','Kết nối','Chỉ khi hai bên cùng đồng ý, cuộc trò chuyện mới mở. Điểm tương thích không xác minh danh tính. Hãy gặp ở nơi công cộng và không chuyển cọc cho người lạ.']
 ]
 function benefits(){
- return '<section class="why"><h2>Vì sao chọn RoommateMatch?</h2><div>'+perks.map(([value,label],i)=>btn('perk','<strong>'+value+'</strong><small>'+label+'</small><i aria-hidden="true"></i><span class="pkPlay" aria-hidden="true">'+icon('M8 5L19 12L8 19Z')+'</span>','perk p'+i,i)).join('')+'</div></section>'
+ return '<section class="why" data-art-wait><h2>Vì sao chọn RoommateMatch?</h2><div>'+perks.map(([value,label],i)=>btn('perk','<strong>'+value+'</strong><small>'+label+'</small><i aria-hidden="true"></i><span class="pkPlay" aria-hidden="true">'+icon('M8 5L19 12L8 19Z')+'</span>','perk p'+i,i)).join('')+'</div></section>'
 }
 function perkScene(k,n){
  const night=k===2||k===1&&n===0
@@ -1984,13 +1984,29 @@ function startByNeed(){
  const district=invitedDistrict!==''?' tại '+esc(fields.area[1][invitedDistrict]):' tại Hà Nội'
  return '<section class="rmNeed"><div><small>BẮT ĐẦU TÌM BẠN</small><h2>Bạn cần gì'+district+'?</h2><p>Chọn nhu cầu để bắt đầu hồ sơ. Bạn có thể sửa sau.</p></div><div>'+btn('needJoin',icon('M3 10L12 3L21 10V21H3ZM9 21V14H15V21')+'Có phòng trống','primary','ready')+btn('needJoin',icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Cùng tìm phòng','outline','seeking')+'</div></section>'
 }
+// Share one observer for offscreen guest artwork, including subsequent filter changes.
+let artObserver
+function observeLandingArt(){
+ artObserver?.disconnect()
+ const sections=main.querySelectorAll('[data-art-wait]')
+ const reveal=section=>section.removeAttribute('data-art-wait')
+ if(!window.IntersectionObserver){sections.forEach(reveal);return}
+ artObserver=new IntersectionObserver((entries,observer)=>{
+   for(const row of entries)if(row.isIntersecting){
+     reveal(row.target)
+     observer.unobserve(row.target)
+   }
+ },{rootMargin:'420px 0px'})
+ sections.forEach(el=>artObserver.observe(el))
+}
 function landing(){
  main.innerHTML=mast()+`<div class="wrap landing">${startByNeed()}${quickPanel()}<form id="try" ${trialMode?'':'hidden'}>${select("area", choice, false, pin) + select("budget", choice, false, wallet) + select("sleep", choice, false, moon)}
  <button class="primary">${icon("M17 17L22 22M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11")} Ghép thử</button></form>
- <section id="examples"></section>${districts()}${weekBanner()}${homeTools()}
+ <section id="examples" data-art-wait></section>${districts()}${weekBanner()}${homeTools()}
  ${spotlight()}${moveGuide()}${benefits()}</div>`
  $('.finder').append($('#try'))
  showExamples()
+ observeLandingArt()
 }
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
 function runSearch(criteria){
@@ -2504,6 +2520,24 @@ function loadGIS() {
   }));
 }
 // Returning from a suspended tab must never submit a previous credential.
+function visibleGoogleButton(target){
+ return Array.from(target.querySelectorAll('iframe')).some(frame=>{
+   const rect=frame.getBoundingClientRect()
+   const style=getComputedStyle(frame)
+   return rect.width>20&&rect.height>15&&style.visibility!=='hidden'&&style.opacity!=='0'
+ })
+}
+// Report only in-page state. No account identifiers, cookies or credentials are logged.
+function googleHelpState(box){
+ const label=box.querySelector('.gisState')
+ if(!label)return
+ const stage=box.dataset.flow
+ label.textContent=navigator.onLine===false?'Thiết bị đang ngoại tuyến.':
+   navigator.cookieEnabled===false?'Trình duyệt đang chặn cookie.':
+   !visibleGoogleButton(box.querySelector('.googleButton'))?'Khung Google chưa hiển thị. Hãy tải lại nút.':
+   stage==='waiting'?'Đã bấm nút Google. Trang chưa nhận được phản hồi chọn tài khoản.':
+   'Đã tải cấu hình và khung Google. Chưa xác nhận đăng nhập.'
+}
 let googleAttempt=0
 let checkGoogleFrame
 window.addEventListener('pageshow',event=>{
@@ -2512,7 +2546,11 @@ window.addEventListener('pageshow',event=>{
  if(modal.open&&box&&!box.dataset.busy&&box.querySelector('.googleButton')&&!embedded)mountGoogle()
 })
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)checkGoogleFrame?.()
+ if(!document.hidden){
+   checkGoogleFrame?.()
+   const box=modal.querySelector('.googleArea')
+   if(box?.querySelector('.gisSupport[open]'))googleHelpState(box)
+ }
 })
 modal.addEventListener('close',()=>{if(!modal.open)checkGoogleFrame=null})
 let configRequest
@@ -2521,6 +2559,7 @@ async function mountGoogle() {
   if (!box) return;
   const f = box.closest("form"), help=box.querySelector(".googleHelp"), target=box.querySelector(".googleButton");
   checkGoogleFrame=null
+  box.dataset.flow='loading'
   const attempt=++googleAttempt
   const active=()=>attempt===googleAttempt&&box.isConnected&&modal.open
   if(embedded){
@@ -2531,6 +2570,7 @@ async function mountGoogle() {
   const retry=(message='Chưa tải được nút Google.')=>{
     if(!active()||box.dataset.busy)return
     checkGoogleFrame=null
+    box.dataset.flow='retry'
     target.replaceChildren()
     help.textContent=navigator.onLine===false?'Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.':message
     help.insertAdjacentHTML('beforeend','<div class="recoveryActions">'+btn('retryGIS','Thử lại')+(f.id==='linkGoogle'?'':btn('passwordFocus','Dùng mật khẩu'))+'</div>')
@@ -2563,9 +2603,10 @@ async function mountGoogle() {
       itp_support:true,
 
       callback: async ({ credential }={}) => {
-        if(!active()||box.dataset.busy)return
+        if(!active()||box.dataset.busy||box.dataset.flow==='retry')return
         if(!credential)return retry('Google chưa trả về thông tin đăng nhập.')
         checkGoogleFrame=null
+        box.dataset.flow='checking'
         box.dataset.busy='1'
         help.textContent='Đang xác nhận tài khoản…'
         try {
@@ -2606,9 +2647,15 @@ async function mountGoogle() {
         }
       },
     });
-    help.innerHTML='<details><summary>Không mở được Google?</summary><p>'+(appleTouch?'Mở trang trong Safari. Nếu đã chọn tài khoản mà chưa quay lại được, trở về tab này rồi thử lại.':'Trở lại tab RoommateMatch sau khi chọn tài khoản. Nếu cửa sổ bị chặn, hãy kiểm tra quyền mở cửa sổ cho trang này.')+'</p>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</details>'
+    box.dataset.flow='ready'
+    help.innerHTML='<details class="gisSupport"><summary>Không mở được Google?</summary><div class="gisBody"><strong class="gisState"></strong><p>'+(appleTouch?'Nếu đã chọn tài khoản, hãy quay lại tab Safari này. Nếu vẫn chưa đăng nhập được, hãy tải lại nút rồi thử lại.':'Nếu cửa sổ chọn tài khoản bị chặn, hãy kiểm tra quyền mở cửa sổ cho trang này.')+'</p><div>'+btn('retryGIS','Tải lại nút Google')+btn('copySite','Sao chép liên kết')+'</div></div></details>'
+    const panel=help.querySelector('details')
+    panel.addEventListener('toggle',()=>{if(panel.open)googleHelpState(box)})
     let hintTimer
     function remind(){
+      if(!active()||box.dataset.busy||box.dataset.flow==='retry')return
+      box.dataset.flow='waiting'
+      googleHelpState(box)
       clearTimeout(hintTimer)
       hintTimer=setTimeout(()=>{
         if(!active()||box.dataset.busy||document.hidden)return
@@ -2620,11 +2667,8 @@ async function mountGoogle() {
     const inspect=()=>{
       if(checkGoogleFrame!==inspect||!active()||box.dataset.busy||document.hidden||Date.now()-since<8400)return
       if(!box.getClientRects().length)return
-      const usable=Array.from(target.querySelectorAll('iframe')).some(frame=>{
-        const rect=frame.getBoundingClientRect()
-        return rect.width>20&&rect.height>15&&getComputedStyle(frame).visibility!=='hidden'
-      })
-      if(!usable)retry('Nút Google chưa hiển thị. Bạn có thể thử lại hoặc đăng nhập bằng mật khẩu.')
+      if(panel.open)googleHelpState(box)
+      if(!visibleGoogleButton(target))retry('Nút Google chưa hiển thị. Bạn có thể thử lại hoặc đăng nhập bằng mật khẩu.')
     }
     checkGoogleFrame=inspect
     setTimeout(inspect,8500)
@@ -2645,10 +2689,43 @@ async function mountGoogle() {
 let hasKey = false;
 const supportKey = () => window.PublicKeyCredential && window.isSecureContext;
 const account =
-  '<label>Email hoặc tên đăng nhập<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ban@example.com hoặc minh_anh24" required minlength="4" maxlength="120"></label>';
+  '<label>Email hoặc tên đăng nhập<input name="login" autocorrect="off" enterkeyhint="next" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ban@example.com hoặc minh_anh24" required minlength="4" maxlength="120"></label>';
 function password(fresh = false) {
-  return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
+  return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" ${fresh?"":'enterkeyhint="go"'} autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
 }
+// Safari can resize and pan the visual viewport without resizing the layout viewport.
+let loginFrame=0
+function fitLogin(){
+ if(loginFrame)return
+ loginFrame=requestAnimationFrame(()=>{
+  loginFrame=0
+  const v=window.visualViewport
+  const keyboard=v&&v.scale<=1.01&&innerWidth<=700&&innerHeight-v.height>110
+  if(!keyboard||!modal.open||!modal.querySelector('#login')){
+    modal.classList.remove('shortLogin')
+    modal.style.removeProperty('--login-top')
+    modal.style.removeProperty('--login-height')
+    return
+  }
+  modal.classList.add('shortLogin')
+  modal.style.setProperty('--login-top',Math.round(v.offsetTop+6)+'px')
+  modal.style.setProperty('--login-height',Math.floor(v.height-12)+'px')
+  const field=document.activeElement
+  if(!field?.matches('#login input'))return
+  const r=field.getBoundingClientRect(),bar=modal.querySelector('.dialogBar')
+  const low=Math.min(modal.getBoundingClientRect().bottom,v.height+v.offsetTop)-10
+  const high=(bar?.getBoundingClientRect().bottom||v.offsetTop)+8
+  const submit=field.name==='pass'&&modal.querySelector('#login button[type=submit]')
+  const end=submit?submit.getBoundingClientRect().bottom:r.bottom
+  const ensure=end-r.top+24<=low-high?end:r.bottom
+  if(ensure>low)modal.scrollTop+=Math.ceil(ensure-low)
+  else if(r.top<high)modal.scrollTop-=Math.ceil(high-r.top)
+ })
+}
+window.visualViewport?.addEventListener('resize',fitLogin)
+window.visualViewport?.addEventListener('scroll',()=>{if(modal.open)fitLogin()})
+document.addEventListener('focusin',e=>{if(e.target.matches('#login input'))fitLogin()})
+modal.addEventListener('close',fitLogin)
 function loginForm() {
   return `<form id="login"><div class="welcome"><div><h2>Đăng nhập</h2><p>Chào mừng bạn trở lại!</p></div>${memberDrawing("profile")}</div>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
 ${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") : ""}
@@ -3061,6 +3138,7 @@ function open(html, withGoogle = true) {
     modal.scrollTop=0;
   }else modal.removeAttribute('aria-label');
   if (!modal.open) modal.showModal();
+  if(auth||modal.classList.contains("shortLogin"))fitLogin()
   stashInputs();
   if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
   if (withGoogle) mountGoogle();

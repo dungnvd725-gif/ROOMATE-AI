@@ -608,3 +608,20 @@ body .googleArea .googleButton iframe{max-width:100%}
  body #fast :is(select,input):focus-visible{outline:2px solid #007461;outline-offset:2px}
  body .landing #examples{scroll-margin-top:80px}
 }
+
+/* Reserve dimensions and avoid downloading off-screen artwork. */
+body .landing #examples[data-art-wait] .pic.ex,
+body .landing .why[data-art-wait] .perk i{background-image:none!important}
+body .landing #examples[data-art-wait] .pic.ex{background-color:#e5f3ec}
+body .googleArea .googleHelp .gisSupport{padding:0;margin:0}
+body .gisSupport .gisBody{background:#f2f8f5;padding:14px;border-radius:16px;text-align:left;color:#23453f;font-size:14px;line-height:1.5}
+body .gisSupport .gisState{color:#004e45;font-weight:700}
+body .gisSupport .gisBody p{margin:6px 0 10px;font-size:inherit;line-height:inherit}
+body .gisSupport .gisBody>div{display:flex;flex-wrap:wrap;gap:8px}
+body .googleArea .gisBody button{flex:1 1 120px;min-height:44px;border:1px solid #c5dfd8;background:#fff;color:#005d50;text-decoration:none;border-radius:12px;font-size:14px}
+@media(max-width:700px){
+ body dialog.shortLogin[open]:has(#login){position:fixed;top:var(--login-top);bottom:auto;margin-block:0;max-height:var(--login-height);overflow-y:auto;scroll-padding-top:58px}
+ body dialog.shortLogin #login{gap:10px}
+ body dialog.shortLogin #login input{font-size:16px}
+ body #login .secret button{min-width:48px;min-height:44px}
+}
