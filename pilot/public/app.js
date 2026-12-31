@@ -2424,6 +2424,20 @@ function showAreaMembers(id){
  '<div class="mapLinks">'+btn('onlyArea','Chỉ xem '+name,'primary',id)+mapLink(name,'Mở Google Maps')+'</div>'+embeddedArea(name)+'</section>',false)
 }
 // Cache only during one render so a profile change cannot leave stale scores.
+function connectOrder(score){
+ const now=Date.now(),cache=new Map()
+ function value(p){
+  if(cache.has(p))return cache.get(p)
+  const m=score(p),tier=m.eligible?2:m.canInvite?1:0
+  const updated=Math.max(p.activityAt||0,p.editedAt||0,p.postedAt||0)
+  const fresh=updated>0&&updated<=now&&now-updated<=7*86400000
+  const points=tier*1000+(p.sent?0:p.received?300:150)+m.score+(fresh?6:0)
+  cache.set(p,points)
+  return points
+ }
+ return (a,b)=>value(b)-value(a)
+}
+
 function rankedProfiles(rows,criteria,mode){
  const cache=new Map()
  const score=p=>{
@@ -2435,7 +2449,7 @@ function rankedProfiles(rows,criteria,mode){
  const recent=(a,b)=>(b.postedAt||0)-(a.postedAt||0)
  const cost=p=>criteria.room?(p.room?.price||(p.budget+1)*500000):p.budget
  const compare={
-   recent,points:(a,b)=>score(b).score-score(a).score,
+   connect:mode==='connect'?connectOrder(score):null,recent,points:(a,b)=>score(b).score-score(a).score,
    budget:(a,b)=>cost(a)-cost(b),
    move:(a,b)=>(a.extra?.move||'z').localeCompare(b.extra?.move||'z')
  }[mode]
@@ -2574,10 +2588,10 @@ function discover(list,score,model){
  <fieldset><legend>${glyph.adjust} Ưu tiên khác</legend><div class="rmChecks">
  <label><input type="checkbox" name="room" ${filter.room?'checked':''}> Đã đăng phòng</label><label><input type="checkbox" name="eligible" ${filter.eligible?'checked':''}> Khớp mọi tiêu chí ghép</label><label><input type="checkbox" name="photo" ${filter.photo?'checked':''}> Có ảnh</label></div></fieldset>
  <div class="rmFilterEnd">${btn('reset','Xóa bộ lọc')}<div aria-live="polite">${btn('goMatches',total?'Xem '+total+' hồ sơ':'Xem gợi ý','primary')}</div></div></form></details>`
- const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">${icon('M4 6H5M9 6H20M4 12H5M9 12H20M4 18H5M9 18H20')}Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">${pin}Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
+ const results=`<section class="matches"><div class="toolsRow">${filters}<div class="viewSwitch" aria-label="Chế độ xem"><button type="button" data-a="resultView" data-id="list" aria-pressed="${!mapMode}">${icon('M4 6H5M9 6H20M4 12H5M9 12H20M4 18H5M9 18H20')}Danh sách</button><button type="button" data-a="resultView" data-id="map" aria-pressed="${mapMode}">${pin}Bản đồ</button></div><label><select aria-label="Sắp xếp hồ sơ" id="sortBy">${[['match','Ưu tiên phù hợp'],['connect','Ưu tiên kết nối'],['points','Điểm cao nhất'],['recent','Mới đăng'],['fit','Gợi ý riêng'],['budget','Ngân sách thấp nhất'],['move','Chuyển sớm nhất']].map(([k,t])=>'<option value="'+k+'" '+(sortBy===k?'selected':'')+'>'+t+'</option>').join('')}</select></label></div>
  ${sortBy==='fit'?'<div class="fitBox">'+fitStatus(model)+' Điểm gốc và giới hạn cá nhân được giữ nguyên.'+(votes.size?btn('fitClear','Xóa phản hồi'):'')+'</div>':''}
  <div class="searchActions">${(pageMeta?Object.keys(pageMeta.rooms).length:people.some(p=>p.room))?btn('rcOpen',rcCaption(),'outline'):''}${tags(filter)}${active?(filter.word?'<small>Bỏ từ khóa tự do để lưu bộ lọc</small>':btn('saveSearch','Lưu tìm kiếm','outline')):''}</div>
- <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+total+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='match'&&total>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:(pageMeta?.all??people.length)?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
+ <div class="resultsLayout ${mapMode?'withMap':''}"><div class="resultsList">${list.length?'<h2 tabindex="-1"><span class="rmTotal">'+total+'</span> '+(active?'hồ sơ khớp bộ lọc':'người đang tìm bạn ở ghép')+'</h2>'+(controls&&narrowResults.matches?btn('jumpAreas','Đến khu vực Hà Nội','jumpAreas'):'')+(sortBy==='connect'?'<p class="rankNote">Trong nhóm phù hợp, ưu tiên người đã mời bạn, rồi đến hồ sơ chưa gửi lời mời. '+(pageMeta?'Hoạt động hoặc cập nhật gần đây':'Hồ sơ mới hoặc vừa cập nhật')+' được ưu tiên khi điểm gần nhau.</p>':'')+(sortBy==='match'&&total>1?'<p class="rankNote">Hồ sơ đáp ứng tiêu chí của cả hai bên được ưu tiên trước.</p>':'')+controls+'<div class="grid">'+visible.map(p=>card(p,score(p))).join('')+'</div>'+controls:(pageMeta?.all??people.length)?'<div class="noResults"><h2>Chưa có ai khớp với bộ lọc</h2>'+fallback(cleanCriteria(filter))+'</div>':active?'<div class="noResults"><h2>Chưa có thành viên khác</h2><p>Bạn có thể lưu bộ lọc và mở lại khi có thêm người tham gia.</p>'+btn('share','Mời bạn bè','primary')+'</div>':'<div class="noResults"><h2>Chưa có thành viên khác</h2>'+btn('share','Mời bạn bè','primary')+'</div>'}</div>${mapMode?'<aside class="districtMap"><h3>Hồ sơ theo khu vực</h3><p>'+ (filter.room?'Khu vực có phòng.':'Khu vực tìm bạn ở ghép.')+' Chọn số để xem hồ sơ. Ghim chỉ đại diện cho khu vực.</p><div class="areaMapCanvas" aria-label="Bản đồ số hồ sơ theo khu vực"></div><small class="mapNote" role="status"></small><div class="mapAreas">'+areaCounts(mapList).map(([id,n])=>btn('mapArea',esc(fields.area[1][id])+' ('+n+')','outline',id)).join('')+'</div></aside>':''}</div></section>`
  main.innerHTML=mast()+'<div class="wrap panel discovery emptyPool discoveryWorkspace">'+quickPanel()+warning+results+(!me.extra?.hidden&&!hiddenByAdmin&&!paused?shareReach():'')+(!(pageMeta?.all??people.length)?mySummary():'')+districts()+spotlight()+moveGuide()+benefits()+'</div>'
  updateReturnPanel()
  watchProfileTip()
@@ -3657,6 +3671,9 @@ function planViewing(id){
  open('<section class="pkPlan"><small>HẸN XEM PHÒNG</small><h2>Hẹn '+esc(person.name)+' lúc nào?</h2><p>Chọn giờ Hà Nội và hẹn ở nơi công cộng. Tránh gửi địa chỉ nhà riêng.</p>'+
  '<div><label>Ngày gặp<input id="pkDate" type="date" min="'+today+'" required></label><label>Giờ gặp<input id="pkHour" type="time" value="18:00" required></label></div>'+
  '<label>Điểm hẹn gợi ý<select id="pkWhere"><option>quán cà phê gần phòng</option><option>sảnh tòa nhà</option><option>cổng trường</option></select></label>'+
+ '<details class="rmMeetExtras"><summary>Thêm giờ dự phòng và chia chi phí</summary><label>Giờ khác cùng ngày<input id="pkAlt" type="time"></label><small>Nhập tổng tiền của hai người bằng đồng. Bỏ trống khoản chưa biết.</small>'+
+ ['Tiền thuê mỗi tháng','Phí mỗi tháng','Tiền cọc một lần'].map(t=>'<label>'+t+'<input data-charge type="number" min="0" max="1000000000" step="1" inputmode="numeric" placeholder="Chưa biết"></label>').join('')+
+ '<p><strong aria-live="polite" id="pkBudget"></strong></p></details>'+
  '<label>Nội dung sẽ thêm vào ô nhắn<textarea rows="4" id="pkText" readonly></textarea></label><p role="status"></p>'+
  btn('useViewing',original.trim()?'Thêm vào bản nháp':'Đưa vào ô nhắn','primary',id)+
  '<small>Bạn có thể sửa trước khi gửi. Lời nhắn chưa xác nhận lịch hẹn cho hai người.</small></section>',false)
@@ -3665,10 +3682,26 @@ function planViewing(id){
  function compose(){
    const when=Date.parse(date.value+'T'+hour.value+':00+07:00')
    const valid=date.validity.valid&&hour.validity.valid&&Number.isFinite(when)&&when>Date.now()
-   const line=valid?'Bạn có tiện xem phòng lúc '+hour.value+' ngày '+date.value.split('-').reverse().join('/')+' không? Mình gặp nhau ở '+box.querySelector('#pkWhere').value+' trước nhé.':''
+   const alt=box.querySelector('#pkAlt').value
+   const altTime=Date.parse(date.value+'T'+alt+':00+07:00')
+   const badAlt=alt&&(!Number.isFinite(altTime)||altTime<=Date.now()||altTime===when)
+   const charges=[...box.querySelectorAll('[data-charge]')]
+   const badMoney=charges.some(el=>!el.validity.valid||el.value!==''&&!Number.isSafeInteger(el.valueAsNumber))
+   const [rent,fee,deposit]=charges.map(el=>el.value===''?null:el.valueAsNumber)
+   const split=n=>Math.round(n/2).toLocaleString('vi-VN')+' đ'
+   const details=[]
+   if(rent!=null)details.push('thuê '+split(rent)+'/tháng')
+   if(fee!=null)details.push('phí '+split(fee)+'/tháng')
+   if(deposit!=null)details.push('cọc '+split(deposit))
+   box.querySelector('#pkBudget').textContent=badMoney?'':rent!=null&&fee!=null?'Mỗi người khoảng '+split(rent+fee)+'/tháng'+(deposit!=null?' · Tháng đầu gồm cọc '+split(rent+fee+deposit):''):''
+   const estimate=details.length&&!badMoney?' Nếu chia đôi thì mỗi người dự kiến trả '+details.join(', ')+'. Bạn thấy ổn không?':''
+   const line=valid&&!badAlt?'Bạn có tiện xem phòng lúc '+hour.value+(alt?' hoặc '+alt:'')+' ngày '+date.value.split('-').reverse().join('/')+' không? Mình gặp nhau ở '+box.querySelector('#pkWhere').value+' trước nhé.'+estimate:''
+
    const draft=original+(original.trim()?' ':'')+line
-   box.querySelector('textarea').value=line
-   const error=!valid?'Chọn ngày và giờ sắp tới.':draft.length>input.maxLength?'Bản nháp sẽ vượt 350 ký tự. Hãy rút gọn tin đang viết.':''
+   const preview=box.querySelector('#pkText')
+   preview.value=line
+   preview.rows=details.length?8:4
+   const error=!valid?'Chọn ngày và giờ sắp tới.':badAlt?'Chọn giờ dự phòng khác giờ chính và chưa qua.':badMoney?'Nhập số đồng nguyên từ 0 đến 1 tỷ.':draft.length>input.maxLength?'Bản nháp sẽ vượt 350 ký tự. Hãy rút gọn tin đang viết.':''
    box.querySelector('[role=status]').textContent=error
    box.querySelector('button').disabled=!!error
    return error?'':draft

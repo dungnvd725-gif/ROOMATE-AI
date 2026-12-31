@@ -178,7 +178,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   total.days={}
-  const pool=()=>({path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
+  const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
@@ -249,6 +249,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
+    const observed=Array(5).fill(false),earliest=Array(5).fill(Infinity)
     let memberMoved=false,visible=false,finished=false,memberLink=false,dialogue=false,hasInvite=false,gaps=[]
     const segment=cohort.get(u.id)
     const source=segment?.[0]
@@ -419,6 +420,17 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
             const peer=cohort.has(v.id)
             const channel=Object.hasOwn(focus.by,u.entryCampaign)?focus.by[u.entryCampaign]:null
             const stages=[true,both,confirmed('planned'),confirmed('visited'),confirmed('residents')]
+            const validTime=t=>Number.isSafeInteger(t)&&t>=u.joinedAt&&t>=(v.joinedAt||0)&&t<=now
+            const start=validTime(since)?since:null
+            const first=(a,b)=>a.messages.reduce((min,m)=>m.to===b.id&&validTime(m.at)&&m.at>=since?Math.min(min,m.at):min,Infinity)
+            const times=[start,both?Math.max(first(u,v),first(v,u)):null,home?.plannedAt,home?.visitedAt,home?.togetherAt]
+            stages.forEach((yes,i)=>{
+              if(!yes)return
+              observed[i]=true
+              const t=times[i]
+              if(validTime(t)&&(!start||t>=start))earliest[i]=Math.min(earliest[i],t)
+            })
+
             for(const bucket of [focus.all,channel]){
               if(!bucket)continue
               const shared=peer&&(bucket===focus.all||u.entryCampaign===v.entryCampaign)
@@ -487,6 +499,11 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
           if(!row)continue
           row.n++
           if(memberMoved)row.moved++
+          observed.forEach((yes,i)=>{
+            if(!yes)return
+            if(Number.isFinite(earliest[i]))row.timing[i].values.push(earliest[i]-u.joinedAt)
+            else row.timing[i].missing++
+          })
           if(qualified){row.ready++;if(memberLink)row.paired++}
           if(now-u.joinedAt<48*3600000){row.waiting++;continue}
           const step=!visible?0:!finished?1:!memberLink?(hasInvite?3:2):!dialogue?4:5
@@ -504,6 +521,14 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
     for(const a of u.audit||[]) audit.push({...a,to:u.id});
   }
+  for(const bucket of [focus.all,...Object.values(focus.by)]){
+    bucket.timing=bucket.timing.map(({values,missing})=>{
+      values.sort((a,b)=>a-b)
+      const n=values.length,i=Math.floor(n/2)
+      return {n,missing,mean:n?Math.round(values.reduce((a,b)=>a+b,0)/n):null,median:n?Math.round((values[i]+values[n-1-i])/2):null}
+    })
+  }
+
   for(const group of cohorts.find(c=>c.days===7).groups){
     for(const key of ['counts','confirmed']){
       group[key].forEach((count,i)=>{funnel[1][key][i]+=count});
