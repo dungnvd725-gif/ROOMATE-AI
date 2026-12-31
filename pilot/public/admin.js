@@ -788,7 +788,40 @@ function durationPanel(f,csv){
  return '<div class="rmDur"><h3>Từ đăng ký đến ở chung mất bao lâu?</h3><select aria-label="Thời gian theo chiến dịch"><option value="">Tất cả nguồn</option>'+Object.entries(campaignLabels).map(([c,name])=>'<option value="'+c+'">'+name+'</option>').join('')+'</select><div class="rmTimes" aria-live="polite">'+durationRows(f.all)+'</div><p>Mỗi tài khoản đăng ký trong kỳ được tính một lần cho từng mốc, theo thời điểm sớm nhất còn ghi nhận trong các kết nối hiện tại. Loại quản trị viên. Mốc thiếu ngày giờ và người chưa đạt mốc không tham gia tính thời gian.</p><p>Nhắn tin tính khi cả hai đã gửi tin. Ở chung tính khi cả hai xác nhận trên website. Trung vị là mức giữa của các thời gian đã ghi nhận.</p></div>'
 }
 
+const hnPoints=[[32,51],[25,78],[40,68],[49,57],[63,68],[20,59],[23,39],[44,36],[76,46],[60,81],[48,46],[61,54],[89,58],[10,49],[48,91],[57,22],[9,68],[9,25],[53,8]]
+const hnTop=r=>{
+ const n=Math.max(0,...Object.values(r.budgets))
+ return n?Object.keys(r.budgets).filter(k=>r.budgets[k]===n).map(k=>fields.budget[1][k]).join(' / '):'—'
+}
+function hnDetail(r,i){
+ const gap=r.seeking-r.slots
+ return '<h3>'+esc(fields.area[1][i])+'</h3><strong>'+r.current+' hồ sơ xác nhận trong 14 ngày</strong><dl>'+
+ [['Cùng tìm phòng',r.seeking],['Đã có phòng',r.hosts],['Chỗ đã đăng',r.slots],['Chưa xác nhận gần đây',r.stale],['Ngân sách phổ biến',hnTop(r)],['Đã ở chung / đăng ký trong kỳ',r.moved+' / '+r.signups+' · '+pct(r.moved,r.signups)]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+
+ '</dl><p>'+(gap>0?'Có thể thử mời thêm chủ phòng. Số người cùng tìm cao hơn số chỗ đăng '+gap+'.':r.slots?'Có thể giới thiệu các chỗ còn trống cho người cùng khu vực.':'Chưa đủ dữ liệu để gợi ý.')+'</p>'
+}
+function hnPanel(f,csv){
+ if(!f.districts)return ''
+ const rows=f.districts.map((r,i)=>({...r,i})).sort((a,b)=>b.seeking-a.seeking||b.current-a.current||b.slots-a.slots||b.stale-a.stale)
+ const first=rows[0]
+ csv.push(['Hà Nội • nhu cầu xác nhận 14 ngày'],['Khu vực','Xác nhận','Cùng tìm','Có phòng','Chỗ đã đăng','Chưa xác nhận gần đây','Ngân sách phổ biến','Đăng ký trong kỳ','Đã ở chung','Tỷ lệ'],...rows.map(r=>[fields.area[1][r.i],r.current,r.seeking,r.hosts,r.slots,r.stale,hnTop(r),r.signups,r.moved,pct(r.moved,r.signups)]))
+ return '<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
+ hnPoints.map(([x,y],i)=>{const r=f.districts[i],label=esc(fields.area[1][i])+' · '+r.seeking;return '<button type="button" data-hn="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(i===first.i)+'" data-live="'+!!r.seeking+'">'+r.seeking+'</button>'}).join('')+'</div><div><select aria-label="Khu vực Hà Nội">'+rows.map(r=>'<option value="'+r.i+'">'+esc(fields.area[1][r.i])+' · '+r.seeking+' cùng tìm</option>').join('')+'</select><div class="hnInfo" aria-live="polite">'+hnDetail(first,first.i)+'</div></div></div><p>Hồ sơ tính theo khu vực mong muốn, chỗ trống theo nơi đăng phòng. Chỉ xét hồ sơ hiển thị ngoài quản trị. Tỷ lệ ở chung tính riêng theo nhóm đăng ký trong kỳ, dựa trên xác nhận hai phía. Chênh lệch chỉ gợi ý hướng tiếp cận.</p></div>'
+}
+function bindHn(){
+ const root=view.querySelector('.hnDemand')
+ if(!root)return
+ const pick=root.querySelector('select')
+ const show=i=>{
+  pick.value=i
+  root.querySelectorAll('[data-hn]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hn===i)))
+  root.querySelector('.hnInfo').innerHTML=hnDetail(D.usage.sourceTotal.focus.districts[i],i)
+ }
+ pick.onchange=()=>show(pick.value)
+ root.querySelectorAll('[data-hn]').forEach(b=>b.onclick=()=>show(b.dataset.hn))
+}
+
 function bindHundred(){
+ bindHn()
  const timing=view.querySelector('.rmDur select')
  if(timing)timing.onchange=()=>{
   const f=D.usage.sourceTotal.focus
@@ -840,7 +873,7 @@ function firstHundred(){
  const html='<section class="fhTarget"><div class="fhHero"><div><small>MỤC TIÊU CỘNG ĐỒNG</small><h2>'+f.active+' <span>/ 100</span></h2><b>Tài khoản hoạt động đủ hồ sơ</b><progress aria-label="Tiến độ" value="'+Math.min(f.active,100)+'" max="100"></progress><div>Còn thiếu '+gap+' · Còn '+slots+' chỗ đăng ký</div></div><div><small>7 NGÀY ĐÃ QUA</small><h3>'+f.recent+' đăng ký đạt chuẩn</h3><div>'+(diff>0?'+':'')+diff+' so với 7 ngày trước · '+pace.toLocaleString('vi-VN',{maximumFractionDigits:1})+' / ngày</div><b>'+eta+'</b></div></div>'+
  '<details><summary>Cách tính tiến độ và dự báo</summary><p>Hồ sơ hiển thị, có nhu cầu phòng, giới thiệu và ít nhất 3 câu trả lời tình huống, hoạt động trong 30 ngày. Đã loại '+f.staff+' tài khoản có dấu hiệu quản trị. Chưa xác minh danh tính hoặc loại được mọi tài khoản thử. Dự báo giả định giữ tốc độ đăng ký đạt chuẩn tuần qua và không mất người hoạt động. Giới hạn hiện tại là '+limit+' tài khoản.</p></details>'+
  '<div class="fhRange">Đăng ký từ '+dt(D.s.from)+' đến '+dt(D.s.today)+' · Trạng thái hiện tại</div><div class="fhCols"><div><h3>Hiệu quả chiến dịch</h3><div class="fhTip">'+advice+'</div><div class="fhCards">'+list+'</div><p>Tỷ lệ tính trên đăng ký ngoài quản trị. Chỉ so sánh kênh có từ 10 đăng ký, ít nhất 50% đạt chuẩn và 3 tài khoản đạt chuẩn kết nối với thành viên khác. '+(D.spend?'Ưu tiên chi phí thấp khi nhập đủ cả kỳ, sau đó xét tỷ lệ kết nối.':'Ưu tiên tỷ lệ kết nối cao.')+'</p></div>'+
- '<div><h3>Người dùng dừng ở đâu?</h3><select aria-label="Lọc điểm dừng theo chiến dịch"><option value="">Tất cả nguồn</option>'+codes.map(c=>'<option value="'+c+'">'+campaignLabels[c]+'</option>').join('')+'</select><div class="fhStops" aria-live="polite">'+fhStops(f.all)+'</div><p>Mỗi tài khoản được tính ở một trạng thái. Chưa hoàn tất sau 48 giờ chưa đủ để kết luận đã rời đi.</p></div></div>'+durationPanel(f,csv)+moveByCampaign(f,dates,csv)+'</section>'
+ '<div><h3>Người dùng dừng ở đâu?</h3><select aria-label="Lọc điểm dừng theo chiến dịch"><option value="">Tất cả nguồn</option>'+codes.map(c=>'<option value="'+c+'">'+campaignLabels[c]+'</option>').join('')+'</select><div class="fhStops" aria-live="polite">'+fhStops(f.all)+'</div><p>Mỗi tài khoản được tính ở một trạng thái. Chưa hoàn tất sau 48 giờ chưa đủ để kết luận đã rời đi.</p></div></div>'+hnPanel(f,csv)+durationPanel(f,csv)+moveByCampaign(f,dates,csv)+'</section>'
  return {html,csv}
 }
 

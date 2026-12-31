@@ -839,6 +839,15 @@ export async function run(req, res, path) {
           check(typeof b.paused==="boolean" && b.revision===revision)
           me.paused=b.paused
           me.permissions={...me.permissions,matching:!b.paused,matchingAt:now,matchingRevision:revision}
+        } else if(action==="needStatus"){
+          check(!me.paused&&!me.adminHidden&&['looking','found','rest'].includes(b.state))
+          check(b.profileVersion===(me.profileVersion||0),"Hồ sơ đã đổi. Tải lại rồi xác nhận lại.",409)
+          const stop=b.state!=='looking'
+          check(stop||!me.p.extra?.hidden||b.publish===true,"Cần xác nhận hiển thị lại hồ sơ.")
+          me.demand={state:b.state,at:now}
+          me.p.extra={...me.p.extra,hidden:stop}
+          me.profileVersion=(me.profileVersion||0)+1
+
         } else if(action==="saveSearch"){
           const item=searchCriteria(b.criteria)
           me.searches??=[]
@@ -853,6 +862,7 @@ export async function run(req, res, path) {
           if(me.room&&nextProfile.extra)delete nextProfile.extra.housing;
           else if(nextProfile.extra&&b.extra.housing===undefined&&me.p.extra?.housing)nextProfile.extra.housing=me.p.extra.housing;
           if(nextProfile.extra&&b.extra.zone===undefined&&me.p.area===nextProfile.area&&me.p.extra?.zone)nextProfile.extra.zone=me.p.extra.zone;
+          if(me.p.extra?.hidden!==nextProfile.extra?.hidden||me.p.area!==nextProfile.area||me.p.extra?.housing!==nextProfile.extra?.housing)delete me.demand
           me.p=nextProfile;me.profileEditedAt=now;
           me.profileVersion=(me.profileVersion||0)+1;
         }
@@ -912,11 +922,38 @@ export async function run(req, res, path) {
               const ledger=space.ledger??=[];
               if(b.op==="stay"){
                 saveStay(space,me.id,u.id,b,now,check);
+              }else if(b.op==="appointment"){
+                const slot=space.appointment
+                const upcoming=slot&&slot.when>now
+                if(b.choice==='propose'){
+                  check(!upcoming,"Đã có lịch sắp tới. Hãy hủy lịch cũ trước.",409)
+                  check(Number.isSafeInteger(b.when)&&b.when>now&&b.when<=now+60*86400000&&Number.isInteger(b.place)&&b.place>=0&&b.place<3,"Chọn giờ trong 60 ngày tới và điểm hẹn hợp lệ.")
+                  check(!space.visited?.length&&!space.residents?.length,"Hai bạn đã qua bước hẹn xem phòng.")
+                  space.appointment={when:b.when,place:b.place,by:me.id,accepted:false}
+                }else{
+                  check(slot&&['accept','cancel'].includes(b.choice),"Lịch hẹn không còn hiệu lực.",409)
+                  if(b.choice==='accept'){
+                    check(slot.by===u.id&&!slot.accepted&&upcoming,"Chỉ người nhận mới có thể đồng ý lịch còn hạn.",409)
+                    slot.accepted=true
+                    if(space.planned?.length!==2)space.plannedAt=now
+                    space.planned=[me.id,u.id]
+                  }else{
+                    if(slot.accepted&&upcoming&&!space.visited?.length&&!space.residents?.length){
+                      space.planned=[];delete space.plannedAt
+                    }
+                    delete space.appointment
+                  }
+                }
+
               }else if(b.op==="viewing"){
                 check(['planned','visited'].includes(b.stage)&&typeof b.value==='boolean');
                 const previous=space[b.stage]||[];
                 const list=previous.filter(id=>id!==me.id);
                 if(b.value)list.push(me.id);
+                if(b.stage==='planned'&&space.appointment?.when>now){
+                  if(!b.value)delete space.appointment
+                  else check(space.appointment.accepted,"Hãy xác nhận lịch cụ thể trong Thông báo.")
+                }
                 space[b.stage]=list;
                 const key=b.stage==='planned'?'plannedAt':'visitedAt';
                 if(list.length!==2)delete space[key];
@@ -1080,6 +1117,7 @@ export async function run(req, res, path) {
                 : null;
             const note = n
               ? {
+                  appointment:n.appointment?{when:n.appointment.when,place:n.appointment.place,mine:n.appointment.by===me.id,accepted:n.appointment.accepted}:undefined,
                   stay:stayView(n,me.id,u.id,now),version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
                   planned:!!n.planned?.includes(me.id),bothPlanned:n.planned?.length===2,
                   visited:!!n.visited?.includes(me.id),bothVisited:n.visited?.length===2,
@@ -1114,7 +1152,7 @@ export async function run(req, res, path) {
           paused: !!me.paused,hiddenByAdmin:!!me.adminHidden,limited:!!me.inviteLimited,
           permissions: me.permissions,
           searches: me.searches||[],
-          me: {...me.p,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
+          me: {...me.p,demand:me.demand,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
           hasKey: !!me.device,
           recovery,
           people,
@@ -1148,3 +1186,4 @@ function strPass(s) {
   check(typeof s === "string" && s.length <= 120);
   return s;
 }
+

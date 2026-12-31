@@ -1133,6 +1133,7 @@ function accountPanel(){
   const incoming=people.filter(p=>!p.sent&&p.received).length
   const unreadCount=threads().reduce((n,p)=>n+unread(p),0)
   sections.push(['Kết nối',[
+   ...(!paused&&!hiddenByAdmin?[['notices','Thông báo và nhu cầu',glyph.calendar,'lịch hẹn thông báo',null,noticeItems().length]]:[]),
    ['goto','Tin nhắn',glyph.chat,'chat hộp thư','messages',unreadCount],
    ['goto','Lời mời đến',glyph.guests,'kết bạn','received',incoming],
    ['goto','Hồ sơ đã lưu',heart,'yêu thích','saved',people.filter(p=>p.saved).length],
@@ -3551,24 +3552,73 @@ const tabPaths={
  inbox:'M6 4h12q3 0 3 3v9q0 3-3 3H9l-6 3V7q0-3 3-3 M8 10h8 M8 14h5',
  living:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7'
 }
+const needLabels={looking:'Vẫn đang tìm bạn',found:'Đã tìm được bạn',rest:'Tạm ngừng tìm'}
+const meetingPlaces=['Quán cà phê gần phòng','Sảnh tòa nhà','Cổng trường']
+function noticeItems(){
+ const items=[],now=Date.now()+clockOffset
+ for(const p of threads()){
+  const slot=p.note?.appointment
+  if(slot&&slot.when>now&&!p.note.visited&&!p.note.bothVisited&&!p.note.livingTogether){
+    const title=slot.accepted?(slot.when-now<=86400000?'Trong 24 giờ tới':'Đã thống nhất'):slot.mine?'Chờ phản hồi':'Mời bạn xem phòng'
+    const date=new Date(slot.when).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})
+    const count=unread(p)
+   items.push({at:slot.when,name:p.name,label:title+' · '+date+' · '+meetingPlaces[slot.place],slot,id:p.id,rev:p.note.rev,chat:count?count+' tin chưa đọc':needsAnswer(p)?'Trả lời tin nhắn':'Nhắn tin'})
+   continue
+  }
+  const n=unread(p)
+  const label=n?n+' tin chưa đọc':needsAnswer(p)?'Chờ bạn trả lời':!p.messages.length?'Kết nối mới · Gửi lời chào':''
+  if(label)items.push({name:p.name,label,id:p.id,action:'talk'})
+ }
+ for(const p of people)if(p.received&&!p.sent)items.push({name:p.name,label:'Lời mời kết nối',id:p.id,action:'detail'})
+ return items.sort((a,b)=>(a.at||Infinity)-(b.at||Infinity))
+}
+function needDue(){
+ return !me.extra?.hidden&&(!me.demand?.at||Date.now()+clockOffset-me.demand.at>=14*86400000)
+}
+function showNotices(){
+ if(!me||paused||hiddenByAdmin)return
+ const items=noticeItems(),d=me.demand
+ const list=items.map(x=>x.slot?'<details open><summary>'+esc(x.name)+'</summary><p>'+esc(x.label)+'</p>'+
+ (!x.slot.mine&&!x.slot.accepted?btn('slotAccept','Đồng ý lịch hẹn','primary',x.id):'')+
+ btn('slotCancel',x.slot.mine||x.slot.accepted?'Hủy lịch':'Từ chối','',x.id)+btn('talk',x.chat,'',x.id)+'</details>':
+ btn(x.action,esc(x.name)+' · '+esc(x.label),'',x.id)).join('')
+ open('<section class="homieIdeas rmAlerts"><h2>Thông báo</h2>'+
+ (list||'<p>Bạn đã xem hết thông báo.</p>')+
+ '<details '+(needDue()||!items.length?'open':'')+'><summary>'+(needDue()?'Bạn còn tìm người ở ghép?':'Nhu cầu ở ghép')+'</summary>'+
+ '<p>'+(d?needLabels[d.state]+' · '+new Date(d.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa xác nhận')+'</p>'+
+ '<p>Nhắc lại sau 14 ngày khi bạn đang tìm. Chọn đã tìm được hoặc tạm ngừng sẽ ẩn hồ sơ khỏi người mới và giữ các kết nối hiện có.</p>'+
+ btn('setNeed',me.extra?.hidden?'Hiển thị lại và tìm bạn':'Mình vẫn đang tìm','','looking')+btn('setNeed','Đã tìm được bạn','','found')+btn('setNeed','Tạm ngừng tìm','','rest')+'</details></section>',false)
+ for(const el of modal.querySelectorAll('[data-a=slotAccept],[data-a=slotCancel]'))el.dataset.rev=items.find(x=>x.slot&&x.id===el.dataset.id).rev
+}
+async function changeNotice(b){
+ const {a,id}=b.dataset
+ if(!me||paused||hiddenByAdmin||b.disabled)return
+ if(page==='edit')return note('Hãy lưu hồ sơ và quay lại Khám phá trước khi cập nhật.')
+ if(a==='setNeed'){
+
+  if(id==='looking'&&me.extra?.hidden&&!confirm('Hiển thị lại hồ sơ để thành viên khác có thể tìm thấy bạn?'))return
+  if(id!=='looking'&&!confirm('Ẩn hồ sơ khỏi người mới và giữ các cuộc trò chuyện hiện có?'))return
+ }else if(a==='slotCancel'&&!confirm('Rút lịch hẹn này cho cả hai người?'))return
+ b.disabled=true
+ try{
+  if(a==='setNeed')await request('needStatus',{state:id,publish:id==='looking'&&!!me.extra?.hidden,profileVersion})
+  else await request('house',{op:'appointment',choice:a==='slotAccept'?'accept':'cancel',to:id,rev:Number(b.dataset.rev)})
+  if(page!=='edit')render()
+  if(modal.open&&b.isConnected)showNotices()
+  note(a==='setNeed'?'Đã cập nhật nhu cầu.':a==='slotAccept'?'Đã xác nhận lịch hẹn.':'Đã rút lịch hẹn.')
+ }catch(e){note(e.message)}finally{b.disabled=false}
+}
 function updateReturnPanel(){
  const el=$('.rmReturn')
- if(!el||!me||paused)return
- const unreadCount=threads().reduce((sum,p)=>sum+unread(p),0)
- const waiting=people.filter(p=>p.received&&!p.sent).length
- const savedCount=people.filter(p=>p.saved).length
- const newCount=threads().filter(p=>!p.messages.length).length
- const replies=threads().filter(needsAnswer).length
- const state=[unreadCount,waiting,savedCount,newCount,replies].join('-')
+ if(!el||!me||paused||hiddenByAdmin)return
+ const items=noticeItems(),due=needDue(),saved=people.filter(p=>p.saved).length
+ const label=items.length?'Thông báo ('+items.length+') · '+(items[0].slot?items[0].label.split(' · ').slice(0,2).join(' · '):items[0].label):due?'Xác nhận nhu cầu ở ghép':'Thông báo'
+ const state=JSON.stringify([label,saved,due])
  if(el.dataset.state===state)return
- el.dataset.state=state
- el.hidden=!unreadCount&&!waiting&&savedCount<2&&!newCount&&!replies
- el.innerHTML=(unreadCount?btn('inbox',icon('M4 4H20V16H10L5 20V16H4Z M8 9H16 M8 12H13')+'<span>'+unreadCount+' tin chưa đọc</span>','mailNotice'):
-    replies?btn('replyQueue',icon('M4 4H20V16H10L5 20V16H4Z M8 9H16 M8 12H13')+'<span>'+replies+' cuộc trò chuyện chờ trả lời</span>','replyNow'):'')+
-   (waiting?btn('connections',waiting+' lời mời cần trả lời'):'')+
-   (newCount?btn('startDialogues',newCount+' kết nối chưa nhắn','helloNow'):'')+
-   (savedCount>=2?btn('versus','So sánh hồ sơ đã lưu ('+savedCount+')'):'')
+ el.dataset.state=state;el.hidden=false
+ el.innerHTML=btn('notices',glyph.calendar+'<span>'+esc(label)+'</span>','mailNotice')+(saved>=2?btn('versus','So sánh hồ sơ đã lưu ('+saved+')'):'')
 }
+
 function counters(){
  updateReturnPanel()
  const duo=$('.duoActions [data-a=livingDuo]')
@@ -3676,7 +3726,8 @@ function planViewing(id){
  '<p><strong aria-live="polite" id="pkBudget"></strong></p></details>'+
  '<label>Nội dung sẽ thêm vào ô nhắn<textarea rows="4" id="pkText" readonly></textarea></label><p role="status"></p>'+
  btn('useViewing',original.trim()?'Thêm vào bản nháp':'Đưa vào ô nhắn','primary',id)+
- '<small>Bạn có thể sửa trước khi gửi. Lời nhắn chưa xác nhận lịch hẹn cho hai người.</small></section>',false)
+ '<small>Bạn có thể sửa trước khi gửi. Tin nhắn chưa xác nhận lịch.</small>'+
+ (person.note?.appointment?.when>Date.now()+clockOffset?btn('notices','Xem lịch trong Thông báo'):btn('offerSlot','Gửi đề xuất lịch riêng','outline',id)+'<small>Chỉ chia sẻ giờ chính và điểm hẹn. Lịch có hiệu lực khi cả hai đồng ý.</small>')+'</section>',false)
  const box=modal.querySelector('.pkPlan'),date=box.querySelector('#pkDate'),hour=box.querySelector('#pkHour')
  date.value=new Date(Date.now()+31*3600000).toISOString().slice(0,10)
  function compose(){
@@ -3703,12 +3754,27 @@ function planViewing(id){
    preview.rows=details.length?8:4
    const error=!valid?'Chọn ngày và giờ sắp tới.':badAlt?'Chọn giờ dự phòng khác giờ chính và chưa qua.':badMoney?'Nhập số đồng nguyên từ 0 đến 1 tỷ.':draft.length>input.maxLength?'Bản nháp sẽ vượt 350 ký tự. Hãy rút gọn tin đang viết.':''
    box.querySelector('[role=status]').textContent=error
-   box.querySelector('button').disabled=!!error
+   box.querySelector('[data-a=useViewing]').disabled=!!error
    return error?'':draft
  }
  box.oninput=box.onchange=compose
  compose()
- box.querySelector('button').onclick=e=>{
+ const send=box.querySelector('[data-a=offerSlot]')
+ if(send)send.onclick=async e=>{
+   e.stopPropagation()
+   const when=Date.parse(date.value+'T'+hour.value+':00+07:00')
+   if(!date.validity.valid||!hour.validity.valid||!Number.isFinite(when)||when<=Date.now()+clockOffset)return note('Chọn giờ gặp trong tương lai.')
+   if(input.form?.dataset.peer!==id||activePeer!==id||!input.isConnected)return note('Mở lại cuộc trò chuyện trước khi hẹn.')
+   const place=box.querySelector('#pkWhere').selectedIndex
+   if(!confirm('Gửi lịch '+hour.value+' ngày '+date.value.split('-').reverse().join('/')+' tại '+meetingPlaces[place]+'? Chỉ gửi giờ chính và điểm hẹn. Bản nháp, giờ khác và chi phí vẫn riêng tư.'))return
+   send.disabled=true
+   try{
+     await request('house',{op:'appointment',choice:'propose',rev:person.note?.rev||0,to:id,when,place})
+     if(box.isConnected){modal.close();render();note('Đã đề xuất lịch. Xem phản hồi trong Thông báo.')}
+   }catch(err){note(err.message)}finally{send.disabled=false}
+ }
+
+ box.querySelector('[data-a=useViewing]').onclick=e=>{
    e.stopPropagation()
    const draft=compose()
    if(!draft)return
@@ -3722,6 +3788,7 @@ function planViewing(id){
  }
 }
 function viewingPrompt(p){
+ if(p.note?.appointment?.when>Date.now()+clockOffset&&!p.note.visited&&!p.note.livingTogether)return '<div class="pkMeet">'+btn('notices',p.note.appointment.accepted?'Xem lịch đã hẹn':'Xem đề xuất lịch')+'</div>'
  if(!p.messages.length||p.note?.planned||p.note?.bothPlanned||p.note?.visited||p.note?.bothVisited||p.note?.livingTogether||p.note?.moved||!p.messages.some(m=>m.to===p.id)||!p.messages.some(m=>m.to!==p.id))return ''
  return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn xem phòng','',p.id)+'</div>'
 }
@@ -4188,6 +4255,8 @@ document.onclick = async (e) => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const a = b.dataset.a;
+  if(a==='notices')return showNotices()
+  if(['slotCancel','slotAccept','setNeed'].includes(a))return changeNotice(b)
   if(a==='findAfterQuiz'){
     modal.close()
     if(me&&page!=='discover'){page='discover';render()}

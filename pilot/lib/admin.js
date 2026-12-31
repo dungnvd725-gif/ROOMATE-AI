@@ -179,7 +179,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
-  const focus=total.focus={active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
+  const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
 
@@ -485,6 +485,25 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
     
     if(staff(u))focus.staff++
     else{
+      const district=focus.districts[u.p.area]
+      if(district){
+        if(source){district.signups++;if(memberMoved)district.moved++}
+        const recent=u.demand?.state==='looking'&&windowTime(u.demand.at)&&now-u.demand.at<14*86400000
+        if(visible){
+          if(!recent)district.stale++
+          else{
+            district.current++
+            if(u.room||u.p.extra?.housing==='ready')district.hosts++
+            else if(u.p.extra?.housing==='seeking')district.seeking++
+            if(Number.isInteger(u.p.budget)&&fields.budget[1][u.p.budget])district.budgets[u.p.budget]=(district.budgets[u.p.budget]||0)+1
+          }
+        }
+      }
+      if(visible&&u.room&&u.demand?.state==='looking'&&windowTime(u.demand.at)&&now-u.demand.at<14*86400000){
+        const area=focus.districts[u.room.area]
+        if(area&&Number.isInteger(u.room.slots)&&u.room.slots>0)area.slots+=u.room.slots
+      }
+
       const qualified=finished&&windowTime(u.lastSeen)&&date(u.lastSeen)>=move.from
       if(qualified){
         focus.active++
