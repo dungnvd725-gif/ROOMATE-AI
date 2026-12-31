@@ -920,3 +920,30 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 #cvChart .cvLead>div+div small{color:#c0e1d6}
 #cvChart .cvBar button{flex:1 1 auto}
 @media print{#cvChart .cvLead button.cvPeek{display:none}}
+
+/* Acquisition comparison */
+#view .chReport{min-width:0;container-type:inline-size}
+#view .chTip{background:#e8f6f0;border-left:3px solid #087968;border-radius:4px 15px 15px 4px;padding:15px 18px;color:#103f39;margin:14px 0}
+#view .chTip p{margin:5px 0 0;line-height:1.55}
+#view .chSort{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:12px 0}
+#view .chSort select{width:auto;max-width:68%}
+#view .chScroll{overflow:auto}
+#view .chReport table{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+#view .chReport :is(td,th){text-align:right;white-space:normal;padding:14px 10px}
+#view .chReport :is(td,th):first-child{text-align:left}
+#view .chReport td strong{color:#00685d}
+#view .chReport td small{display:block;font-size:12px;color:#516968;margin-top:4px}
+#view .chReport td i{display:block;background:#098572;height:4px;margin:6px 0 0 auto;border-radius:4px}
+#view .chReport summary{cursor:pointer;color:#075f55;font-weight:650;padding:12px 0}
+#view .chLinks{border-top:1px solid #dceae6}
+#view .chLinks :is(select,input,button){max-width:100%;margin:6px 6px 6px 0;min-height:44px}
+#view .chLinks input{width:min(440px,100%);display:block}
+@container (max-width:780px){
+ #view .chReport :is(table,tbody){display:block}
+ #view .chReport thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #view .chReport tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #dbe9e6;border-radius:15px;margin-bottom:12px;overflow:hidden;background:white}
+ #view .chReport td{display:block;position:static;text-align:left;padding:10px 12px;white-space:normal;border:0;background:white;font-weight:650;overflow-wrap:anywhere}
+ #view .chReport td:first-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:#eef7f4;color:#074941}
+ #view .chReport td:not(:first-child):before{display:block;content:attr(data-label);font-size:12px;font-weight:500;color:#536965;margin-bottom:3px}
+ #view .chReport td i{margin-left:0}
+}

@@ -517,6 +517,59 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
 }
 titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
+const trafficNames={facebook:'Facebook',zalo:'Zalo',messenger:'Messenger',tiktok:'TikTok',instagram:'Instagram',threads:'Threads',google:'Google',youtube:'YouTube',qr:'Mã QR',email:'Email',friends:'Lời mời bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ',other:'Nguồn khác',unknown:'Trực tiếp / chưa rõ'}
+let trafficSort='volume',chosenSource='facebook'
+function channelReport(a={}){
+ const labels=['Nguồn','Phiên chốt','TB hoạt động','Rời đi','Rời sớm','Đăng ký','Tỷ lệ đăng ký']
+ const rows=Object.entries(trafficNames).map(([code,name])=>{
+  const get=k=>a['ch_'+code+'_'+k]||0
+  const left=get('left'),joined=get('joined'),volume=left+joined,ms=get('ms'),pending=get('pending')
+  return {name,code,volume,left,joined,ms,pending,starts:get('starts'),quick:get('quick'),avg:volume?ms/volume:0,rate:volume?joined/volume:0}
+ }).filter(x=>x.volume||x.pending)
+ const total=k=>rows.reduce((n,r)=>n+r[k],0)
+ const closed=total('volume'),waiting=total('pending'),unassigned=Math.max(0,(a.guest||0)+(a.joined||0)-closed-waiting)
+ const head=['Nguồn','Phiên chốt','Hoạt động TB (giây)','Rời đi','Tỷ lệ rời','Rời sớm','Tỷ lệ rời sớm','Mở đăng ký','Đăng ký','Tỷ lệ đăng ký','Đang chờ']
+ const line=r=>[r.name,r.volume,r.volume?Math.round(r.avg/1000):'—',r.left,pct(r.left,r.volume),r.quick,pct(r.quick,r.volume),r.starts,r.joined,pct(r.joined,r.volume),r.pending]
+ const eligible=rows.filter(r=>!['unknown','other'].includes(r.code)&&r.volume>=20).sort((x,y)=>y.rate-x.rate)
+ const lead=eligible[0]
+ const reliable=eligible.length>=2&&lead.joined>=3&&lead.rate>eligible[1].rate
+ const tip=reliable?'<b>Ưu tiên thử thêm trên '+lead.name+'</b><p>'+lead.joined+' lượt đăng ký từ '+lead.volume+' phiên đã chốt ('+pct(lead.joined,lead.volume)+'), cao nhất theo tỷ lệ trong các kênh đủ mẫu. Hãy so sánh thêm chi phí trước khi tăng ngân sách.</p>':'<b>Chưa đủ cơ sở ưu tiên một kênh</b><p>Chỉ gợi ý khi có ít nhất hai kênh xác định đạt 20 phiên đã chốt mỗi kênh và kênh dẫn đầu có từ 3 đăng ký, không đồng hạng.</p>'
+ const options=Object.entries(trafficNames).filter(([code])=>!['unknown','other','campus','friends','housing'].includes(code))
+ const link='<details class="chLinks"><summary>Tạo liên kết theo kênh</summary><label>Kênh chia sẻ<select id="chSource">'+options.map(([k,n])=>'<option value="'+k+'" '+(chosenSource===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label><input aria-label="Liên kết chia sẻ" id="chUrl" readonly><button id="chCopy" type="button">Sao chép</button><small role="status" id="chStatus"></small></details>'
+ const fmt=ms=>ms<1000?'&lt; 1 giây':(ms>=60000?Math.floor(ms/60000)+' phút ':'')+Math.floor(ms/1000)%60+' giây'
+ const item=r=>{
+  const vals=['<b>'+r.name+'</b>'+(r.volume<20?'<small>Ít dữ liệu</small>':''),r.volume+(r.pending?'<small>'+r.pending+' đang chờ</small>':''),r.volume?fmt(r.avg):'—',pct(r.left,r.volume),pct(r.quick,r.volume),r.joined+'<small>'+r.starts+' mở mẫu</small>','<strong>'+pct(r.joined,r.volume)+'</strong><i aria-hidden="true" style="width:'+Math.round(r.rate*100)+'%"></i>']
+  return '<tr>'+vals.map((v,i)=>'<td data-label="'+labels[i]+'">'+v+'</td>').join('')+'</tr>'
+ }
+ const order={volume:'Số phiên',rate:'Tỷ lệ đăng ký',joined:'Số đăng ký',avg:'Thời gian'}
+ rows.sort((x,y)=>y[trafficSort]-x[trafficSort]||y.volume-x.volume)
+ const data=rows.length?'<label class="chSort">Xếp theo<select id="chOrder">'+Object.entries(order).map(([k,n])=>'<option value="'+k+'" '+(k===trafficSort?'selected':'')+'>'+n+'</option>').join('')+'</select></label><div class="chScroll"><table aria-label="So sánh hiệu quả nguồn"><thead><tr>'+labels.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(item).join('')+'</tbody></table></div>':'<p>Chưa ghi nhận phiên có nhãn nguồn trong kỳ này.</p>'
+ return {csv:[['Hiệu quả nguồn truy cập'],head,...rows.map(line),['Chưa có dữ liệu nguồn khi đo hành trình',unassigned]],html:'<section class="chReport"><h3>Hiệu quả từng nguồn truy cập</h3><p>'+closed+' phiên đã chốt · '+waiting+' đang chờ · '+unassigned+' chưa đo nguồn</p><div class="chTip">'+tip+'</div>'+data+
+ '<p class="hint">Chỉ tính khách đồng ý thống kê. Phiên đã chốt gồm phiên đăng ký thành công và phiên rời đi sau 30 phút không hoạt động. Loại phiên đăng nhập tài khoản cũ, nội bộ và đang chờ.</p>'+
+ '<details><summary>Cách đọc các tỷ lệ</summary><p>Rời đi là kết thúc mà chưa đăng ký. Rời sớm là một phần trong đó, chỉ ghi nhận trang chủ dưới 15 giây hoạt động và chưa mở đăng ký. Cả ba tỷ lệ và thời gian trung bình đều tính trên phiên đã chốt của từng nguồn.</p><p>Giữ nguồn đầu phiên theo nhãn channel, utm_source, trang giới thiệu hoặc nhóm lời mời. Liên kết chuyển tiếp có thể giữ nhãn cũ. Trực tiếp / chưa rõ gồm cả ứng dụng ẩn nguồn. Phiên trước khi có đo nguồn không được phân bổ lại. Ngưỡng gợi ý chỉ để tham khảo.</p></details>'+link+'</section>'}
+}
+function channelControls(){
+ const box=view.querySelector('.chReport')
+ if(!box)return
+ const order=box.querySelector('#chOrder')
+ if(order)order.onchange=()=>{
+  trafficSort=order.value
+  box.outerHTML=channelReport(D.traffic.insights).html
+  channelControls()
+  view.querySelector('#chOrder')?.focus({preventScroll:true})
+ }
+ const picker=box.querySelector('#chSource'),url=box.querySelector('#chUrl'),status=box.querySelector('#chStatus')
+ picker.onchange=()=>{
+  chosenSource=picker.value
+  url.value='https://roommatematch-hanoi.vercel.app/?utm_source='+chosenSource
+  status.textContent=''
+ }
+ picker.onchange()
+ box.querySelector('#chCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(url.value);status.textContent='Đã sao chép liên kết'}
+  catch{url.focus();url.select();status.textContent='Chọn Sao chép trên thiết bị của bạn.'}
+ }
+}
 function guestInsights(a){
  if(!a)return ''
  const get=k=>a[k]||0
@@ -570,7 +623,9 @@ function trafficPanel(compact){
  exportRows=[head,...daily,...(rows.length?[['Tổng kỳ',...values(totals)]]:[]),...(legacy.length?[['Lịch sử còn lưu (tối đa 60 ngày), chưa lọc nội bộ'],legacyHead,...legacy]:[])]
  const device='<p id="deviceStatus" role="status"></p><button type="button" id="deviceExclude">Loại trừ trình duyệt này</button>'
  const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
- return history+summary+info+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ const channel=channelReport(t.insights)
+ exportRows.push(...channel.csv)
+ return history+summary+info+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
  card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
  card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')
@@ -1606,6 +1661,7 @@ function render(){
  if(tab===8){growthPanel(note)}else if(tab===7){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
+ channelControls()
  deviceControls()
  }else if(tab===0){
  const wasOpen=!!view.querySelector('.qbDetails[open]')

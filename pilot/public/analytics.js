@@ -91,7 +91,7 @@ export function analyticsPreferences(){
  panel.id='analyticsConsent';panel.className='analyticsConsent'
  panel.setAttribute('aria-label','Tùy chọn thống kê')
  const heading=document.createElement('h3');heading.textContent='Thống kê trải nghiệm'
- const copy=document.createElement('p');copy.textContent='Bạn có đồng ý để RoommateMatch và Google Analytics đo lượt mở trang, lượt bấm, loại màn hình, đăng nhập và đăng ký? RoommateMatch cũng đo thời gian hoạt động, mục đã xem và bước đăng ký cuối. Trình duyệt lưu mốc hoạt động để nhận biết lần ghé lại trong 30 ngày. Không gửi nội dung hồ sơ hay tin nhắn vào thống kê. Bạn có thể đổi lựa chọn ở cuối trang.'
+ const copy=document.createElement('p');copy.textContent='Bạn có đồng ý để RoommateMatch và Google Analytics đo lượt mở trang, lượt bấm, loại màn hình, đăng nhập và đăng ký? RoommateMatch cũng đo thời gian hoạt động, nhóm nguồn truy cập, mục đã xem và bước đăng ký cuối. Trình duyệt lưu mốc hoạt động để nhận biết lần ghé lại trong 30 ngày. Không gửi nội dung hồ sơ hay tin nhắn vào thống kê. Bạn có thể đổi lựa chọn ở cuối trang.'
  const link=document.createElement('a');link.href='/chinh-sach.html#cookie';link.textContent='Quyền riêng tư và cookie'
  const actions=document.createElement('div')
  actions.append(button('Không đồng ý',()=>setChoice('no')),button('Đồng ý',()=>setChoice('yes'),true))
@@ -145,6 +145,29 @@ function excludeSession(){
 function post(snapshot){
  fetch('/api/pilot',{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,action:'traffic'})}).catch(()=>{})
 }
+// Derive a coarse channel once, after consent. Never persist an incoming URL.
+function entryChannel(){
+ const params=new URLSearchParams(location.search)
+ const aliases={facebook:'facebook',fb:'facebook',zalo:'zalo',messenger:'messenger',instagram:'instagram',ig:'instagram',tiktok:'tiktok',google:'google',youtube:'youtube',threads:'threads',qr:'qr',email:'email'}
+ for(const key of ['channel','utm_source']){
+  const tag=(params.get(key)||'').trim().toLowerCase()
+  if(Object.hasOwn(aliases,tag))return aliases[tag]
+ }
+ if(params.get('utm_source')||params.get('channel'))return 'other'
+ let external=false
+ try{
+  const host=new URL(document.referrer).hostname.toLowerCase()
+  if(host!==location.hostname&&host!=='accounts.google.com'){
+   external=true
+   const domains={'facebook.com':'facebook','fb.com':'facebook','zalo.me':'zalo','zalo.vn':'zalo','messenger.com':'messenger','instagram.com':'instagram','tiktok.com':'tiktok','youtube.com':'youtube','youtu.be':'youtube','threads.net':'threads','threads.com':'threads'}
+   if(['google.com','www.google.com','google.com.vn','www.google.com.vn'].includes(host))return 'google'
+   for(const [domain,code] of Object.entries(domains))if(host===domain||host.endsWith('.'+domain))return code
+  }
+ }catch{}
+ const via=params.get('via')
+ if(['campus','friends','housing'].includes(via))return via
+ return external?'other':'unknown'
+}
 function current(open=false){
  if(!ready||blocked||choice!=='yes'||!window.crypto?.randomUUID)return
  const now=Date.now(),saved=readSession()
@@ -156,7 +179,7 @@ function current(open=false){
    if(!prior||delta>=30*86400000)gap='first'
    else if(delta>=idle)gap=delta<86400000?'today':delta<7*86400000?'week':'month'
   }catch{}
-  visit={v2:true,visit:crypto.randomUUID().replaceAll('-',''),guest:!member,mobile:window.matchMedia('(max-width: 760px)').matches,clicks:0,opens:1,start:!!document.querySelector('#join'),gap,at:now}
+  visit={v2:true,...(!member?{src:entryChannel()}:{}),visit:crypto.randomUUID().replaceAll('-',''),guest:!member,mobile:window.matchMedia('(max-width: 760px)').matches,clicks:0,opens:1,start:!!document.querySelector('#join'),gap,at:now}
  }else if(open)visit.opens=Math.min(500,visit.opens+1)
  visit.last=now
  saveSession()
