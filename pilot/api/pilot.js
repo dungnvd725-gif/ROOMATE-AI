@@ -196,6 +196,28 @@ function searchCriteria(input){
   return filters
 }
 import {tally,trafficReport,registrationCampaign} from '../lib/traffic.js'
+import {get as getLedger,put as putLedger,BlobPreconditionFailedError as SpendConflict} from '../lib/backend.js'
+const spendKeys=['vietnext','student_hub','housing','ptit']
+const vnDay=t=>new Date(t+25200000).toISOString().slice(0,10)
+async function readSpend(path){
+ const file=await getLedger(path+'.campaign-costs.json')
+ const days=file?await new Response(file.stream).json():{}
+ if(!days||typeof days!=='object'||Array.isArray(days)||file&&!file.blob.etag)throw Error('Invalid ledger')
+ return {days,tag:file?.blob.etag}
+}
+async function writeSpend(path,b,now){
+ const day=b.day,amounts=b.amounts
+ check(typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&vnDay(Date.parse(day))===day&&day>=vnDay(now-59*86400000)&&day<=vnDay(now),'Chọn ngày hợp lệ trong 60 ngày gần nhất.')
+ check(amounts&&typeof amounts==='object'&&!Array.isArray(amounts)&&Object.keys(amounts).length===4&&spendKeys.every(k=>amounts[k]===null||Number.isSafeInteger(amounts[k])&&amounts[k]>=0&&amounts[k]<=1000000000),'Mỗi khoản phải là số đồng nguyên từ 0 đến 1 tỷ hoặc để trống.')
+ const {days,tag}=await readSpend(path)
+ const message='Chi phí đã thay đổi. Hãy làm mới báo cáo và kiểm tra lại trước khi lưu.'
+ check((days[day]?.version??0)===b.version,message,409)
+ const entry={version:b.version+1,amounts}
+ days[day]=entry
+ try{await putLedger(path+'.campaign-costs.json',JSON.stringify(days),{ifMatch:tag})}
+ catch(e){if(e instanceof SpendConflict)check(false,message,409);throw e}
+ return entry
+}
 async function trafficStore(file,visit,joined=false){
  for(let i=0;i<4;i++){
   const old=await get(file,{access,useCache:false,headers:{'Accept-Encoding':'identity'}})
@@ -338,7 +360,7 @@ export async function run(req, res, path) {
       // The operator session cannot perform member actions or claim an old profile.
       const operatorPath=path+".operator.json";
       const rolePath=path+".roles.json";
-      const management=["overview","moderate","archives","stats","roles","journal","rightsHistory","exportRequest","logout"].includes(action);
+      const management=["overview","campaignCost","moderate","archives","stats","roles","journal","rightsHistory","exportRequest","logout"].includes(action);
       const roleFile=(identity||management||me?.delegate)?await get(rolePath):null;
       const roles=roleFile?await new Response(roleFile.stream).json():
         initialRoles(path.startsWith("checks/")?"":process.env.RM_INITIAL_ADMINS);
@@ -630,6 +652,11 @@ export async function run(req, res, path) {
         const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
         const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
+        if(action==="campaignCost"){
+          check(owner&&req.headers.origin,"Chỉ chủ sở hữu được cập nhật chi phí.",403)
+          const entry=await writeSpend(path,b,now)
+          return ()=>res.json({entry})
+        }
         if(action==="rightsHistory"){
           check(owner,"Chỉ chủ sở hữu được xem lịch sử quyền.",403);
           const entry=roles.members.find(m=>m.email===b.email);
@@ -759,6 +786,12 @@ export async function run(req, res, path) {
             if(can("traffic")){
               try{result.traffic=trafficReport(await trafficStore(trafficFile),full.s)}
               catch{result.traffic=null}
+              if(owner&&result.traffic){
+                try{
+                  const {days}=await readSpend(path)
+                  result.spend=Object.fromEntries(full.s.daily.filter(r=>days[r.date]).map(r=>[r.date,days[r.date]]))
+                }catch{result.spend=null}
+              }
             }
             if(preview)return res.json(result);
             try{const at=await snapshot(users,now,archivePath);if(can('archives'))result.archivedAt=at}

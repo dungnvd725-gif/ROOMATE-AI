@@ -762,6 +762,69 @@ function guestInsights(a){
  '<div class="grid">'+card('Thời gian hoạt động',bars(band)+'<p>Ước tính trước khi đăng nhập hoặc đăng ký. Tạm dừng khi chuyển tab hoặc sau 60 giây không tương tác. Đóng trang đột ngột có thể làm thiếu dữ liệu.</p>')+
  card('Giờ bắt đầu phiên',bars(hours.filter(r=>r[1]).slice(0,5))+'<p>5 khung giờ có nhiều phiên nhất. Xem đầy đủ 24 giờ trong báo cáo xuất.</p>')+'</div>'
 }
+let growthDay=''
+function growthBrief(){
+ const dates=Object.keys(D.traffic.campaignDays||{}).sort(),all=D.usage?.sourceTotal?.days
+ if(!dates.length||!all)return {html:'',csv:[]}
+ const today=adminDate(D.s.now||Date.now()),day=growthDay=dates.includes(growthDay)?growthDay:dates.at(-1)
+ const codes=Object.keys(campaignLabels),journey=D.usage.journey,a=D.traffic.insights||{},groups=D.usage.campaigns
+ const metric=(d,k)=>all[d]?.[k]||0
+ const n=metric(day,'joined'),before=dates.indexOf(day)-1,diff=before<0?null:n-metric(dates[before],'joined')
+ const cards=[['Đăng ký mới',n,diff==null?'Đầu kỳ':(diff>0?'+':'')+diff+' so với hôm trước'],['Đủ hồ sơ',metric(day,'complete'),pct(metric(day,'complete'),n)+' trong nhóm mới'],['Đã kết nối',metric(day,'connected'),'Trong nhóm mới'],['Tài khoản hiện có',journey.registered+' / '+journey.limit,'Còn '+Math.max(0,journey.limit-journey.registered)+' chỗ']]
+ const csv=[['Tăng trưởng theo ngày đăng ký • trạng thái hiện tại'],['Ngày','Tài khoản','Đủ hồ sơ','Đã kết nối','Đã nhắn tin','Đã ở chung'],...dates.map(d=>[d,...['joined','complete','connected','chat','live'].map(k=>metric(d,k))])]
+ const alerts=[],money=v=>v==null?'—':v.toLocaleString('vi-VN')+' ₫',spend=D.spend
+ const costs=[],labels=['Tổng chi','Mỗi đăng ký','Mỗi hồ sơ đủ','Mỗi cặp ở chung']
+ for(const c of codes){
+  const label=campaignLabels[c],g=groups?.[c],get=k=>a['camp_'+c+'_'+k]||0
+  const j=get('joined'),v=j+get('left'),s=get('starts')
+  if(v>=20&&j/v<.1)alerts.push([label,j+'/'+v+' phiên có đăng ký. Kiểm tra lời mời và nội dung trang đích.'])
+  if(s>=10&&j/s<.4)alerts.push([label,j+' đăng ký trên '+s+' phiên mở biểu mẫu. Thử lại luồng đăng ký trên điện thoại.'])
+  if(g?.joined>=5&&g.complete/g.joined<.5)alerts.push([label,g.complete+'/'+g.joined+' tài khoản mới đủ hồ sơ. Rà soát bước nhập thông tin còn thiếu.'])
+  if(spend){
+   const values=dates.map(d=>spend[d]?.amounts[c]).filter(Number.isFinite),missing=dates.length-values.length
+   const total=missing?null:values.reduce((x,y)=>x+y,0)
+   costs.push([label,missing,total,...['joined','complete','pairs'].map(k=>total!=null&&g?.[k]?Math.round(total/g[k]):null)])
+  }
+ }
+ const range=dt(dates[0])+' – '+dt(dates.at(-1))
+ csv.push(['Cảnh báo trong kỳ',range],...alerts)
+ if(spend)csv.push(['Chi phí trong kỳ (VND)'],['Chiến dịch','Ngày thiếu',...labels],...costs.map(row=>row.map(v=>v??'')),['Ngày chi',...codes.map(c=>campaignLabels[c])],...dates.map(d=>[d,...codes.map(c=>spend[d]?.amounts[c]??'')]))
+ const editor=spend&&day<=today&&day>=adminDate((D.s.now||Date.now())-59*86400000)?'<details class="gxEditor"><summary>Nhập chi phí ngày '+dt(day)+'</summary><form><p>Nhập số đồng đã chi. Ghi 0 nếu miễn phí, để trống nếu chưa biết.</p><div class="gxGrid">'+codes.map(c=>'<label>'+campaignLabels[c]+'<input name="'+c+'" type="number" min="0" max="1000000000" step="1" inputmode="numeric" placeholder="Chưa nhập" value="'+(spend[day]?.amounts[c]??'')+'"></label>').join('')+'</div><button>Lưu chi phí</button><output role="status"></output></form></details>':''
+ const table=spend?'<h3>Chi phí theo chiến dịch</h3><div class="gxCosts">'+costs.map(([label,missing,...values])=>'<article><strong>'+label+'</strong>'+values.map((v,i)=>'<div><span>'+labels[i]+'</span><b>'+(missing&&!i?'Thiếu '+missing+' ngày':money(v))+'</b></div>').join('')+'</article>').join('')+'</div><p>Chỉ tính khi đủ chi phí cả kỳ và có kết quả tương ứng. Một cặp có thể thuộc hai chiến dịch. Không cộng số cặp giữa các kênh.</p>':spend===null?'<p>Chưa tải được chi phí. Hãy làm mới báo cáo.</p>':''
+ return {csv,html:'<section class="gx"><header><div><small>ROOMMATEMATCH  /  HÀ NỘI</small><h2>Tăng trưởng trong ngày</h2></div><select aria-label="Ngày báo cáo">'+dates.slice().reverse().map(d=>'<option value="'+d+'" '+(d===day?'selected':'')+'>'+dt(d)+(d===today?' · Tạm tính':'')+'</option>').join('')+'</select></header><div class="gxGrid">'+cards.map(([label,v,sub])=>'<article>'+label+'<strong>'+v+'</strong><span>'+sub+'</span></article>').join('')+'</div><p>Hồ sơ và kết nối tính đến hiện tại của nhóm đăng ký ngày '+dt(day)+'. Chỉ tiêu tính theo tài khoản.</p>'+editor+'<div class="gxPeriod"><small>TOÀN KỲ  /  '+range+'</small><h3>Cảnh báo chuyển đổi</h3>'+(alerts.map(([label,msg])=>'<div class="gxAlert"><b>'+label+'</b> '+msg+'</div>').join('')||'<p>Chưa có cảnh báo đủ mẫu trong kỳ.</p>')+'<p>Ngưỡng theo dõi • Đăng ký dưới 10% từ 20 phiên đã chốt, dưới 40% từ 10 phiên mở biểu mẫu hoặc hoàn thiện hồ sơ dưới 50% từ 5 tài khoản.</p>'+table+'</div></section>'}
+}
+function bindBrief(){
+ const root=view.querySelector('.gx')
+ if(!root)return
+ const select=root.querySelector('select'),form=root.querySelector('form')
+ let dirty=false
+ select.onchange=()=>{
+  if(dirty&&!confirm('Bỏ chi phí chưa lưu để chuyển ngày?')){select.value=growthDay;return}
+  growthDay=select.value
+  render()
+ }
+ if(!form)return
+ form.oninput=()=>dirty=true
+ const day=growthDay,state=D,prior=D.spend[day]
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const amounts=Object.fromEntries([...new FormData(form)].map(([c,v])=>[c,v===''?null:Number(v)]))
+  if(Object.keys(amounts).some(c=>amounts[c]==null&&prior?.amounts[c]!=null)&&!confirm('Xóa các khoản đã nhập ở những ô đang để trống?'))return
+  const output=form.querySelector('output'),button=form.querySelector('button')
+  button.disabled=select.disabled=true
+  output.textContent='Đang lưu…'
+  try{
+   const {entry}=await api('campaignCost',{day,version:prior?.version??0,amounts})
+   if(state!==D)return
+   D.spend[day]=entry
+   render()
+   const panel=view.querySelector('.gxEditor')
+   if(panel){panel.open=true;panel.querySelector('output').textContent='Đã lưu chi phí.'}
+  }catch(err){output.textContent=err.message}
+  finally{button.disabled=select.disabled=false}
+ }
+}
+
 function trafficPanel(compact){
  const t=D.traffic
  if(!Array.isArray(t?.rows))return card('Lượt truy cập','<p>Chưa tải được thống kê. Hãy thử Làm mới.</p>')
@@ -785,8 +848,9 @@ function trafficPanel(compact){
  const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
  const channel=channelReport(t.insights)
  const campaign=campaignReport(t.insights,D.usage?.campaigns,t)
- exportRows.push(...channel.csv,...campaign.csv)
- return history+summary+info+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ const brief=growthBrief()
+ exportRows.push(...channel.csv,...campaign.csv,...brief.csv)
+ return history+summary+info+brief.html+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
  card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
  card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')
@@ -1822,6 +1886,7 @@ function render(){
  if(tab===8){growthPanel(note)}else if(tab===7){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
+ bindBrief()
  channelControls()
  deviceControls()
  }else if(tab===0){
@@ -2013,7 +2078,7 @@ function download(rows,title){
 window.addEventListener('pagehide',deny);
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 function idleReport(){
- return D&&!document.hidden&&!dlg.open&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
+ return D&&!document.hidden&&!dlg.open&&!view.querySelector(".gxEditor[open]")&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
   !getSelection()?.toString()&&(+period.value!==0||(start.value===D.s.from&&end.value===D.s.today))
 }
 function refreshDue(){

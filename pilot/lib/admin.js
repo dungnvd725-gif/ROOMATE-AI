@@ -177,11 +177,12 @@ export function overview(users,me,b,now,check,includePath=false){
   for(const item of Object.values(campaigns))item.days={}
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
+  total.days={}
   for(const person of users){
     if(!(person.joinedAt>0&&person.joinedAt<=now&&daily.has(date(person.joinedAt))))continue
     const via=['friends','campus','housing'].includes(person.inviteVia)?person.inviteVia:'other'
     const network=via!=='other'&&['facebook','zalo','messenger'].includes(person.inviteChannel)?person.inviteChannel:'unknown'
-    const segment=[sources[via],platforms[network],total]
+    const segment=[sources[via],platforms[network],total,total.days[date(person.joinedAt)]??=bucket()]
     if(typeof person.entryCampaign==='string'&&Object.hasOwn(campaigns,person.entryCampaign)){
       const campaign=campaigns[person.entryCampaign]
       const bySignup=campaign.days[date(person.joinedAt)]??=bucket()
