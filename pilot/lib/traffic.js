@@ -7,6 +7,7 @@ export function tally(state,b,now,joined=false){
  for(const k in visits)if(now-visits[k].at>=ttl)delete visits[k]
  for(const d in days)if(d<day(now-59*ttl))delete days[d]
  for(const d in state.sessionDays)if(d<day(now-59*ttl))delete state.sessionDays[d]
+ for(const d in state.insights)if(d<day(now-59*ttl))delete state.insights[d]
  if(b.v2===true)return sessionTally(state,b,now,joined,visits)
  let v=visits[b.visit]
  if(v?.v2)return false
@@ -28,8 +29,45 @@ export function tally(state,b,now,joined=false){
  if(v.guest&&joined&&!v.joined){v.joined=true;r.joined++}
  return true
 }
-export function trafficReport(state,s){
- return {sessionSince:state.sessionSince||null,sessions:s.daily.map(({date})=>({date,...state.sessionDays?.[date]})),since:state.since||null,rows:s.daily.map(({date})=>({date,...state.days?.[date]}))}
+// Daily counters only. No session identifiers leave the server.
+const size=13
+function shift(a,k,n){a[k]=(a[k]||0)+n}
+function contribution(a,v,n){
+ const [ms,mask,last]=v.j
+ const group=v.joined?'joined':v.login?'login':'guest'
+ shift(a,group,n)
+ shift(a,'ms',n*ms)
+ shift(a,'h'+new Date(v.at+25200000).getUTCHours(),n)
+ shift(a,'band'+(ms<15000?0:ms<60000?1:ms<180000?2:3),n)
+ if(group==='guest'){
+  shift(a,'guestMs',n*ms)
+  shift(a,'exit'+last,n)
+ }
+ for(let i=0;i<size;i++)if(mask&(1<<i)){
+  shift(a,group+'View'+i,n)
+  if(group!=='login')shift(a,'reach'+i,n)
+ }
+}
+function updateJourney(v,b,now){
+ if(!v.guest||!Array.isArray(b.j)||b.j.length!==4)return
+ const [ms,mask,last,seq]=b.j
+ if(!b.j.every(Number.isSafeInteger)||ms<0||ms>82800000||mask<1||mask>=1<<size||last<0||last>=size||!(mask&(1<<last))||seq<1||seq>1e9)return
+ if(v.j&&seq<=v.j[3])return
+ v.j=[Math.max(v.j?.[0]||0,Math.min(ms,Math.max(0,now-v.at)+60000)),mask|(v.j?.[1]||0),last,seq]
+ v.seen=now
+}
+export function trafficReport(state,s,now=Date.now()){
+ const dates=new Set(s.daily.map(x=>x.date)), insights={}
+ for(const d of dates)for(const [k,n] of Object.entries(state.insights?.[d]||{}))shift(insights,k,n)
+ // Recompute pending on read, without changing stored counters or requiring a cron.
+ for(const v of Object.values(state.visits||{})){
+  if(!v.j||v.joined||v.login||now-v.seen>=1800000||now-v.at>=23*3600000||!dates.has(day(v.at)))continue
+  shift(insights,'pending',1)
+  shift(insights,'exit'+v.j[2],-1)
+  for(let i=0;i<size;i++)if(v.j[1]&(1<<i))shift(insights,'reach'+i,-1)
+ }
+ const history=Object.entries(state.days||{}).filter(([date])=>date>=day(now-59*ttl)).sort(([a],[b])=>b.localeCompare(a)).map(([date,r])=>({date,...r}))
+ return {insights,history,sessionSince:state.sessionSince||null,sessions:s.daily.map(({date})=>({date,...state.sessionDays?.[date]})),since:state.since||null,rows:s.daily.map(({date})=>({date,...state.days?.[date]}))}
 }
 
 // v2 sessions are aggregated separately from legacy page opens.
@@ -51,6 +89,7 @@ function sessionTally(state,b,now,joined,visits){
  }
  const r=series[day(v.at)]??={sessions:0,guests:0,first:0,today:0,week:0,month:0,unknown:0,mobile:0,clicks:0,engaged:0,starts:0,joined:0,logins:0,opens:0,internal:0}
  function add(sign){
+  if(v.j)contribution((state.insights??={})[day(v.at)]??={},v,sign)
   r.sessions+=sign
   if(v.mobile)r.mobile+=sign
   if(v.guest){r.guests+=sign;r[v.gap]+=sign}
@@ -70,6 +109,7 @@ function sessionTally(state,b,now,joined,visits){
  v.opens=Math.max(v.opens,Number.isInteger(b.opens)&&b.opens<=500?b.opens:1,1)
  if(Number.isInteger(b.clicks)&&b.clicks<=500)v.clicks=Math.max(v.clicks,b.clicks)
  if(v.guest){
+  if(!v.joined&&!v.login)updateJourney(v,b,now)
   if(joined||b.start===true)v.start=true
   if(joined)v.joined=true
   v.login=!v.joined&&(v.login===true||b.login===true)

@@ -2,7 +2,7 @@ import {takeInitialRead} from './session-start.js'
 import {greeting,conversationIdeas} from './homie.js'
 import {zones,zoneOf} from './localities.js'
 import {areaCounts,drawAreaMap,stopAreaMap} from './area-map.js'
-import {visitSnapshot,registrationOpened,analyticsInit,analyticsAdmin,analyticsScreen,analyticsEvent,analyticsPreferences,analyticsAvailable} from './analytics.js'
+import {guestStep,visitSnapshot,registrationOpened,analyticsInit,analyticsAdmin,analyticsScreen,analyticsEvent,analyticsPreferences,analyticsAvailable} from './analytics.js'
 import {analyze,pairFacts,pairAdvice} from './pair.js'
 let geminiReady=false, mapsKey=''
 const vnd=n=>n.toLocaleString('vi-VN')+' ₫'
@@ -950,7 +950,7 @@ function quickResults(c){
  c=cleanCriteria(c)
  if(me){filter=c;filtersOpen=false;page='discover';render();if(!(pageMeta?.all??people.length)&&!Object.keys(c).length)note('Chưa có thành viên khác. Chọn tiêu chí để lưu tìm kiếm.')}
  else{
-   sampleFilter=c;tested=false;trialMode=false
+   guestStep(2);sampleFilter=c;tested=false;trialMode=false
    // Preserve the hero, district gallery and map state when only criteria change.
    const finder=main.querySelector('.landing .finder')
    const trial=finder?.querySelector('#try')
@@ -1433,6 +1433,7 @@ document.addEventListener('error',event=>{
  }
 },true)
 function areaGuide(id){
+ if(!me)guestStep(4)
  const [place,info,...names]=guidesByArea[id],i=placeIds.indexOf(id),area=fields.area[1][id]
  const [a,b]=names.map(t=>t.startsWith('Đại học ')&&!/^Đại học (Bách khoa|Kinh tế Quốc dân|Công nghiệp Hà Nội|Quốc gia|Phenikaa)/.test(t)?'Trường '+t:t)
  const ideas=dayIdeas(id).map(([n,title,q,description])=>{
@@ -3098,6 +3099,7 @@ function advance(f, next) {
         .join("");
   }
   f.dataset.step = next;
+  if(f.id==='join')guestStep(8+Number(next));
   stages[i].hidden = true;
   stages[next].hidden = false;
   stages[next].querySelectorAll('select[name^="q_"]').forEach(wrapChoice);
@@ -3222,6 +3224,7 @@ function open(html, withGoogle = true) {
     modal.scrollTop=0;
   }else modal.removeAttribute('aria-label');
   if (!modal.open) modal.showModal();
+  if(auth?.id==="login")guestStep(7)
   if(auth||modal.classList.contains("shortLogin"))fitLogin()
   stashInputs();
   if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
@@ -3411,6 +3414,7 @@ function invitationNotice(p,m){
 function detail(id,trackView=true) {
   const p = (me ? people : examples).find((x) => x.id === id);
   if (!p) return modal.close();
+  if(!me&&trackView)guestStep(3)
   if(trackView)signal('profile');focusId = id;
   const m = match(p),
     { score, rows } = m;
@@ -3928,6 +3932,7 @@ document.addEventListener("submit", async (e) => {
  if(f.id==='ask'){if(b.question.trim())respond(b.question.trim());f.reset();f.elements.question.focus();return}
   if (f.id === "filters") return;
   if (f.id === "try") {
+    guestStep(6)
     choice = Object.fromEntries(Object.entries(b).map(([k, v]) => [k, +v]));
     tested = true;
     showExamples();
@@ -4370,6 +4375,7 @@ document.onclick = async (e) => {
  if(a==='story')return turnStory(+b.dataset.id)
  if(['account','goto','privacy','downloadSelf','togglePrivacy','saveSearch','searches','useSearch','removeSearch','favorite'].includes(a))return memberAction(a,b)
  if(a==='exploreNow'){
+   if(!me)guestStep(1)
    if(!me&&trialMode){trialMode=false;landing()}
    const panel=$('.finder')
    panel.tabIndex=-1
@@ -4415,7 +4421,7 @@ document.onclick = async (e) => {
  }
  if(a==='allAreas')return allAreas()
  if(a==='perk')return benefitInfo(+b.dataset.id)
- if(a==='startTrial'){modal.close();trialMode=true;sampleFilter={};tested=false;landing();$('.finder').scrollIntoView({block:'center'});$('#try select').focus({preventScroll:true});return}
+ if(a==='startTrial'){guestStep(5);modal.close();trialMode=true;sampleFilter={};tested=false;landing();$('.finder').scrollIntoView({block:'center'});$('#try select').focus({preventScroll:true});return}
  if(a==='assistant')return assistant()
  if(a==='safety')return open('<h2>An toàn và riêng tư</h2><p>'+guides[4][1]+'</p><p>'+guides[5][1]+'</p>')
  if(a==='quick')return respond(b.textContent)

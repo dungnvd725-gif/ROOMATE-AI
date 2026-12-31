@@ -489,7 +489,7 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
   try{
    localStorage.setItem('rm:internal','1')
    const last=JSON.parse(localStorage.getItem('rm:traffic-session:v2'))
-   if(last?.v2&&Date.now()-last.at<86400000&&localStorage.getItem('rm:analytics-consent:v3')==='yes'){
+   if(last?.v2&&Date.now()-last.at<86400000&&(localStorage.getItem('rm:analytics-consent:v4')||localStorage.getItem('rm:analytics-consent:v3'))==='yes'){
     fetch('/api/pilot',{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'traffic',visit:last.visit,v2:true,internal:true})}).then(r=>{if(r.ok&&JSON.parse(localStorage.getItem('rm:traffic-session:v2'))?.visit===last.visit)localStorage.removeItem('rm:traffic-session:v2')}).catch(()=>{})
    }
    localStorage.removeItem('rm:traffic-last:v2')
@@ -517,29 +517,63 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
 }
 titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
+function guestInsights(a){
+ if(!a)return ''
+ const get=k=>a[k]||0
+ const guests=get('guest'),pending=get('pending'),done=guests-pending
+ const count=guests+get('login')+get('joined')
+ if(!count)return card('Hành trình trước đăng ký','<p>Chưa có phiên đồng ý đo hành trình trong kỳ. Lịch sử lượt mở và phiên trước đây vẫn được báo cáo riêng.</p>')
+ const labels=['Trang chủ','Mở tìm bạn','Áp dụng bộ lọc','Xem hồ sơ mẫu','Khám phá khu vực','Mở bài thử','Xem kết quả thử','Đăng nhập','1. Thông tin cơ bản','2. Kế hoạch ở ghép','3. Nếp sống','4. Tình huống sống chung','5. Xem lại hồ sơ']
+ const duration=ms=>ms<1000?'Dưới 1 giây':(ms>=60000?Math.floor(ms/60000)+' phút ':'')+Math.floor(ms/1000)%60+' giây'
+ const band=['Dưới 15 giây','15 đến dưới 60 giây','1 đến dưới 3 phút','Từ 3 phút'].map((label,i)=>[label,get('band'+i)])
+ const hours=Array.from({length:24},(_,i)=>[String(i).padStart(2,'0')+' giờ',get('h'+i)]).sort((a,b)=>b[1]-a[1])
+ const seen=labels.map((name,i)=>[name,get('guestView'+i),pct(get('guestView'+i),guests)]).sort((a,b)=>b[1]-a[1])
+ const stops=labels.map((name,i)=>[name,get('exit'+i),pct(get('exit'+i),done)]).sort((a,b)=>b[1]-a[1])
+ const steps=labels.slice(8).map((name,i)=>{
+  const r=get('reach'+(i+8)),exit=get('exit'+(i+8))
+  return [name,r,exit,pct(exit,r)]
+ })
+ const rows=[['Phiên đo hành trình',count],['Tổng giây hoạt động',Math.round(get('ms')/1000)],['Phiên khách chưa đăng nhập hoặc đăng ký',guests],['Phiên khách đang chờ',pending],['Phiên khách đã dừng',done],['Phiên tạo tài khoản',get('joined')],['Phiên vào tài khoản cũ',get('login')]]
+ const sections=[['Thời lượng','Phiên'],['Giờ bắt đầu (VN)','Phiên'],['Nội dung','Phiên khách','Tỷ lệ xem'],['Điểm cuối','Phiên dừng','Tỷ trọng'],['Bước đăng ký','Đã xem','Dừng tại đây','Tỷ lệ dừng']]
+ ;[band,hours,seen,stops,steps].forEach((list,i)=>rows.push(sections[i],...list))
+ exportRows.push(['Hành trình trước đăng ký'],...rows)
+ const hot=stops.filter(r=>r[1]===stops[0][1]).map(r=>r[0]).join(', ')
+ const headline=done?'Dừng nhiều nhất tại '+hot+' · '+stops[0][1]+'/'+done+' phiên'+(stops[1][1]===stops[0][1]?' mỗi mục':'')+'.':'Chưa có phiên khách đủ 30 phút để xác định điểm dừng.'
+ const next=['Làm rõ lợi ích tìm bạn ngay đầu trang.','Thử rút gọn bộ lọc ban đầu.','Kiểm tra trạng thái khi bộ lọc không có kết quả.','Thử nút tạo hồ sơ ngay sau phần so sánh.','Đặt nút tìm bạn ngay trong hướng dẫn khu vực.','Kiểm tra độ dài bài thử.','Cho phép tiếp tục từ kết quả thử.','Kiểm tra lỗi đăng nhập trên điện thoại.','Kiểm tra các trường bắt buộc và xác thực.','Kiểm tra cách chọn khu vực, phòng và ngân sách.','Thử rút gọn câu hỏi về nếp sống.','Kiểm tra các tình huống khó trả lời.','Kiểm tra lỗi gửi biểu mẫu và xác nhận tài khoản.']
+ const idea=done>=10&&stops[0][1]>stops[1][1]?'<p><b>Gợi ý thử nghiệm</b> · '+next[labels.indexOf(stops[0][0])]+'</p>':''
+ return card('Hành trình trước đăng ký','<p><b>'+headline+'</b></p><p>'+guests+' phiên chưa ghi nhận đăng nhập hoặc đăng ký, trong đó '+pending+' phiên còn chờ. Điểm cuối là thao tác gần nhất ghi nhận được, chưa cho biết lý do rời trang.</p>'+idea)+
+ tiles([['Hoạt động trung bình',duration(get('ms')/count),count+' phiên bắt đầu khi chưa đăng nhập'],['Thời gian của khách chưa chuyển đổi',guests?duration(get('guestMs')/guests):'—','Trung bình mỗi phiên khách'],['Giờ cao điểm',hours[0][0],hours[0][1]+' phiên theo giờ Việt Nam'],['Dừng khi tạo hồ sơ',steps.reduce((n,r)=>n+r[2],0),'Phiên đã chờ đủ 30 phút']])+
+ '<div class="grid">'+card('Khách thường xem gì?',guests?table(sections[2],seen.filter(r=>r[1]))+'<p>Mỗi mục chỉ tính một lần trong mỗi phiên khách, kể cả khi xem lại.</p>':'<p>Chưa có phiên khách.</p>')+
+ card('Điểm cuối của phiên khách',done?table(sections[3],stops.filter(r=>r[1])):'<p>Đang chờ thêm dữ liệu.</p>')+'</div>'+
+ card('Khách dừng ở bước đăng ký nào?',table(sections[4],steps)+'<p>Tỷ lệ dừng tính trên các phiên đã xem bước đó, gồm phiên đã đăng ký và phiên khách đã dừng. Loại trừ phiên đăng nhập tài khoản cũ và phiên đang chờ.</p>')+
+ '<div class="grid">'+card('Thời gian hoạt động',bars(band)+'<p>Ước tính trước khi đăng nhập hoặc đăng ký. Tạm dừng khi chuyển tab hoặc sau 60 giây không tương tác. Đóng trang đột ngột có thể làm thiếu dữ liệu.</p>')+
+ card('Giờ bắt đầu phiên',bars(hours.filter(r=>r[1]).slice(0,5))+'<p>5 khung giờ có nhiều phiên nhất. Xem đầy đủ 24 giờ trong báo cáo xuất.</p>')+'</div>'
+}
 function trafficPanel(compact){
  const t=D.traffic
  if(!Array.isArray(t?.rows))return card('Lượt truy cập','<p>Chưa tải được thống kê. Hãy thử Làm mới.</p>')
  const old=t.rows.filter(r=>r.opens)
+ const archive=t.history||old
+ const totalOld=list=>list.reduce((n,r)=>n+r.opens,0)
  const rows=(t.sessions||[]).filter(r=>r.sessions||r.internal)
  const sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0)
  const n=sum('sessions'),g=sum('guests'),back=sum('today')+sum('week')+sum('month')
  const summary=tiles([['Phiên truy cập',n,sum('opens')+' lượt mở · '+sum('mobile')+' phiên màn hình nhỏ'],['Chưa đăng nhập lúc đầu',g,(n-g)+' phiên đã đăng nhập'],['Phiên khách quay lại',back,'Đã ghé trong 30 ngày'],['Đăng ký trong phiên',sum('joined'),g?pct(sum('joined'),g)+' trên số phiên khách':'Chưa có phiên khách']])
- const info='<p class="hint">Chỉ tính phiên đồng ý thống kê'+(t.sessionSince?' từ '+time(t.sessionSince):'')+'. Một người có thể có nhiều phiên. Lượt cũ được báo cáo riêng.</p>'
+ const info='<p class="hint">Chỉ tính phiên đồng ý thống kê'+(t.sessionSince?' từ '+time(t.sessionSince):'')+'. Một người có thể có nhiều phiên. Lượt cũ trong kỳ · '+totalOld(old)+' lượt mở, được giữ riêng.</p>'
  if(compact)return '<button class="trafficLink" data-tab="7">Chi tiết lượt truy cập</button>'+summary+info
  const head=['Ngày bắt đầu','Phiên','Lượt mở','Khách','Đã đăng nhập','Chưa thấy trong 30 ngày','Dưới 24 giờ','1 đến dưới 7 ngày','7 đến dưới 30 ngày','Không rõ','Đăng nhập lại','Mở đăng ký','Đăng ký xong','Tỷ lệ đăng ký','Có bấm','Lượt bấm','Màn hình nhỏ','Đã loại']
  const values=r=>[r.sessions,r.opens,r.guests,r.sessions-r.guests,r.first,r.today,r.week,r.month,r.unknown,r.logins,r.starts,r.joined,pct(r.joined,r.guests),r.engaged,r.clicks,r.mobile,r.internal]
  const daily=rows.map(r=>[dt(r.date),...values(r)]).reverse()
  const totals=Object.fromEntries(Object.keys(rows[0]||{}).filter(k=>k!=='date').map(k=>[k,sum(k)]))
  const legacyHead=['Ngày mở','Lượt mở cũ','Chưa đăng nhập','Đã đăng nhập','Mở đăng ký','Đăng ký xong','Lượt bấm','Có bấm','Màn hình nhỏ']
- const legacy=old.map(r=>[dt(r.date),r.opens,r.guests,r.opens-r.guests,r.starts,r.joined,r.clicks,r.engaged,r.mobile]).reverse()
- exportRows=[head,...daily,...(rows.length?[['Tổng kỳ',...values(totals)]]:[]),...(old.length?[['Lượt mở cũ, chưa lọc nội bộ'],legacyHead,...legacy]:[])]
+ const legacy=archive.map(r=>[dt(r.date),r.opens,r.guests,r.opens-r.guests,r.starts,r.joined,r.clicks,r.engaged,r.mobile])
+ exportRows=[head,...daily,...(rows.length?[['Tổng kỳ',...values(totals)]]:[]),...(legacy.length?[['Lịch sử còn lưu (tối đa 60 ngày), chưa lọc nội bộ'],legacyHead,...legacy]:[])]
  const device='<p id="deviceStatus" role="status"></p><button type="button" id="deviceExclude">Loại trừ trình duyệt này</button>'
- return summary+info+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
+ return history+summary+info+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
  card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
- card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')+
- (old.length?'<details><summary>Lịch sử theo cách đếm cũ · '+old.reduce((a,r)=>a+r.opens,0)+' lượt mở</summary><p>Mỗi lần tải trang được tính riêng. Có thể gồm lượt nội bộ và lượt lặp. Không cộng vào phiên mới.</p>'+table(legacyHead,legacy)+'</details>':'')
+ card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')
 }
 function deviceControls(){
  const status=document.querySelector('#deviceStatus'),btn=document.querySelector('#deviceExclude')

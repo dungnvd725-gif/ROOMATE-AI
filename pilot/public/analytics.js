@@ -5,7 +5,7 @@ export const eventNames = Object.freeze({
  search:'roommate_search',profile:'view_profile',pairAnalysis:'pair_analysis',fitVote:'fit_feedback',fitSort:'fit_sort',map:'campus_map_open',district:'district_view',bill:'cost_calculator_open',assistant:'assistant_use',inbox:'inbox_open',living:'living_open',joinStart:'signup_start',join:'sign_up',login:'login',google:'login',keyLogin:'login',update:'profile_update',invite:'invite_sent',accepted:'connection_accepted',message:'message_sent',room:'room_saved',roomRemoved:'room_removed',house:'household_action',agreement:'agreement_saved',agree:'agreement_accepted',flash:'ai_suggestion'
 })
 const screens = new Set(['home','discover','connections','inbox','places','living','edit','privacy'])
-const key = 'rm:analytics-consent:v3'
+const key = 'rm:analytics-consent:v4'
 let id='', choice='', screen='home', previous='', loaded=false, enabled=false, blocked=false
 const flags = {ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}
 const internalKey='rm:internal'
@@ -74,7 +74,7 @@ function apply(){
  view()
 }
 function setChoice(value){
- if(value==='no')try{localStorage.removeItem('rm:analytics-consent:v2')}catch{}
+ if(value==='no')try{localStorage.removeItem('rm:analytics-consent:v3');localStorage.removeItem('rm:analytics-consent:v2')}catch{}
  choice=value
  try{localStorage.setItem(key,value)}catch{}
  apply()
@@ -91,7 +91,7 @@ export function analyticsPreferences(){
  panel.id='analyticsConsent';panel.className='analyticsConsent'
  panel.setAttribute('aria-label','Tùy chọn thống kê')
  const heading=document.createElement('h3');heading.textContent='Thống kê trải nghiệm'
- const copy=document.createElement('p');copy.textContent='Bạn có đồng ý để RoommateMatch và Google Analytics đo lượt mở trang, lượt bấm, loại màn hình, đăng nhập và đăng ký? Trình duyệt lưu mốc hoạt động để nhận biết lần ghé lại trong 30 ngày. Không gửi nội dung hồ sơ hay tin nhắn vào thống kê. Bạn có thể đổi lựa chọn ở cuối trang.'
+ const copy=document.createElement('p');copy.textContent='Bạn có đồng ý để RoommateMatch và Google Analytics đo lượt mở trang, lượt bấm, loại màn hình, đăng nhập và đăng ký? RoommateMatch cũng đo thời gian hoạt động, mục đã xem và bước đăng ký cuối. Trình duyệt lưu mốc hoạt động để nhận biết lần ghé lại trong 30 ngày. Không gửi nội dung hồ sơ hay tin nhắn vào thống kê. Bạn có thể đổi lựa chọn ở cuối trang.'
  const link=document.createElement('a');link.href='/chinh-sach.html#cookie';link.textContent='Quyền riêng tư và cookie'
  const actions=document.createElement('div')
  actions.append(button('Không đồng ý',()=>setChoice('no')),button('Đồng ý',()=>setChoice('yes'),true))
@@ -104,12 +104,13 @@ export function analyticsInit(value,admin=false,signed=false){
  ready=true;observeVisits()
  id=validMeasurementId(value)?value:'';blocked=!!admin||internal();choice=stored()
  if(blocked)exclude()
- if(!choice){try{if((localStorage.getItem('rm:analytics-consent:v2')||localStorage.getItem('rm:analytics-consent:v1'))==='no')choice='no'}catch{}}
+ if(!choice){try{if((localStorage.getItem('rm:analytics-consent:v3')||localStorage.getItem('rm:analytics-consent:v2')||localStorage.getItem('rm:analytics-consent:v1'))==='no')choice='no'}catch{}}
  apply()
  if(!blocked&&!['yes','no'].includes(choice))analyticsPreferences()
  window.addEventListener('storage',e=>{if(e.key===internalKey&&internal()&&!blocked)exclude();if(e.key===key){choice=stored();apply();if(!choice&&!blocked)analyticsPreferences();else document.querySelector('#analyticsConsent')?.remove()}})
 }
 export function analyticsAdmin(admin,signed=false,login=false){
+ if(signed&&!member){measure();stopClock()}
  member=signed
  if(!ready)return
  if(admin&&!blocked)return exclude()
@@ -163,7 +164,7 @@ function current(open=false){
 let visit=null,flushTimer,ready=false
 export function visitSnapshot(){
  if(!visit||choice!=='yes'||blocked)return
- current()
+ measure();current()
  const {at,last,...snapshot}=visit
  return snapshot
 }
@@ -171,25 +172,28 @@ function flushVisit(){
  clearTimeout(flushTimer);flushTimer=null
  if(visit&&Date.now()-visit.last<idle&&!blocked&&choice==='yes'){
   const {at,last,...snapshot}=visit
-  post(snapshot)
+  lastSent=Date.now();post(snapshot)
  }
 }
 function syncVisit(){
  if(!ready||blocked||choice!=='yes'){
-  visit=null;clearTimeout(flushTimer);flushTimer=null
-  if(choice!=='yes')try{localStorage.removeItem(sessionKey);localStorage.removeItem(lastKey)}catch{}
+  stopClock();visit=null;clearTimeout(flushTimer);flushTimer=null
+  if(choice==='no')try{localStorage.removeItem(sessionKey);localStorage.removeItem(lastKey)}catch{}
   return
  }
  if(visit||document.hidden)return
  current(true)
+ startClock()
  flushVisit()
 }
 export function registrationOpened(){
+ guestStep(8)
  if(!visit)return
  current()
  if(visit.guest&&!visit.start){visit.start=true;saveSession();flushVisit()}
 }
 function observeVisits(){
+ bindClock()
  document.addEventListener('click',e=>{
   if(!visit||!e.isTrusted||!e.target.closest('button,a[href]')||e.target.closest('#analyticsConsent'))return
   current()
@@ -198,10 +202,81 @@ function observeVisits(){
   if(!flushTimer)flushTimer=setTimeout(flushVisit,20000)
  },true)
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(flushTimer)flushVisit();return}
+  if(document.hidden){pause();if(flushTimer)flushVisit();return}
   if(!visit)return syncVisit()
   const old=visit.visit
   current()
-  if(old!==visit.visit)flushVisit()
+  if(old!==visit.visit){startClock();flushVisit()}else wake()
  })
+}
+// Only fixed view numbers. No URLs, field values or pointer coordinates.
+let tick=0,activeUntil=0,lastSent=0,clockId=0,focused=false
+function allowed(){
+ return choice==='yes'&&!blocked&&!member&&visit?.guest&&!visit.login
+}
+function measure(now=Date.now()){
+ if(!allowed()||!focused||!visit.j)return
+ const elapsed=Math.max(0,Math.min(now,activeUntil)-tick)
+ tick=now
+ if(!elapsed)return
+ const saved=readSession()
+ if(!saved){
+  try{if(!localStorage.getItem(sessionKey))return}catch{}
+ }
+ if(saved&&saved.visit!==visit.visit)return
+ if(saved?.j?.[3]>visit.j[3]||saved?.last>visit.last)visit=saved
+ if(!allowed()||!visit.j)return
+ visit.j[0]=Math.min(82800000,visit.j[0]+elapsed)
+ visit.j[3]++
+ saveSession()
+}
+function wake(){
+ if(document.hidden||!allowed())return
+ const now=Date.now()
+ if(now-tick<750&&focused&&activeUntil-now>55000)return
+ measure(now)
+ const prior=visit.visit
+ current()
+ if(visit.visit!==prior||!visit.j)visit.j=[0,1,0,1]
+ focused=document.hasFocus()
+ tick=now;activeUntil=now+60000
+ saveSession()
+ if(!clockId)clockId=setInterval(()=>{
+  if(!allowed()||document.hidden||!focused)return
+  const before=visit.j?.[0]
+  measure()
+  if(before!==visit.j?.[0]&&(Date.now()-lastSent>=60000||Date.now()>=activeUntil))flushVisit()
+  if(Date.now()>=activeUntil)stopClock()
+ },15000)
+}
+function pause(){
+ if(!focused)return
+ measure()
+ focused=false
+ if(allowed())flushVisit()
+}
+export function guestStep(i){
+ if(!allowed()||document.hidden||!Number.isInteger(i)||i<0||i>12)return
+ wake()
+ const j=visit.j
+ j[1]|=1<<i;j[2]=i;j[3]++
+ saveSession()
+ if(!flushTimer)flushTimer=setTimeout(flushVisit,8000)
+}
+function startClock(){
+ if(!allowed())return
+ tick=0;focused=false
+ const form=document.querySelector('#join')
+ guestStep(form?8+Number(form.dataset.step||0):document.querySelector('#login')?7:0)
+}
+function stopClock(){
+ clearInterval(clockId);clockId=0;focused=false
+}
+function bindClock(){
+ for(const name of ['pointerdown','keydown','scroll'])document.addEventListener(name,e=>{
+  if(e.isTrusted&&allowed()&&document.hasFocus())wake()
+ },{passive:true,capture:true})
+ window.addEventListener('blur',pause)
+ window.addEventListener('pagehide',pause)
+ window.addEventListener('focus',wake)
 }
