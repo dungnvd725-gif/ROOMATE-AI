@@ -763,6 +763,51 @@ function guestInsights(a){
  card('Giờ bắt đầu phiên',bars(hours.filter(r=>r[1]).slice(0,5))+'<p>5 khung giờ có nhiều phiên nhất. Xem đầy đủ 24 giờ trong báo cáo xuất.</p>')+'</div>'
 }
 let growthDay=''
+const fhLabels=['Đang ẩn hoặc tạm dừng','Thiếu thông tin hồ sơ','Chưa gửi lời mời','Chưa kết nối hai chiều','Chưa nhắn tin hai chiều','Đã trò chuyện hai chiều']
+const fhActions=['Kiểm tra trạng thái hiển thị trước khi đánh giá.','Rút gọn bước còn thiếu nhiều nhất.','Gợi ý ba hồ sơ cùng khu vực và ngân sách.','Kiểm tra độ phù hợp và thời gian chờ phản hồi.','Thử gợi ý câu mở đầu về giờ ngủ và mức thuê.']
+function fhStops(row){
+ const sample=row.n-row.waiting,values=row.steps.slice(0,5),max=Math.max(...values),i=values.indexOf(max)
+ const note=sample<5?'Cần ít nhất 5 tài khoản đủ 48 giờ để gợi ý.':max?fhActions[i]:'Các tài khoản đủ 48 giờ đều đã trò chuyện.'
+ return '<p>'+sample+' tài khoản đủ 48 giờ · '+row.waiting+' còn mới</p>'+row.steps.map((n,j)=>'<div class="fhLine"><span>'+fhLabels[j]+'</span><b>'+n+' · '+pct(n,sample)+'</b><progress max="'+(sample||1)+'" value="'+n+'"></progress></div>').join('')+
+ (row.steps[1]?'<p>Hồ sơ cần bổ sung · '+['Nhu cầu phòng','Giới thiệu','Tình huống'].map((k,j)=>k+' '+row.missing[j]).join(' · ')+'. Một hồ sơ có thể thiếu nhiều mục.</p>':'')+'<div class="fhTip">'+note+'</div>'
+}
+function bindHundred(){
+ const el=view.querySelector('.fhTarget select')
+ if(el)el.onchange=()=>view.querySelector('.fhStops').innerHTML=fhStops(el.value?D.usage.sourceTotal.focus.by[el.value]:D.usage.sourceTotal.focus.all)
+}
+function firstHundred(){
+ const f=D.usage?.sourceTotal?.focus
+ if(!f)return {html:'',csv:[]}
+ const {registered,limit}=D.usage.journey,slots=Math.max(0,limit-registered),gap=Math.max(0,100-f.active),blocked=Math.max(0,100-(limit-f.staff))
+ const diff=f.recent-f.previous,pace=f.recent/7
+ const dates=Object.keys(D.traffic.campaignDays||{}).sort(),codes=Object.keys(campaignLabels)
+ const eta=!gap?'Đã đạt mục tiêu':blocked?'Thiếu '+blocked+' chỗ do giới hạn tài khoản':!pace?'Chưa đủ tốc độ để dự báo':'Dự kiến khoảng '+dt(adminDate(D.s.now+Math.ceil(gap/pace)*86400000))
+ const csv=[['Mục tiêu 100 • hiện tại'],['Hoạt động đủ hồ sơ','Còn thiếu','Quản trị','Chỗ trống','Mới 7 ngày đủ','7 ngày trước','Điều kiện'],[f.active,gap,f.staff,slots,f.recent,f.previous,eta],['Tình trạng nhóm đăng ký trong kỳ'],['Kênh','Đăng ký','Chưa đủ 48 giờ',...fhLabels,'Thiếu nhu cầu phòng','Thiếu giới thiệu','Thiếu tình huống']]
+ for(const [key,r] of Object.entries({all:f.all,...f.by}))csv.push([campaignLabels[key]||'Tất cả',r.n,r.waiting,...r.steps,...r.missing])
+ const money=n=>n==null?'—':Math.round(n).toLocaleString('vi-VN')+' ₫'
+ const rows=codes.map(c=>{
+  const r=f.by[c],costs=dates.map(d=>D.spend?.[d]?.amounts[c])
+  const valid=!!D.spend&&dates.length&&costs.every(Number.isFinite),cost=valid?costs.reduce((a,b)=>a+b,0):null
+  const unit=valid&&r.paired?cost/r.paired:null
+  const rate=r.n?r.paired/r.n:0
+  const hint=r.n<10?'Ít đăng ký':r.ready/r.n<.5?'Cải thiện hồ sơ':r.paired<3?'Tăng kết nối':!valid&&D.spend?'Thiếu chi phí':'Đủ mẫu'
+  return {c,r,rate,unit,hint}
+ })
+ const picks=rows.filter(x=>x.hint==='Đủ mẫu').sort((a,b)=>(a.unit??0)-(b.unit??0)||b.rate-a.rate||b.r.paired-a.r.paired)
+ const best=picks[0],winners=picks.filter(x=>x.unit===best.unit&&x.rate===best.rate&&x.r.paired===best.r.paired)
+ const advice=picks.length<2?'Chờ ít nhất hai kênh đủ điều kiện để so sánh.':winners.length>1?'Các kênh dẫn đầu đang ngang nhau. Tiếp tục thử nghiệm.':'Ưu tiên thử '+campaignLabels[best.c]+' · '+(best.unit==null?pct(best.r.paired,best.r.n)+' đăng ký có kết nối':money(best.unit)+' cho mỗi tài khoản đạt chuẩn có kết nối')+'.'
+ csv.push(['So sánh chiến dịch',advice],['Kênh','Đăng ký','Đạt chuẩn','Có kết nối','Tỷ lệ trên đăng ký',...(D.spend?['Đồng / tài khoản đạt chuẩn có kết nối']:[]),'Gợi ý'])
+ const list=rows.map(({c,r,hint,unit})=>{
+  csv.push([campaignLabels[c],r.n,r.ready,r.paired,pct(r.paired,r.n),...(D.spend?[unit==null?'':Math.round(unit)]:[]),hint])
+  return '<article><div><b>'+campaignLabels[c]+'</b><span>'+hint+'</span></div><div>'+r.n+' đăng ký · '+r.ready+' đạt chuẩn · '+r.paired+' kết nối</div><div><strong>'+pct(r.paired,r.n)+'</strong>'+(D.spend?'<span>'+money(unit)+' / người đã kết nối</span>':'')+'</div></article>'
+ }).join('')
+ const html='<section class="fhTarget"><div class="fhHero"><div><small>MỤC TIÊU CỘNG ĐỒNG</small><h2>'+f.active+' <span>/ 100</span></h2><b>Tài khoản hoạt động đủ hồ sơ</b><progress aria-label="Tiến độ" value="'+Math.min(f.active,100)+'" max="100"></progress><div>Còn thiếu '+gap+' · Còn '+slots+' chỗ đăng ký</div></div><div><small>7 NGÀY ĐÃ QUA</small><h3>'+f.recent+' đăng ký đạt chuẩn</h3><div>'+(diff>0?'+':'')+diff+' so với 7 ngày trước · '+pace.toLocaleString('vi-VN',{maximumFractionDigits:1})+' / ngày</div><b>'+eta+'</b></div></div>'+
+ '<details><summary>Cách tính tiến độ và dự báo</summary><p>Hồ sơ hiển thị, có nhu cầu phòng, giới thiệu và ít nhất 3 câu trả lời tình huống, hoạt động trong 30 ngày. Đã loại '+f.staff+' tài khoản có dấu hiệu quản trị. Chưa xác minh danh tính hoặc loại được mọi tài khoản thử. Dự báo giả định giữ tốc độ đăng ký đạt chuẩn tuần qua và không mất người hoạt động. Giới hạn hiện tại là '+limit+' tài khoản.</p></details>'+
+ '<div class="fhRange">Đăng ký từ '+dt(D.s.from)+' đến '+dt(D.s.today)+' · Trạng thái hiện tại</div><div class="fhCols"><div><h3>Hiệu quả chiến dịch</h3><div class="fhTip">'+advice+'</div><div class="fhCards">'+list+'</div><p>Tỷ lệ tính trên đăng ký ngoài quản trị. Chỉ so sánh kênh có từ 10 đăng ký, ít nhất 50% đạt chuẩn và 3 tài khoản đạt chuẩn kết nối với thành viên khác. '+(D.spend?'Ưu tiên chi phí thấp khi nhập đủ cả kỳ, sau đó xét tỷ lệ kết nối.':'Ưu tiên tỷ lệ kết nối cao.')+'</p></div>'+
+ '<div><h3>Người dùng dừng ở đâu?</h3><select aria-label="Lọc điểm dừng theo chiến dịch"><option value="">Tất cả nguồn</option>'+codes.map(c=>'<option value="'+c+'">'+campaignLabels[c]+'</option>').join('')+'</select><div class="fhStops" aria-live="polite">'+fhStops(f.all)+'</div><p>Mỗi tài khoản được tính ở một trạng thái. Chưa hoàn tất sau 48 giờ chưa đủ để kết luận đã rời đi.</p></div></div></section>'
+ return {html,csv}
+}
+
 function growthBrief(){
  const dates=Object.keys(D.traffic.campaignDays||{}).sort(),all=D.usage?.sourceTotal?.days
  if(!dates.length||!all)return {html:'',csv:[]}
@@ -848,9 +893,10 @@ function trafficPanel(compact){
  const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
  const channel=channelReport(t.insights)
  const campaign=campaignReport(t.insights,D.usage?.campaigns,t)
- const brief=growthBrief()
+ const brief=growthBrief(),goalPanel=firstHundred()
+ exportRows.push(...goalPanel.csv)
  exportRows.push(...channel.csv,...campaign.csv,...brief.csv)
- return history+summary+info+brief.html+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ return goalPanel.html+history+summary+info+brief.html+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
  card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
  card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')
@@ -1887,6 +1933,7 @@ function render(){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
  bindBrief()
+ bindHundred()
  channelControls()
  deviceControls()
  }else if(tab===0){

@@ -156,7 +156,7 @@ function publicStay(r){
   reasons:answers-r.still>=5?r.reasons:null}
 }
 
-export function overview(users,me,b,now,check,includePath=false){
+export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   const s=report(users,b.period,now,b.from,b.until);
   if (b.from || b.until) check(b.from===s.from && b.until===s.today,"Khoảng ngày không hợp lệ.");
   const profiles=[],links=[],flags=[],audit=[],hours={},areas={},filters={};
@@ -178,6 +178,11 @@ export function overview(users,me,b,now,check,includePath=false){
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   total.days={}
+  const pool=()=>({n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
+  const focus=total.focus={active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
+  const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
+  const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
+
   for(const person of users){
     if(!(person.joinedAt>0&&person.joinedAt<=now&&daily.has(date(person.joinedAt))))continue
     const via=['friends','campus','housing'].includes(person.inviteVia)?person.inviteVia:'other'
@@ -244,6 +249,7 @@ export function overview(users,me,b,now,check,includePath=false){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
+    let visible=false,finished=false,memberLink=false,dialogue=false,hasInvite=false,gaps=[]
     const segment=cohort.get(u.id)
     const source=segment?.[0]
     const reached=new Set()
@@ -292,6 +298,7 @@ export function overview(users,me,b,now,check,includePath=false){
       const intro=!!p.bio?.trim();
       const answers=p.extra?.answers||{};
       const scenarios=prompts.filter(q=>Number.isInteger(+answers[q.id])&&+answers[q.id]>0&&+answers[q.id]<=q.options.length).length>=3;
+      visible=true;finished=housing&&intro&&scenarios;gaps=[!housing,!intro,!scenarios]
       growth.visible++;
       if(housing)growth.housing++;
       if(intro)growth.intro++;
@@ -389,6 +396,7 @@ export function overview(users,me,b,now,check,includePath=false){
     for(const peer of [...new Set(u.sent)].filter(id=>ids.has(id)).sort((a,b)=>order.get(a)-order.get(b))){
       const v=ids.get(peer);
       if(!v)continue;
+      if(!staff(v))hasInvite=true
       if(u.sent.includes(v.id)&&!v.sent.includes(u.id)&&!u.blocked.includes(v.id)&&!v.blocked.includes(u.id)&&
          !u.paused&&!v.paused&&!u.locked&&!v.locked&&!u.adminHidden&&!v.adminHidden){
         const t=u.activity?.[v.id]?.started;
@@ -403,7 +411,9 @@ export function overview(users,me,b,now,check,includePath=false){
         const home=u.id<v.id?u.notes?.[v.id]:v.notes?.[u.id]
         const since=u.activity?.[v.id]?.since||v.activity?.[u.id]?.since||0
         const sentAfter=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=since&&m.at<=now&&m.at>0)
-        if(!reached.has('chat')&&sentAfter(u,v)&&sentAfter(v,u))mark('chat')
+        const both=sentAfter(u,v)&&sentAfter(v,u)
+        if(!staff(v)){memberLink=true;if(both)dialogue=true}
+        if(both)mark('chat')
         const confirmed=key=>Array.isArray(home?.[key])&&home[key].includes(u.id)&&home[key].includes(v.id)
         if(confirmed('planned'))mark('plan')
         if(confirmed('visited'))mark('visit')
@@ -448,6 +458,30 @@ export function overview(users,me,b,now,check,includePath=false){
       }
     }
     
+    if(staff(u))focus.staff++
+    else{
+      const qualified=finished&&windowTime(u.lastSeen)&&date(u.lastSeen)>=move.from
+      if(qualified){
+        focus.active++
+        if(joined&&joined<localToday){
+          if(joined>=seven)focus.recent++
+          else if(joined>=fourteen)focus.previous++
+        }
+      }
+      if(source){
+        const channel=Object.hasOwn(focus.by,u.entryCampaign)?focus.by[u.entryCampaign]:null
+        for(const row of [focus.all,channel]){
+          if(!row)continue
+          row.n++
+          if(qualified){row.ready++;if(memberLink)row.paired++}
+          if(now-u.joinedAt<48*3600000){row.waiting++;continue}
+          const step=!visible?0:!finished?1:!memberLink?(hasInvite?3:2):!dialogue?4:5
+          row.steps[step]++
+          if(step===1)gaps.forEach((v,i)=>{if(v)row.missing[i]++})
+        }
+      }
+    }
+
     profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
       adminHidden:!!u.adminHidden,inviteLimited:!!u.inviteLimited,
       state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',

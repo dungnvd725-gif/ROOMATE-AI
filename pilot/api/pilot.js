@@ -753,7 +753,7 @@ export async function run(req, res, path) {
           }
           if(action==="overview"){
             const showPath=can("members")&&can("pairs")&&can("history")&&can("behavior");
-            const full=overview(users,me,b,now,check,showPath);
+            const full=overview(users,me,b,now,check,showPath,roles.ownerSub);
             const {now:stamp,from,today,launch}=full.s;
             const result={rights,s:{now:stamp,from,today,launch,daily:[]},profiles:[],links:[],flags:[],audit:[]};
             if(owner)Object.assign(result,settings());

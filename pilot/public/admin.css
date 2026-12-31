@@ -1046,3 +1046,47 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 @container(max-width:520px){.gxCosts,.gxEditor .gxGrid{grid-template-columns:1fr}.gxGrid article{padding:10px}.gxGrid strong{font-size:20px}}
 @media print{.gxEditor{display:none}.gxGrid article:first-child{color:#153f38}}
 
+
+
+.fhTarget{container-type:inline-size;background:white;border:1px solid #d6e6e0;border-radius:22px;overflow:hidden;margin:18px 0 26px;color:#173e37;font-size:15px;line-height:1.5}
+.fhHero,.fhCols,.fhCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.fhHero,.fhCols{padding:clamp(16px,2vw,28px)}
+.fhHero{background:linear-gradient(118deg,#093c37,#09675a);color:white;align-items:center}
+.fhHero small{letter-spacing:.11em;font-size:12px;font-weight:700;color:#a8edda}
+.fhHero h2{color:white;font-size:48px;line-height:1.2;margin:6px 0;letter-spacing:-.04em}
+.fhHero h2 span{font-size:26px;color:#b1e6d9}
+.fhTarget h3{font-size:21px;letter-spacing:-.035em;margin:0 0 15px;color:inherit}
+.fhHero h3{margin:8px 0 4px}
+.fhHero>div+div{border-left:1px solid #ffffff42;padding-left:26px}
+.fhHero>div+div b{display:block;color:#ffe3b5;margin-top:14px}
+.fhTarget progress{width:100%;height:7px;display:block;border:none;background:#e4efec;border-radius:9px;overflow:hidden;accent-color:#088578}
+.fhTarget progress::-webkit-progress-bar{background:#e4efec}
+.fhTarget progress::-webkit-progress-value{background:#088578;border-radius:8px}
+.fhHero progress{margin:14px 0 8px}
+.fhHero progress::-webkit-progress-bar{background:#ffffff38}
+.fhHero progress::-webkit-progress-value{background:#81efd0}
+.fhTarget details,.fhRange{padding:12px clamp(16px,2vw,28px);font-size:14px}
+.fhTarget summary{cursor:pointer;font-weight:650;color:#006456}
+.fhRange{background:#eff6f3;color:#385d55}
+.fhCols>div{min-width:0}
+.fhTip{background:#e2f5ec;color:#085747;border-radius:12px;font-weight:600;padding:12px 15px}
+.fhCards{gap:10px;margin-top:14px}
+.fhCards article{padding:14px;border:1px solid #d7e6e2;border-radius:14px;font-size:14px;overflow-wrap:anywhere}
+.fhCards article div,.fhLine{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;align-items:center}
+.fhCards article div+div{margin-top:9px}
+.fhCards article b{font-size:16px}
+.fhCards article span{color:#42645e;font-size:13px}
+.fhCards strong{font-size:20px;color:#006458}
+.fhTarget select{width:100%;font-size:16px;min-height:44px}
+.fhLine{margin:12px 0;font-size:14px}
+.fhTarget p,.fhStops p{color:#526a64;font-size:14px;margin:12px 0 0}
+.fhStops p+.fhTip{margin-top:10px}
+@container(max-width:860px){.fhCols{grid-template-columns:1fr}}
+@container(max-width:600px){.fhHero,.fhCards{grid-template-columns:1fr;gap:14px}.fhHero>div+div{border-left:none;border-top:1px solid #ffffff42;padding:14px 0 0}.fhHero h2{font-size:40px}.fhHero>div+div b{margin-top:7px}.fhHero,.fhCols{font-size:14px}}
+@media print{.fhHero,.fhHero small,.fhHero h2,.fhHero h2 span,.fhHero>div+div b{color:#153f38}.fhTarget{overflow:visible}.fhCards article,.fhHero{break-inside:avoid}}
+
+
+#view .fhTarget{padding:0;display:block}
+#view .fhTarget details{margin:0}
+#view .fhTarget .fhHero h3{color:#fff!important}
+@media print{#view .fhTarget .fhHero h3{color:#153f38!important}}
