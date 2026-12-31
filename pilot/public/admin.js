@@ -518,6 +518,23 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
 titles.push('Lượt truy cập')
 symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
 const trafficNames={facebook:'Facebook',zalo:'Zalo',messenger:'Messenger',tiktok:'TikTok',instagram:'Instagram',threads:'Threads',google:'Google',youtube:'YouTube',qr:'Mã QR',email:'Email',friends:'Lời mời bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ',other:'Nguồn khác',unknown:'Trực tiếp / chưa rõ'}
+let stageSource=''
+function stagePanel(rows){
+ const valid=rows.filter(r=>r.volume>0&&r.starts>=r.joined&&r.starts<=r.volume)
+ const data=valid.map(r=>({...r,before:r.volume-r.starts,after:r.starts-r.joined}))
+ const csv=[['Bước rời theo nguồn · chỉ phiên chốt'],['Nguồn','Phiên chốt','Chưa vào đăng ký','% trên phiên chốt','Đã vào đăng ký','Chưa hoàn tất','% bỏ dở trên đã vào','Đăng ký','% hoàn tất trên đã vào'],...data.map(r=>[r.name,r.volume,r.before,pct(r.before,r.volume),r.starts,r.after,pct(r.after,r.starts),r.joined,pct(r.joined,r.starts)])]
+ if(!data.length)return {csv,html:''}
+ const selected=data.find(r=>r.code===stageSource)
+ const sum=k=>data.reduce((n,r)=>n+r[k],0)
+ const r=selected||Object.fromEntries(['before','after','joined','volume','starts'].map(k=>[k,sum(k)]))
+ const stages=[['Chưa vào đăng ký',r.before],['Đăng ký dở dang',r.after],['Đã đăng ký',r.joined]]
+ const html='<div class="rmStages"><div class="rmStageTop"><h4>Khách dừng ở đâu?</h4><select aria-label="Nguồn cần phân tích" id="rmStagePicker"><option value="">Tất cả nguồn đã đo</option>'+data.map(v=>'<option value="'+v.code+'" '+(selected===v?'selected':'')+'>'+v.name+'</option>').join('')+'</select></div>'+
+ '<div class="rmStageBody" aria-live="polite"><div class="rmStageRail" aria-hidden="true">'+stages.map(([,n])=>'<span style="width:'+(n/r.volume*100)+'%"></span>').join('')+'</div>'+
+ '<div class="rmStageKeys">'+stages.map(([title,n])=>'<div><span>'+title+'</span><b>'+n+' <small>'+pct(n,r.volume)+'</small></b></div>').join('')+'</div>'+
+ '<p>Trong '+r.volume+' phiên đã chốt, '+(r.starts?r.starts+' phiên vào bước đăng ký. <strong>'+pct(r.joined,r.starts)+' hoàn tất</strong> trong nhóm này.':'chưa có phiên nào vào bước đăng ký.')+'</p>'+
+ '<small>'+(r.volume<20?'Mẫu nhỏ. ':'')+'Ba tỷ lệ trên thanh tính theo phiên đã chốt. Bước đăng ký bao gồm cả phiên tạo tài khoản trực tiếp.'+(rows.some(v=>v.volume&&!valid.includes(v))?' Đã bỏ qua nguồn có số liệu không nhất quán.':'')+'</small></div></div>'
+ return {csv,html}
+}
 let trafficSort='volume',chosenSource='facebook'
 function channelReport(a={}){
  const labels=['Nguồn','Phiên chốt','TB hoạt động','Rời đi','Rời sớm','Đăng ký','Tỷ lệ đăng ký']
@@ -527,8 +544,9 @@ function channelReport(a={}){
   return {name,code,volume,left,joined,ms,pending,starts:get('starts'),quick:get('quick'),avg:volume?ms/volume:0,rate:volume?joined/volume:0}
  }).filter(x=>x.volume||x.pending)
  const total=k=>rows.reduce((n,r)=>n+r[k],0)
+ const stages=stagePanel(rows)
  const closed=total('volume'),waiting=total('pending'),unassigned=Math.max(0,(a.guest||0)+(a.joined||0)-closed-waiting)
- const head=['Nguồn','Phiên chốt','Hoạt động TB (giây)','Rời đi','Tỷ lệ rời','Rời sớm','Tỷ lệ rời sớm','Mở đăng ký','Đăng ký','Tỷ lệ đăng ký','Đang chờ']
+ const head=['Nguồn','Phiên chốt','Hoạt động TB (giây)','Rời đi','Tỷ lệ rời','Rời sớm','Tỷ lệ rời sớm','Vào bước đăng ký','Đăng ký','Tỷ lệ đăng ký','Đang chờ']
  const line=r=>[r.name,r.volume,r.volume?Math.round(r.avg/1000):'—',r.left,pct(r.left,r.volume),r.quick,pct(r.quick,r.volume),r.starts,r.joined,pct(r.joined,r.volume),r.pending]
  const eligible=rows.filter(r=>!['unknown','other'].includes(r.code)&&r.volume>=20).sort((x,y)=>y.rate-x.rate)
  const lead=eligible[0]
@@ -538,19 +556,26 @@ function channelReport(a={}){
  const link='<details class="chLinks"><summary>Tạo liên kết theo kênh</summary><label>Kênh chia sẻ<select id="chSource">'+options.map(([k,n])=>'<option value="'+k+'" '+(chosenSource===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label><input aria-label="Liên kết chia sẻ" id="chUrl" readonly><button id="chCopy" type="button">Sao chép</button><small role="status" id="chStatus"></small></details>'
  const fmt=ms=>ms<1000?'&lt; 1 giây':(ms>=60000?Math.floor(ms/60000)+' phút ':'')+Math.floor(ms/1000)%60+' giây'
  const item=r=>{
-  const vals=['<b>'+r.name+'</b>'+(r.volume<20?'<small>Ít dữ liệu</small>':''),r.volume+(r.pending?'<small>'+r.pending+' đang chờ</small>':''),r.volume?fmt(r.avg):'—',pct(r.left,r.volume),pct(r.quick,r.volume),r.joined+'<small>'+r.starts+' mở mẫu</small>','<strong>'+pct(r.joined,r.volume)+'</strong><i aria-hidden="true" style="width:'+Math.round(r.rate*100)+'%"></i>']
+  const vals=['<b>'+r.name+'</b>'+(r.volume<20?'<small>Ít dữ liệu</small>':''),r.volume+(r.pending?'<small>'+r.pending+' đang chờ</small>':''),r.volume?fmt(r.avg):'—',pct(r.left,r.volume),pct(r.quick,r.volume),r.joined+'<small>'+r.starts+' vào bước đăng ký</small>','<strong>'+pct(r.joined,r.volume)+'</strong><i aria-hidden="true" style="width:'+Math.round(r.rate*100)+'%"></i>']
   return '<tr>'+vals.map((v,i)=>'<td data-label="'+labels[i]+'">'+v+'</td>').join('')+'</tr>'
  }
  const order={volume:'Số phiên',rate:'Tỷ lệ đăng ký',joined:'Số đăng ký',avg:'Thời gian'}
  rows.sort((x,y)=>y[trafficSort]-x[trafficSort]||y.volume-x.volume)
  const data=rows.length?'<label class="chSort">Xếp theo<select id="chOrder">'+Object.entries(order).map(([k,n])=>'<option value="'+k+'" '+(k===trafficSort?'selected':'')+'>'+n+'</option>').join('')+'</select></label><div class="chScroll"><table aria-label="So sánh hiệu quả nguồn"><thead><tr>'+labels.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(item).join('')+'</tbody></table></div>':'<p>Chưa ghi nhận phiên có nhãn nguồn trong kỳ này.</p>'
- return {csv:[['Hiệu quả nguồn truy cập'],head,...rows.map(line),['Chưa có dữ liệu nguồn khi đo hành trình',unassigned]],html:'<section class="chReport"><h3>Hiệu quả từng nguồn truy cập</h3><p>'+closed+' phiên đã chốt · '+waiting+' đang chờ · '+unassigned+' chưa đo nguồn</p><div class="chTip">'+tip+'</div>'+data+
+ return {csv:[['Hiệu quả nguồn truy cập'],head,...rows.map(line),['Chưa có dữ liệu nguồn khi đo hành trình',unassigned],...stages.csv],html:'<section class="chReport"><h3>Hiệu quả từng nguồn truy cập</h3><p>'+closed+' phiên đã chốt · '+waiting+' đang chờ · '+unassigned+' chưa đo nguồn</p><div class="chTip">'+tip+'</div>'+stages.html+data+
  '<p class="hint">Chỉ tính khách đồng ý thống kê. Phiên đã chốt gồm phiên đăng ký thành công và phiên rời đi sau 30 phút không hoạt động. Loại phiên đăng nhập tài khoản cũ, nội bộ và đang chờ.</p>'+
  '<details><summary>Cách đọc các tỷ lệ</summary><p>Rời đi là kết thúc mà chưa đăng ký. Rời sớm là một phần trong đó, chỉ ghi nhận trang chủ dưới 15 giây hoạt động và chưa mở đăng ký. Cả ba tỷ lệ và thời gian trung bình đều tính trên phiên đã chốt của từng nguồn.</p><p>Giữ nguồn đầu phiên theo nhãn channel, utm_source, trang giới thiệu hoặc nhóm lời mời. Liên kết chuyển tiếp có thể giữ nhãn cũ. Trực tiếp / chưa rõ gồm cả ứng dụng ẩn nguồn. Phiên trước khi có đo nguồn không được phân bổ lại. Ngưỡng gợi ý chỉ để tham khảo.</p></details>'+link+'</section>'}
 }
 function channelControls(){
  const box=view.querySelector('.chReport')
  if(!box)return
+ const stage=box.querySelector('#rmStagePicker')
+ if(stage)stage.onchange=()=>{
+  stageSource=stage.value
+  const panel=document.createElement('div')
+  panel.innerHTML=channelReport(D.traffic.insights).html
+  box.querySelector('.rmStageBody').innerHTML=panel.querySelector('.rmStageBody').innerHTML
+ }
  const order=box.querySelector('#chOrder')
  if(order)order.onchange=()=>{
   trafficSort=order.value
