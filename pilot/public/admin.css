@@ -1090,3 +1090,13 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 #view .fhTarget details{margin:0}
 #view .fhTarget .fhHero h3{color:#fff!important}
 @media print{#view .fhTarget .fhHero h3{color:#153f38!important}}
+
+#view .rmMoveChannels{background:#f2f8f6;padding:clamp(14px,2vw,28px);margin:0;border:0;border-radius:0}
+.rmMoveChannels article{background:white;border:1px solid #d4e6e1;border-radius:14px;padding:14px;margin-top:12px;break-inside:avoid}
+.rmMoveChannels article:first-of-type{background:#ddf4eb}
+.rmMoveChannels article>div{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+.rmMoveChannels article span,.rmMoveChannels article small{color:#34635a;font-size:14px}
+.rmMoveChannels dl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 0}
+.rmMoveChannels dt{font-size:14px}
+.rmMoveChannels dd{font-size:21px;font-weight:700;color:#006654;margin:0}
+@container(max-width:580px){.rmMoveChannels dl{display:block}.rmMoveChannels dl>div{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e1eeea;padding:5px 0}.rmMoveChannels dd{font-size:17px}}

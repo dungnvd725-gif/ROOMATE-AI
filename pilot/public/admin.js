@@ -775,6 +775,20 @@ function bindHundred(){
  const el=view.querySelector('.fhTarget select')
  if(el)el.onchange=()=>view.querySelector('.fhStops').innerHTML=fhStops(el.value?D.usage.sourceTotal.focus.by[el.value]:D.usage.sourceTotal.focus.all)
 }
+function moveByCampaign(f,dates,csv){
+ if(!f.all.path)return ''
+ const labels=['Kết nối','Trò chuyện','Hẹn xem','Đã xem','Ở chung']
+ csv.push(['Kết quả ở ghép theo ngày đăng ký • trạng thái hiện tại'],['Nguồn','Đăng ký',...labels.map(k=>'Cặp • '+k),'Tài khoản ở chung','Tỷ lệ trên đăng ký',...(D.spend?['Chi phí / cặp ở chung (đồng)']:[])])
+ const html=Object.entries({all:f.all,...f.by}).map(([c,r])=>{
+  const name=campaignLabels[c]||'Tất cả nguồn',rate=pct(r.moved,r.n)
+  const amounts=dates.map(day=>D.spend?.[day]?.amounts[c])
+  const price=c!=='all'&&dates.length&&r.path[4]&&amounts.every(Number.isFinite)?Math.round(amounts.reduce((n,x)=>n+x,0)/r.path[4]):null
+  csv.push([name,r.n,...r.path,r.moved,rate,...(D.spend?[price??'']:[])])
+  return '<article><div><b>'+name+'</b><span>'+r.moved+' / '+r.n+' tài khoản ở chung · '+rate+'</span></div><dl>'+labels.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+r.path[i]+'</dd></div>').join('')+'</dl>'+(D.spend&&c!=='all'?'<small>Chi phí mỗi cặp ở chung · '+(price==null?'—':price.toLocaleString('vi-VN')+' ₫')+'</small>':'')+'</article>'
+ }).join('')
+ return '<section class="rmMoveChannels"><h3>Từ kết nối đến ở chung</h3><p>Mỗi mốc đếm cặp riêng biệt có ít nhất một người đăng ký trong kỳ. Trò chuyện cần tin nhắn từ hai phía. Hẹn xem, đã xem và ở chung cần cả hai xác nhận.</p>'+html+'<p>Một cặp có thể thuộc hai kênh. Tổng tính một lần, gồm cả nguồn khác. Tỷ lệ tính theo số tài khoản đăng ký đã xác nhận ở chung với ít nhất một người. Loại tài khoản quản trị nhận diện được.</p></section>'
+}
+
 function firstHundred(){
  const f=D.usage?.sourceTotal?.focus
  if(!f)return {html:'',csv:[]}
@@ -804,7 +818,7 @@ function firstHundred(){
  const html='<section class="fhTarget"><div class="fhHero"><div><small>MỤC TIÊU CỘNG ĐỒNG</small><h2>'+f.active+' <span>/ 100</span></h2><b>Tài khoản hoạt động đủ hồ sơ</b><progress aria-label="Tiến độ" value="'+Math.min(f.active,100)+'" max="100"></progress><div>Còn thiếu '+gap+' · Còn '+slots+' chỗ đăng ký</div></div><div><small>7 NGÀY ĐÃ QUA</small><h3>'+f.recent+' đăng ký đạt chuẩn</h3><div>'+(diff>0?'+':'')+diff+' so với 7 ngày trước · '+pace.toLocaleString('vi-VN',{maximumFractionDigits:1})+' / ngày</div><b>'+eta+'</b></div></div>'+
  '<details><summary>Cách tính tiến độ và dự báo</summary><p>Hồ sơ hiển thị, có nhu cầu phòng, giới thiệu và ít nhất 3 câu trả lời tình huống, hoạt động trong 30 ngày. Đã loại '+f.staff+' tài khoản có dấu hiệu quản trị. Chưa xác minh danh tính hoặc loại được mọi tài khoản thử. Dự báo giả định giữ tốc độ đăng ký đạt chuẩn tuần qua và không mất người hoạt động. Giới hạn hiện tại là '+limit+' tài khoản.</p></details>'+
  '<div class="fhRange">Đăng ký từ '+dt(D.s.from)+' đến '+dt(D.s.today)+' · Trạng thái hiện tại</div><div class="fhCols"><div><h3>Hiệu quả chiến dịch</h3><div class="fhTip">'+advice+'</div><div class="fhCards">'+list+'</div><p>Tỷ lệ tính trên đăng ký ngoài quản trị. Chỉ so sánh kênh có từ 10 đăng ký, ít nhất 50% đạt chuẩn và 3 tài khoản đạt chuẩn kết nối với thành viên khác. '+(D.spend?'Ưu tiên chi phí thấp khi nhập đủ cả kỳ, sau đó xét tỷ lệ kết nối.':'Ưu tiên tỷ lệ kết nối cao.')+'</p></div>'+
- '<div><h3>Người dùng dừng ở đâu?</h3><select aria-label="Lọc điểm dừng theo chiến dịch"><option value="">Tất cả nguồn</option>'+codes.map(c=>'<option value="'+c+'">'+campaignLabels[c]+'</option>').join('')+'</select><div class="fhStops" aria-live="polite">'+fhStops(f.all)+'</div><p>Mỗi tài khoản được tính ở một trạng thái. Chưa hoàn tất sau 48 giờ chưa đủ để kết luận đã rời đi.</p></div></div></section>'
+ '<div><h3>Người dùng dừng ở đâu?</h3><select aria-label="Lọc điểm dừng theo chiến dịch"><option value="">Tất cả nguồn</option>'+codes.map(c=>'<option value="'+c+'">'+campaignLabels[c]+'</option>').join('')+'</select><div class="fhStops" aria-live="polite">'+fhStops(f.all)+'</div><p>Mỗi tài khoản được tính ở một trạng thái. Chưa hoàn tất sau 48 giờ chưa đủ để kết luận đã rời đi.</p></div></div>'+moveByCampaign(f,dates,csv)+'</section>'
  return {html,csv}
 }
 

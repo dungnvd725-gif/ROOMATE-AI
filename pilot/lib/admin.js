@@ -178,7 +178,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   total.days={}
-  const pool=()=>({n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
+  const pool=()=>({path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
@@ -249,7 +249,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
     }
-    let visible=false,finished=false,memberLink=false,dialogue=false,hasInvite=false,gaps=[]
+    let memberMoved=false,visible=false,finished=false,memberLink=false,dialogue=false,hasInvite=false,gaps=[]
     const segment=cohort.get(u.id)
     const source=segment?.[0]
     const reached=new Set()
@@ -415,6 +415,19 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         if(!staff(v)){memberLink=true;if(both)dialogue=true}
         if(both)mark('chat')
         const confirmed=key=>Array.isArray(home?.[key])&&home[key].includes(u.id)&&home[key].includes(v.id)
+          if(!staff(u)&&!staff(v)){
+            const peer=cohort.has(v.id)
+            const channel=Object.hasOwn(focus.by,u.entryCampaign)?focus.by[u.entryCampaign]:null
+            const stages=[true,both,confirmed('planned'),confirmed('visited'),confirmed('residents')]
+            for(const bucket of [focus.all,channel]){
+              if(!bucket)continue
+              const shared=peer&&(bucket===focus.all||u.entryCampaign===v.entryCampaign)
+              if(shared&&u.id>v.id)continue
+              stages.forEach((yes,i)=>{if(yes)bucket.path[i]++})
+            }
+            if(stages[4])memberMoved=true
+          }
+
         if(confirmed('planned'))mark('plan')
         if(confirmed('visited'))mark('visit')
         if(confirmed('residents')){
@@ -473,6 +486,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         for(const row of [focus.all,channel]){
           if(!row)continue
           row.n++
+          if(memberMoved)row.moved++
           if(qualified){row.ready++;if(memberLink)row.paired++}
           if(now-u.joinedAt<48*3600000){row.waiting++;continue}
           const step=!visible?0:!finished?1:!memberLink?(hasInvite?3:2):!dialogue?4:5

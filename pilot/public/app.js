@@ -526,7 +526,7 @@ function profileProgress(edit=false){
  const check=icon('M5 12L10 17L20 6')
  if(complete)return '<section class="pfReady">'+check+'<div><strong>Hồ sơ cơ bản đã hoàn thiện</strong><p>Cảm ơn bạn đã chia sẻ. Giờ đây mọi người có thể hiểu hơn về bạn trước khi kết nối.</p></div></section>'
  const meter='<div class="pfMeter"><strong>'+done+'/3 mục đã lưu</strong><progress aria-label="Tiến độ hồ sơ cơ bản" max="3" value="'+done+'"></progress></div>'
- if(edit)return '<section class="pfSteps">'+meter+'<ul>'+steps.map(x=>'<li class="'+(x.done?'pfDone':'')+'">'+(x.done?check:icon('M12 3A9 9 0 1 1 11.99 3Z'))+x.name+(x.done?' đã lưu':' còn thiếu')+'</li>').join('')+'</ul><p>Ảnh đại diện là tùy chọn. Tiến độ cập nhật khi bạn lưu thay đổi ở bước cuối.</p></section>'
+ if(edit)return '<section class="pfSteps">'+meter+'<ul>'+steps.map(x=>'<li class="'+(x.done?'pfDone':'')+'">'+(x.done?check:icon('M12 3A9 9 0 1 1 11.99 3Z'))+(x.done?x.name+' đã lưu':btn('pfGo',x.action,'outline',x.field))+'</li>').join('')+'</ul><p>'+esc(next.hint)+' Tiến độ cập nhật sau khi lưu.</p></section>'
  return '<section class="pfTip" aria-label="Gợi ý riêng cho bạn"><div>'+meter+'<h3>'+next.title+'</h3><p>'+next.hint+'</p></div><div class="pfButtons">'+btn('pfGo',next.action,'primary')+btn('pfLater','Để sau 7 ngày')+'</div></section>'
 }
 let tipObserver
@@ -542,17 +542,18 @@ function watchProfileTip(){
  },{threshold:.35})
  tipObserver.observe(tip)
 }
-function profileJump(){
- const next=profileSteps(me).next
+function profileJump(field){
+ const info=profileSteps(me),next=field?info.steps.find(x=>x.field===field&&!x.done):info.next
  if(!next||paused||hiddenByAdmin||me.extra?.hidden){$('.pfTip')?.remove();return}
  quietProfile()
- page='edit';render()
+ if(page!=='edit'){page='edit';render()}
  const f=$('#edit')
  if(!f)return
  const target=next.field==='answers'?[...f.querySelectorAll('select[name^="q_"]')].find(el=>!Number(el.value)):f.elements.namedItem(next.field)
  if(!target)return jumpProfile('edit')
  const stage=target.closest('.stage'),index=[...f.querySelectorAll('.stage')].indexOf(stage)
- for(let i=1;i<=index;i++){
+ if(index<Number(f.dataset.step))advance(f,index)
+ for(let i=Number(f.dataset.step)+1;i<=index;i++){
   advance(f,i)
   if(+f.dataset.step!==i)return
  }
@@ -1224,6 +1225,29 @@ async function memberAction(a,b){
 }
 
 const schoolName=value=>value?(schoolCampus(value)?.label||value):''
+function sharedLiving(p){
+ const same=k=>me[k]!=null&&me[k]===p[k]&&fields[k]?.[1]?.[p[k]]!=null
+ const room=x=>x.room||x.extra?.housing==='ready'
+ const seeking=x=>!room(x)&&x.extra?.housing==='seeking'
+ const area=same('area')?fields.area[1][p.area]:''
+ const cues=[]
+ const add=(tag,line)=>cues.push([tag,line])
+ if(room(p)&&seeking(me))add('Bạn ấy có phòng','Chào bạn, phòng bạn đang tìm người ở ghép có thể chuyển vào từ ngày nào?')
+ else if(room(me)&&seeking(p))add('Bạn ấy đang tìm phòng','Chào bạn, mình đang tìm người ở cùng. Bạn dự định chuyển vào khoảng ngày nào?')
+ else if(seeking(p)&&seeking(me))add('Cùng tìm phòng','Chào bạn, mình cũng đang tìm phòng'+(area?' ở '+area:'')+'. Bạn muốn cùng xem phòng vào ngày nào?')
+ if(area)add('Cùng chọn '+area,'Ở '+area+', bạn ưu tiên gần trường hay gần tuyến xe buýt hơn?')
+ if(same('budget'))add('Cùng mức ngân sách','Khoản tiền thuê bạn dự tính đã gồm điện, nước và phí dịch vụ chưa?')
+ if(same('sleep'))add('Giờ ngủ tương tự','Hai đứa có giờ ngủ khá giống nhau. Bạn muốn phòng yên tĩnh từ mấy giờ?')
+ if(same('noise'))add('Cùng gu không gian','Nếu cần gọi điện buổi tối, bạn thường chọn cách nào để cả hai cùng thoải mái?')
+ return cues
+}
+function sharedNote(p,score){
+ if(!me||paused||hiddenByAdmin||me.extra?.hidden||!score?.eligible||!score.canInvite||p.sent||limitedFor(p))return ''
+ const cues=sharedLiving(p)
+ if(!cues.length)return ''
+ return '<div class="habitsList rmCommon">'+cues.slice(0,2).map(([label])=>'<span>'+esc(label)+'</span>').join('')+'</div>'
+}
+
 function card(p,computed=null) {
  const result=computed??match(p)
  const score=me||result.score!=null?result:null
@@ -1236,7 +1260,7 @@ function card(p,computed=null) {
  return `<article class="entry">${favorite}<div class="card">
  <div class="image">${portrait(p)}${score?'<b class="score" data-band="'+scoreBand(score.score)+'"><span>'+score.score+'%</span> tương thích</b>':''}</div>
  <section><h3>${esc(p.name)}, ${p.age}</h3>
- ${posted(p)}
+ ${posted(p)}${sharedNote(p,score)}
  <div class="facts"><span>${pin}${zoneLabel(p)}${fields.area[1][p.area]}</span><span class="price">${wallet}${moneyRange(p)}</span></div>
  ${p.extra?.school?'<div class="education">'+glyph.book+esc(schoolName(p.extra.school))+'</div>':''}
  <div class="habitsList"><span>${fields.noise[1][p.noise]}</span><span>${fields.smoke[1][p.smoke]}</span>${fields.sleep[1][p.sleep]?'<span class="haSleep">'+moon+esc(fields.sleep[1][p.sleep])+'</span>':''}</div>
@@ -4278,7 +4302,7 @@ document.onclick = async (e) => {
     return;
   }
   if(a==='pfLater'){quietProfile();$('.pfTip')?.remove();return}
-  if(a==='pfGo')return profileJump()
+  if(a==='pfGo')return profileJump(b.dataset.id)
   if(a==='retryResults')return loadPage()
   if(a==='jumpProfile')return jumpProfile(b.dataset.id);
   if(a==='browsePage')return showBrowse(browsePage+Number(b.dataset.id));
@@ -4526,6 +4550,9 @@ document.onclick = async (e) => {
     const questions=prompts.filter(v=>topics.includes(v.id)).map(v=>v.discussion).filter(Boolean)
     const groups=conversationIdeas(p.room||p.extra?.housing==='ready',fields.area[1][p.area],questions)
     if(p.messages.length&&questions.length)groups.unshift(groups.pop())
+    const shared=sharedLiving(p)
+    const drafting=$('#chat textarea').value.trim()
+    if(shared.length&&!p.messages.length)groups.unshift(['Dựa trên hồ sơ hai bạn',shared.slice(0,3).map(([,line])=>drafting?line.replace(/^Chào bạn, mình/,'Mình').replace(/^Chào bạn, phòng/,'Phòng'):line)])
     open('<section class="homieIdeas"><h2>Homie AI gợi ý</h2><p>Chọn một câu để thêm vào bản nháp. Bạn có thể sửa trước khi gửi.</p>'+
       groups.map(([title,lines],i)=>'<details '+(i?'':'open')+'><summary>'+title+'</summary>'+lines.map(line=>btn('useIdea',esc(line),'',p.id)).join('')+'</details>').join('')+'</section>',false)
     return
