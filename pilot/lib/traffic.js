@@ -81,6 +81,15 @@ function updateJourney(v,b,now){
 }
 export function trafficReport(state,s,now=Date.now()){
  const dates=new Set(s.daily.map(x=>x.date)), insights={}
+ // Work on copies so subtracting active sessions never changes the saved totals.
+ const campaignDays={}
+ for(const date of dates){
+  const raw=state.insights?.[date]||{},row=campaignDays[date]={}
+  for(const code of campaigns)for(const field of ['joined','left','starts','ms']){
+   const key='camp_'+code+'_'+field
+   if(raw[key])row[key]=raw[key]
+  }
+ }
  for(const d of dates)for(const [k,n] of Object.entries(state.insights?.[d]||{}))shift(insights,k,n)
  // Recompute pending on read, without changing stored counters or requiring a cron.
  for(const v of Object.values(state.visits||{})){
@@ -88,6 +97,9 @@ export function trafficReport(state,s,now=Date.now()){
   if(v.guest&&campaigns.has(v.camp)){
    campaignContribution(insights,v,-1)
    shift(insights,'camp_'+v.camp+'_pending',1)
+   const row=campaignDays[day(v.at)]
+   campaignContribution(row,v,-1)
+   shift(row,'camp_'+v.camp+'_pending',1)
   }
   if(channels.has(v.src)){
    channelContribution(insights,v,-1)
@@ -98,7 +110,7 @@ export function trafficReport(state,s,now=Date.now()){
   for(let i=0;i<size;i++)if(v.j[1]&(1<<i))shift(insights,'reach'+i,-1)
  }
  const history=Object.entries(state.days||{}).filter(([date])=>date>=day(now-59*ttl)).sort(([a],[b])=>b.localeCompare(a)).map(([date,r])=>({date,...r}))
- return {insights,history,sessionSince:state.sessionSince||null,sessions:s.daily.map(({date})=>({date,...state.sessionDays?.[date]})),since:state.since||null,rows:s.daily.map(({date})=>({date,...state.days?.[date]}))}
+ return {campaignDays,insights,history,sessionSince:state.sessionSince||null,sessions:s.daily.map(({date})=>({date,...state.sessionDays?.[date]})),since:state.since||null,rows:s.daily.map(({date})=>({date,...state.days?.[date]}))}
 }
 
 // v2 sessions are aggregated separately from legacy page opens.

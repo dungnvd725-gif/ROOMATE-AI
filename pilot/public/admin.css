@@ -989,3 +989,32 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 @container (max-width:510px){#view .campCards,#view .campKit>div{grid-template-columns:1fr}#view .campCards article{padding:14px}#view .campCards strong{font-size:26px}}
 
 #view .campGoal{display:grid;gap:6px;margin-block:14px}#view .campGoal progress{width:100%;height:10px;accent-color:#007366}#view .campGoal small{font-size:13px;color:#48665e}
+
+#view .cdChart{background:white;border:1px solid #d5e6e0;border-radius:18px;padding:clamp(12px,2cqw,24px);margin:18px 0 24px;container-type:inline-size;min-width:0}
+#view .cdTop,#view .cdNav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#view .cdTop h4{margin:0;font-size:20px;color:#103e38;letter-spacing:-.4px}
+#view .cdTop select{width:auto;max-width:100%;font-size:16px;min-height:44px}
+#view .cdNav{margin-top:12px;font-size:14px}
+#view .cdNav button{min-height:44px;padding:7px 14px;color:#09594d;background:#ecf6f2}
+#view .cdBars{display:flex;margin:22px 0 12px;position:relative;isolation:isolate;font-variant-numeric:tabular-nums}
+#view .cdBars:before{content:"";position:absolute;inset:0 0 30px 36px;border-block:1px solid #d8e6e2;background:linear-gradient(transparent 49.7%,#e4ece9 49.7% 50.3%,transparent 50.3%);z-index:-1}
+#view .cdAxis{width:36px;flex:none;height:180px;display:flex;flex-direction:column;justify-content:space-between;color:#62756f;font-size:12px}
+#view .cdBars button{display:block;position:relative;flex:1 1 0;min-width:0;width:auto;min-height:0;padding:0;border:0;box-shadow:none;background:transparent;border-radius:8px;color:#46605c;font-size:13px;line-height:30px;white-space:nowrap}
+#view .cdBars button:is([aria-pressed=true],:hover){background:#0b796710;color:#095e53}
+#view .cdBars button[aria-pressed=true]{box-shadow:inset 0 -3px #007663;font-weight:750}
+#view .cdBars button span{display:flex;align-items:flex-end;justify-content:center;height:180px;gap:clamp(1px,.5cqw,5px)}
+#view .cdChart i{display:block;border-radius:4px 4px 0 0;width:min(18%,17px)}
+#view .cd0{background:#00786b}#view .cd1{background:#4566bd}#view .cd2{background:#d57931}#view .cd3{background:#94519d}
+#view .cdCaption{font-size:13px;color:#516863;margin:16px 0 10px}
+#view .cdLegend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#view .cdLegend div{display:grid;grid-template-columns:10px 1fr;gap:4px 7px;align-items:center;padding:8px 0}
+#view .cdLegend span{font-size:14px;font-weight:600}
+#view .cdLegend b,#view .cdLegend small{grid-column:2}
+#view .cdLegend b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+#view .cdLegend small{font-size:12px;color:#526662}
+#view .cdLegend i{width:10px;height:10px;border-radius:3px}
+#view .cdInsight{margin:14px 0;padding:14px 16px;background:#eaf6f1;border-radius:12px;font-size:15px}
+#view .cdInsight p{margin:5px 0 0;color:#214d46}
+@container (max-width:700px){#view .cdLegend{grid-template-columns:repeat(2,minmax(0,1fr))}#view .cdBars button{font-size:11px}}
+@container (max-width:440px){#view .cdTop select{width:100%}#view .cdBars button{font-size:10px;letter-spacing:-.5px}#view .cdAxis{font-size:10px;width:29px}#view .cdBars:before{left:29px}#view .cdLegend span{font-size:13px}#view .cdLegend div{gap:4px}#view .cdChart i{border-radius:2px}}
+@container (max-width:260px){#view .cdBars button{font-size:9px}#view .cdLegend span{font-size:12px}#view .cdNav button{padding-inline:8px}}

@@ -568,7 +568,85 @@ function channelReport(a={}){
 }
 const campaignLabels={vietnext:'VietNext',student_hub:'Student Hub',housing:'Nhóm trọ',ptit:'Cộng đồng PTIT'}
 let campaignPick='vietnext',campaignNetwork=''
-function campaignReport(a={},groups){
+let dailyMetric='signups',dailyFocus='',bindCampaignChart
+function campaignTimeline(t,groups){
+ const codes=Object.keys(campaignLabels)
+ const dates=Object.keys(t.campaignDays||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort()
+ if(!dates.length)return {html:'',csv:[]}
+ const hasPeople=codes.every(c=>groups?.[c]?.days)
+ const metrics={signups:'Đăng ký trong phiên',sessions:'Phiên đã chốt',rate:'Tỷ lệ đăng ký',starts:'Vào bước đăng ký',avg:'Hoạt động TB (giây)',...(hasPeople?{joined:'Tài khoản tạo mới',complete:'Hồ sơ hoàn thiện',connected:'Đã kết nối',chat:'Nhắn hai chiều',plan:'Hẹn xem',visit:'Đã xem phòng',live:'Xác nhận ở chung'}:{})}
+ const people=['joined','complete','connected','chat','plan','visit','live']
+ const csv=[['Chiến dịch theo ngày • giờ Việt Nam'],['Ngày','Chiến dịch','Phiên chốt','Đang chờ','Vào đăng ký','Đăng ký trong phiên','Tỷ lệ đăng ký','Hoạt động TB (giây)',...(hasPeople?people.map(k=>metrics[k]):[])]]
+ const daily=dates.map(date=>codes.map(code=>{
+  const get=k=>t.campaignDays[date]['camp_'+code+'_'+k]||0
+  const signups=get('joined'),sessions=signups+get('left'),starts=get('starts'),pending=get('pending')
+  const rate=sessions?signups/sessions*100:null,avg=sessions?Math.round(get('ms')/sessions/1000):null
+  const account=groups?.[code]?.days?.[date]
+  const values=Object.fromEntries(people.map(k=>[k,account?.[k]||0]))
+  csv.push([date,campaignLabels[code],sessions,pending,starts,signups,pct(signups,sessions),avg??'—',...(hasPeople?Object.values(values):[])])
+  return {signups,sessions,rate,avg,starts,pending,...values}
+ }))
+ const totals=codes.map((code,i)=>{
+  const sum=k=>daily.reduce((n,row)=>n+row[i][k],0)
+  return {name:campaignLabels[code],n:sum('sessions'),y:sum('signups'),complete:sum('complete'),joined:sum('joined'),connected:sum('connected')}
+ })
+ const candidates=totals.filter(r=>r.n>=20).sort((a,b)=>b.y/b.n-a.y/a.n)
+ const [lead,next]=candidates
+ let tip='Chưa đủ dữ liệu để ưu tiên chiến dịch. Cần ít nhất hai chiến dịch có từ 20 phiên chốt và kênh dẫn đầu có từ 3 đăng ký.'
+ if(next&&lead.y>=3){
+  tip=lead.y*next.n===next.y*lead.n?'Các chiến dịch dẫn đầu đang bằng nhau về tỷ lệ đăng ký. Hãy so thêm số hồ sơ và kết nối.':
+   '<b>'+lead.name+'</b> dẫn đầu về tỷ lệ đăng ký trong nhóm đủ mẫu với '+lead.y+'/'+lead.n+' phiên ('+pct(lead.y,lead.n)+').'
+  if(hasPeople){
+   const best=totals.slice().sort((a,b)=>b.complete-a.complete)
+   if(best[0].complete>best[1].complete)tip+=' <b>'+best[0].name+'</b> có nhiều hồ sơ hoàn thiện nhất ('+best[0].complete+' trên '+best[0].joined+' tài khoản, '+best[0].connected+' đã kết nối).'
+  }
+ }
+ const html='<section class="cdChart"><div class="cdTop"><h4>So sánh theo ngày</h4><select aria-label="Chỉ số theo ngày">'+Object.entries(metrics).map(([k,label])=>'<option value="'+k+'">'+label+'</option>').join('')+'</select></div><div class="cdPlot"></div><div class="cdInsight"><b>Nhận xét toàn kỳ</b><p>'+tip+'</p></div><details><summary>Ngày và tỷ lệ được tính thế nào?</summary><p>Phiên tính theo ngày bắt đầu, giờ Việt Nam. Tỷ lệ đăng ký bằng số phiên có đăng ký chia cho số phiên đã chốt. Phiên đang chờ không vào mẫu số. Chỉ tính khách đồng ý thống kê có nhãn chiến dịch. Ngày chưa có nhãn không thể phân bổ lại.</p>'+
+ (hasPeople?'<p>Tài khoản và các mốc tiếp theo nhóm theo ngày đăng ký, tính tình trạng lúc tải. Ở chung tính theo người khi cả hai đã xác nhận. Nhóm mới đăng ký có ít thời gian để kết nối hơn.</p>':'')+
+ '<p>Nhận xét so các chiến dịch từ 20 phiên chốt, cần ít nhất 3 đăng ký ở kênh dẫn đầu. Đây là ngưỡng tham khảo. Chưa xét chi phí.</p></details></section>'
+ function bind(box){
+  const select=box.querySelector('select'),plot=box.querySelector('.cdPlot')
+  if(!Object.hasOwn(metrics,dailyMetric))dailyMetric='signups'
+  select.value=dailyMetric
+  let focus=dates.indexOf(dailyFocus)
+  if(focus<0)focus=dates.length-1
+  const size=7
+  let end=dates.length-Math.floor((dates.length-1-focus)/size)*size
+  function render(){
+   const k=dailyMetric,start=Math.max(0,end-size),isRate=k==='rate'
+   const fmt=n=>n==null?'—':isRate?pct(n,100):n.toLocaleString('vi-VN')
+   const high=Math.max(1,...daily.flat().map(r=>r[k]||0))
+   const max=isRate?100:high===1?1:Math.ceil(high/2)*2
+   const short=d=>dt(d).slice(0,5)
+   const bars=daily.slice(start,end).map((row,j)=>{
+    const index=j+start,d=dates[index]
+    const label=row.map((r,i)=>campaignLabels[codes[i]]+' '+fmt(r[k])).join(', ')
+    return '<button type="button" data-day="'+index+'" aria-label="'+dt(d)+', '+label+'" aria-pressed="'+(index===focus)+'" title="'+label+'"><span>'+row.map((r,i)=>'<i class="cd'+i+'" style="height:'+((r[k]||0)*100/max)+'%"></i>').join('')+'</span>'+short(d)+'</button>'
+   }).join('')
+   const legend=daily[focus].map((r,i)=>'<div><i class="cd'+i+'"></i><span>'+campaignLabels[codes[i]]+'</span><b>'+fmt(r[k])+'</b><small>'+(people.includes(k)?r.joined+' tài khoản':r.signups+'/'+r.sessions+' phiên có đăng ký'+(r.pending?' · '+r.pending+' chờ':''))+'</small></div>').join('')
+   const nav=dates.length>size?'<div class="cdNav"><button type="button" data-dir="-1" '+(!start?'disabled':'')+'>Trước</button><span>'+short(dates[start])+' – '+short(dates[end-1])+'</span><button type="button" data-dir="1" '+(end===dates.length?'disabled':'')+'>Sau</button></div>':''
+   const today=dates[focus]===new Date(Date.now()+25200000).toISOString().slice(0,10)
+   const available=daily.slice(start,end).some(row=>row.some(r=>people.includes(k)?r.joined:r.sessions))
+   plot.innerHTML=nav+'<div class="cdBars"><div class="cdAxis"><span>'+fmt(max)+'</span><span>'+(max>1?fmt(max/2):'')+'</span><span>0</span></div>'+bars+'</div>'+
+    '<div aria-live="polite"><div class="cdCaption">'+dt(dates[focus])+(today?' · Hôm nay, chưa hết ngày':'')+' · '+(people.includes(k)?'Theo ngày tạo tài khoản':'Theo ngày bắt đầu phiên')+'</div>'+
+    (!available?'<p>Chưa có '+(people.includes(k)?'tài khoản có nhãn':'phiên đã chốt')+' trong các ngày này.</p>':'')+'<div class="cdLegend">'+legend+'</div></div>'
+  }
+  select.onchange=()=>{dailyMetric=select.value;render()}
+  plot.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!b||b.disabled)return
+   if(b.dataset.dir){end+=Number(b.dataset.dir)*size;focus=end-1}
+   else focus=Number(b.dataset.day)
+   dailyFocus=dates[focus];render()
+   plot.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+  }
+  render()
+ }
+ return {html,csv,bind}
+}
+function campaignReport(a={},groups,t){
+ const timeline=campaignTimeline(t,groups)
+ bindCampaignChart=timeline.bind
  const rows=Object.entries(campaignLabels).map(([id,name])=>{
   const get=k=>a['camp_'+id+'_'+k]||0
   const joined=get('joined'),volume=get('left')+joined,starts=get('starts')
@@ -591,12 +669,14 @@ function campaignReport(a={},groups){
  const goal=D.usage?.journey
  const capacity=Number.isInteger(goal?.registered)&&Number.isInteger(goal?.limit)&&goal.limit>0?
  '<div class="campGoal"><b>'+goal.registered+' / '+goal.limit+' tài khoản toàn hệ thống</b><progress aria-label="Số tài khoản đã đăng ký" value="'+goal.registered+'" max="'+goal.limit+'"></progress><small>Đã đăng ký, chưa xác minh số người thực.</small></div>':''
- const html='<section class="rmCampaign"><small>PHÁT TRIỂN CỘNG ĐỒNG</small><h3>Hiệu quả chiến dịch</h3>'+capacity+'<p>So sánh các phiên khách đồng ý thống kê, theo liên kết đầu phiên. Dấu — nghĩa là chưa có mẫu để tính.</p><div class="campCards">'+cards+'</div>'+
+ const html='<section class="rmCampaign"><small>PHÁT TRIỂN CỘNG ĐỒNG</small><h3>Hiệu quả chiến dịch</h3>'+capacity+timeline.html+'<p>So sánh các phiên khách đồng ý thống kê, theo liên kết đầu phiên. Dấu — nghĩa là chưa có mẫu để tính.</p><div class="campCards">'+cards+'</div>'+
  '<p>'+(groupsReady?'Mở Hành trình để xem tài khoản tạo trong kỳ và các mốc hiện tại. Một người có thể có nhiều phiên. Hai người cùng xác nhận mới được tính là ở chung. Một cặp có thể liên quan đến hai chiến dịch.':'Chưa có dữ liệu hành trình hoặc thiếu quyền xem hành vi.')+'</p>'+
  '<details class="campKit"><summary>Tạo liên kết chiến dịch</summary><div><label>Chiến dịch<select id="campaignPick">'+opts(campaignLabels,campaignPick)+'</select></label><label>Nền tảng<select id="campaignNetwork">'+opts({"":"Tự nhận diện",...net},campaignNetwork)+'</select></label></div><input readonly id="campaignUrl" aria-label="Liên kết chiến dịch"><button id="campaignCopy" type="button">Sao chép liên kết</button><span role="status"></span><p>Chọn nền tảng khi biết nơi đăng. Liên kết chuyển tiếp giữ nhãn cũ. Không cộng số liệu chiến dịch với số liệu nguồn.</p></details></section>'
- return {html,csv}
+ return {html,csv:[...csv,...timeline.csv]}
 }
 function campaignControls(){
+ const chart=view.querySelector(".cdChart")
+ if(chart&&!chart.dataset.ready){bindCampaignChart?.(chart);bindCampaignChart=null;chart.dataset.ready="1"}
  const kit=view.querySelector('.campKit')
  if(!kit)return
  const pick=kit.querySelector('#campaignPick'),network=kit.querySelector('#campaignNetwork'),url=kit.querySelector('input'),status=kit.querySelector('[role=status]')
@@ -704,7 +784,7 @@ function trafficPanel(compact){
  const device='<p id="deviceStatus" role="status"></p><button type="button" id="deviceExclude">Loại trừ trình duyệt này</button>'
  const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
  const channel=channelReport(t.insights)
- const campaign=campaignReport(t.insights,D.usage?.campaigns)
+ const campaign=campaignReport(t.insights,D.usage?.campaigns,t)
  exportRows.push(...channel.csv,...campaign.csv)
  return history+summary+info+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+

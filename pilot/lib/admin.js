@@ -174,6 +174,7 @@ export function overview(users,me,b,now,check,includePath=false){
   const rowsFor=keys=>Object.fromEntries(keys.map(k=>[k,bucket()]))
   const sources=usage.sources=rowsFor(['friends','campus','housing','other'])
   const campaigns=usage.campaigns=rowsFor(['vietnext','student_hub','housing','ptit'])
+  for(const item of Object.values(campaigns))item.days={}
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   for(const person of users){
@@ -181,7 +182,11 @@ export function overview(users,me,b,now,check,includePath=false){
     const via=['friends','campus','housing'].includes(person.inviteVia)?person.inviteVia:'other'
     const network=via!=='other'&&['facebook','zalo','messenger'].includes(person.inviteChannel)?person.inviteChannel:'unknown'
     const segment=[sources[via],platforms[network],total]
-    if(typeof person.entryCampaign==='string'&&Object.hasOwn(campaigns,person.entryCampaign))segment.push(campaigns[person.entryCampaign])
+    if(typeof person.entryCampaign==='string'&&Object.hasOwn(campaigns,person.entryCampaign)){
+      const campaign=campaigns[person.entryCampaign]
+      const bySignup=campaign.days[date(person.joinedAt)]??=bucket()
+      segment.push(campaign,bySignup)
+    }
     cohort.set(person.id,segment)
   }
 
