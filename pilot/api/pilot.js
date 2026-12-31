@@ -195,7 +195,7 @@ function searchCriteria(input){
   check(Object.keys(filters).length>0,"Chọn ít nhất một tiêu chí trước khi lưu.")
   return filters
 }
-import {tally,trafficReport} from '../lib/traffic.js'
+import {tally,trafficReport,registrationCampaign} from '../lib/traffic.js'
 async function trafficStore(file,visit,joined=false){
  for(let i=0;i<4;i++){
   const old=await get(file,{access,useCache:false,headers:{'Accept-Encoding':'identity'}})
@@ -581,6 +581,7 @@ export async function run(req, res, path) {
 
           me = {
             joinedAt:now,
+            ...(registrationCampaign(b.traffic)?{entryCampaign:b.traffic.camp}:{}),
             ...(/^[a-f0-9]{32}$/.test(b.traffic?.visit||'')&&['friends','campus','housing'].includes(b.inviteVia)?{
               inviteVia:b.inviteVia,
               ...(['facebook','zalo','messenger'].includes(b.inviteChannel)?{inviteChannel:b.inviteChannel}:{})
@@ -738,7 +739,7 @@ export async function run(req, res, path) {
                 Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
                 result.usage.journey.limit=memberLimit();
                 result.usage.journey.registered=users.length;
-                if(!can("traffic")){delete result.usage.sources;delete result.usage.platforms;delete result.usage.sourceTotal;}
+                if(!can("traffic")){delete result.usage.campaigns;delete result.usage.sources;delete result.usage.platforms;delete result.usage.sourceTotal;}
               }
             }
             if(can("members")){

@@ -968,3 +968,24 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
  #view .rmStageKeys b{font-size:17px}
  #view .rmStageTop select{width:100%;font-size:16px}
 }
+
+#view .rmCampaign{container-type:inline-size;margin:26px 0;padding:clamp(12px,2vw,26px);background:#f1f7f5;border-radius:21px;color:#123c37;border:1px solid #dcebe5}
+#view .rmCampaign>small{font-size:11px;letter-spacing:1.5px;color:#0b6d60;font-weight:750}
+#view .rmCampaign h3{font-size:24px;margin:8px 0;letter-spacing:-.5px}
+#view .rmCampaign p{font-size:14px;color:#48665e;line-height:1.55;margin:8px 0 16px}
+#view .campCards{display:grid;gap:13px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;align-items:start}
+#view .campCards article{background:white;border:1px solid #d8e5df;padding:16px;border-radius:16px;font-variant-numeric:tabular-nums}
+#view .campCards h4{font-size:17px;margin:0 0 5px}
+#view .campCards :is(span,small){font-size:13px;color:#536761}
+#view .campCards strong{display:block;font-size:30px;letter-spacing:-1px;color:#00695a;margin-top:14px}
+#view .campCards dl{margin:12px 0}
+#view .campCards dl div{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;padding:5px 0;font-size:14px}
+#view .campCards dd{margin:0;font-weight:700}
+#view .rmCampaign summary{cursor:pointer;font-size:14px;font-weight:700;padding:13px 0 6px;border-top:1px solid #dce7e2;color:#056359;min-height:44px}
+#view .campKit>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#view .campKit :is(input,select){width:100%;min-width:0;font-size:16px;margin:6px 0 10px}
+#view .campKit button{background:#00695a;color:white;min-height:44px;margin-right:10px}
+@container (max-width:960px){#view .campCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:510px){#view .campCards,#view .campKit>div{grid-template-columns:1fr}#view .campCards article{padding:14px}#view .campCards strong{font-size:26px}}
+
+#view .campGoal{display:grid;gap:6px;margin-block:14px}#view .campGoal progress{width:100%;height:10px;accent-color:#007366}#view .campGoal small{font-size:13px;color:#48665e}

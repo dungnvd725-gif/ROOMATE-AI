@@ -173,13 +173,16 @@ export function overview(users,me,b,now,check,includePath=false){
   const bucket=()=>({joined:0,complete:0,connected:0,chat:0,plan:0,visit:0,live:0,pairs:0})
   const rowsFor=keys=>Object.fromEntries(keys.map(k=>[k,bucket()]))
   const sources=usage.sources=rowsFor(['friends','campus','housing','other'])
+  const campaigns=usage.campaigns=rowsFor(['vietnext','student_hub','housing','ptit'])
   const platforms=usage.platforms=rowsFor(['facebook','zalo','messenger','unknown'])
   const total=usage.sourceTotal=bucket(),cohort=new Map()
   for(const person of users){
     if(!(person.joinedAt>0&&person.joinedAt<=now&&daily.has(date(person.joinedAt))))continue
     const via=['friends','campus','housing'].includes(person.inviteVia)?person.inviteVia:'other'
     const network=via!=='other'&&['facebook','zalo','messenger'].includes(person.inviteChannel)?person.inviteChannel:'unknown'
-    cohort.set(person.id,[sources[via],platforms[network],total])
+    const segment=[sources[via],platforms[network],total]
+    if(typeof person.entryCampaign==='string'&&Object.hasOwn(campaigns,person.entryCampaign))segment.push(campaigns[person.entryCampaign])
+    cohort.set(person.id,segment)
   }
 
   const move=usage.moveWindow={from:date(now-29*86400000),until:localToday,recent:0,unknown:0,total:0,waiting:0};

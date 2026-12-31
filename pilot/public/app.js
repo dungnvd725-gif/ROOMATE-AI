@@ -862,6 +862,31 @@ const countMatches=c=>searchPool().filter(p=>fits(p,c,match)).length
 function setupPocket(f){
  if(!f||f.dataset.pocket)return
  f.dataset.pocket='1'
+ if(f.id==='join'){
+  const el=f.elements
+  for(const [current,next] of [['login','pass'],['pass','name'],['name','age']]){
+   el.namedItem(current)?.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return
+    e.preventDefault()
+    if(e.target.reportValidity())el.namedItem(next)?.focus()
+   })
+  }
+  if(matchMedia('(max-width: 760px)').matches){
+   const avatar=f.querySelector('.avatarBox'),preview=f.querySelector('.pkPreview')
+   if(avatar&&preview){
+    const more=document.createElement('details')
+    more.innerHTML='<summary>Ảnh và giới thiệu (tùy chọn)</summary>'
+    avatar.before(more)
+    while(more.nextElementSibling){
+     const node=more.nextElementSibling
+     more.append(node)
+     if(node===preview)break
+    }
+    if(el.bio.value||more.querySelector('img'))more.open=true
+    f.addEventListener('invalid',e=>{if(more.contains(e.target))more.open=true},true)
+   }
+  }
+ }
  const stages=[...f.querySelectorAll('.stage')]
  const bio=f.elements.namedItem('bio')
  const preview=f.querySelector('.pkPreview')
@@ -1776,6 +1801,23 @@ function sceneImage(i){
  return '<img alt="'+alt+'" '+(i===0?'sizes="'+moveSizes+'" srcset="'+moveSources+'" ':'')+'src="/'+file+'.webp" draggable="false" fetchpriority="high" style="object-position:'+position+'">';
 }
 const inviteKinds={friends:'Bạn bè',campus:'Nhóm trường',housing:'Nhóm tìm trọ'}
+const campaignText={
+ vietnext:'Bạn ngủ sớm, bạn cùng phòng lại học khuya? Thử 4 tình huống để xem hai người có thể thống nhất cách sống chung ra sao.',
+ student_hub:'Từ lịch học đến tiền phòng, tìm người có thể chia sẻ chi phí và tôn trọng giờ nghỉ của bạn.',
+ ptit:'Tìm bạn ở ghép gần PTIT Hà Đông. So sánh ngân sách, giờ học và giờ nghỉ trước khi hẹn xem phòng.',
+ housing:'Bạn có phòng trống hay muốn cùng thuê? So sánh chi phí và thói quen trước khi hẹn xem phòng.'
+}
+const campaignTag=(new URLSearchParams(location.search).get('utm_campaign')||'').trim().toLowerCase()
+const campaignIntro=Object.hasOwn(campaignText,campaignTag)?campaignText[campaignTag]:''
+function safeBrowserLink(){
+ const url=new URL('/',location.origin),params=new URLSearchParams(location.search)
+ for(const [k,allowed] of Object.entries({utm_campaign:['vietnext','student_hub','housing','ptit'],utm_source:['facebook','zalo','messenger','instagram','tiktok','google','youtube','threads','email','qr'],via:Object.keys(inviteKinds),channel:['facebook','zalo','messenger']})){
+  const value=(params.get(k)||'').trim().toLowerCase()
+  if(allowed.includes(value))url.searchParams.set(k,value)
+ }
+ if(url.searchParams.has('via')&&invitedDistrict!=='')url.searchParams.set('district',invitedDistrict)
+ return url.href
+}
 const via=new URLSearchParams(location.search).get('via')
 const invitePlatform=value=>['facebook','zalo','messenger'].includes(value)?value:''
 const inviteChannel=invitePlatform(new URLSearchParams(location.search).get('channel'))
@@ -1817,8 +1859,8 @@ function mast(){
  <div class="rmCity">${pin} Hà Nội <span></span> ${!me&&inviteKind?(invitedDistrict!==''?'Ở ghép tại '+esc(fields.area[1][invitedDistrict]):'Lời mời ở ghép'):'Tìm bạn ở ghép'}</div>
 
  <h1 id="rmHeadline">Tìm bạn ở ghép<br><em>hợp nếp sống<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
- <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':inviteKind?inviteLine[inviteKind]:'Cùng tầm giá, liệu có hợp giờ giấc? So sánh khu vực, ngân sách và thói quen trước khi hẹn xem phòng.'}</p>
- <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):inviteKind?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('exploreNow',lens+' Tìm nhanh','primary')+btn('previewFit','Thử độ hợp gu','rmAlt')}</div>
+ <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':campaignIntro|| (inviteKind?inviteLine[inviteKind]:'Cùng tầm giá, liệu có hợp giờ giấc? So sánh khu vực, ngân sách và thói quen trước khi hẹn xem phòng.')}</p>
+ <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):campaignTag==='vietnext'?btn('previewFit','Thử độ hợp gu','primary')+btn('join','Tạo hồ sơ','rmAlt'):inviteKind||campaignIntro?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('exploreNow',lens+' Tìm nhanh','primary')+btn('previewFit','Thử độ hợp gu','rmAlt')}</div>
  ${me?'':'<div class="previewHint">Thử 4 tình huống, không cần đăng nhập.</div>'}
  </div>
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
@@ -2665,7 +2707,10 @@ async function mountGoogle() {
             const el = formEl.elements;
             el.login.value = result.signup.email;
             el.login.readOnly = true;
-            if (!el.name.value) el.name.value = result.signup.name;
+            if (!el.name.value) {
+              el.name.value = result.signup.name||''
+              el.name.dispatchEvent(new Event('input',{bubbles:true}))
+            }
             formEl.querySelector(".googleArea").remove();
             formEl.querySelector(".loginHint").textContent =
               "Đã chọn Google. Đặt mật khẩu dự phòng.";
@@ -2757,7 +2802,7 @@ const supportKey = () => window.PublicKeyCredential && window.isSecureContext;
 const account =
   '<label>Email hoặc tên đăng nhập<input name="login" autocorrect="off" enterkeyhint="next" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ban@example.com hoặc minh_anh24" required minlength="4" maxlength="120"></label>';
 function password(fresh = false) {
-  return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" ${fresh?"":'enterkeyhint="go"'} autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
+  return `<label>Mật khẩu${fresh ? " mới" : ""}<span class="secret"><input name="pass" type="password" ${fresh?'enterkeyhint="next"':'enterkeyhint="go"'} autocomplete="${fresh ? "new" : "current"}-password" minlength="10" maxlength="120" required placeholder="Ít nhất 10 ký tự">${btn("eye", "Hiện")}</span></label>`;
 }
 // Safari can resize and pan the visual viewport without resizing the layout viewport.
 let loginFrame=0
@@ -2948,7 +2993,7 @@ function form(type,seed) {
     [
       "Thông tin cá nhân",
       `${join ? googleArea() + account + password(true) + "<small class=loginHint></small>" : ""}
- <div class="pairs"><label>Tên hiển thị<input name="name" required value="${esc(p.name)}" minlength="2" maxlength="35"></label><label>Tuổi<input name="age" type="number" required min="18" max="99" value="${p.age || ""}"></label></div>
+ <div class="pairs"><label>Tên hiển thị<input name="name" autocomplete="nickname" enterkeyhint="next" required value="${esc(p.name)}" minlength="2" maxlength="35"></label><label>Tuổi<input name="age" inputmode="numeric" type="number" required min="18" max="99" value="${p.age || ""}"></label></div>
  <div class="pairs">${join?select("gender",p).replace('<select name="gender">','<select name="gender" required><option value="" selected>Chọn giới tính</option>'):select("gender",p)}${pick("Muốn ở cùng", "preferred", ["Không quan trọng", ...genders], x.preferred)}</div>
  ${avatarEditor(p.photo, p.photo)}
  <label>Giới thiệu ngắn<textarea name="bio" maxlength="250" placeholder="Bạn thích làm gì khi ở nhà?">${esc(p.bio)}</textarea></label>
@@ -4350,8 +4395,8 @@ document.onclick = async (e) => {
   }
   if(a==="retryGIS")return mountGoogle()
   if(a==="copySite"){
-    try{await navigator.clipboard.writeText(location.origin+"/");note("Đã sao chép liên kết.")}
-    catch{prompt("Sao chép liên kết này",location.origin+"/")}
+    try{await navigator.clipboard.writeText(safeBrowserLink());note("Đã sao chép liên kết.")}
+    catch{prompt("Sao chép liên kết này",safeBrowserLink())}
     return
   }
   if(a==='moveStatus'){

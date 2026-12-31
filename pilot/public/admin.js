@@ -566,7 +566,62 @@ function channelReport(a={}){
  '<p class="hint">Chỉ tính khách đồng ý thống kê. Phiên đã chốt gồm phiên đăng ký thành công và phiên rời đi sau 30 phút không hoạt động. Loại phiên đăng nhập tài khoản cũ, nội bộ và đang chờ.</p>'+
  '<details><summary>Cách đọc các tỷ lệ</summary><p>Rời đi là kết thúc mà chưa đăng ký. Rời sớm là một phần trong đó, chỉ ghi nhận trang chủ dưới 15 giây hoạt động và chưa mở đăng ký. Cả ba tỷ lệ và thời gian trung bình đều tính trên phiên đã chốt của từng nguồn.</p><p>Giữ nguồn đầu phiên theo nhãn channel, utm_source, trang giới thiệu hoặc nhóm lời mời. Liên kết chuyển tiếp có thể giữ nhãn cũ. Trực tiếp / chưa rõ gồm cả ứng dụng ẩn nguồn. Phiên trước khi có đo nguồn không được phân bổ lại. Ngưỡng gợi ý chỉ để tham khảo.</p></details>'+link+'</section>'}
 }
+const campaignLabels={vietnext:'VietNext',student_hub:'Student Hub',housing:'Nhóm trọ',ptit:'Cộng đồng PTIT'}
+let campaignPick='vietnext',campaignNetwork=''
+function campaignReport(a={},groups){
+ const rows=Object.entries(campaignLabels).map(([id,name])=>{
+  const get=k=>a['camp_'+id+'_'+k]||0
+  const joined=get('joined'),volume=get('left')+joined,starts=get('starts')
+  return {id,name,volume,starts,joined,wait:get('pending'),avg:volume?Math.round(get('ms')/volume/1000):null,r:groups?.[id]}
+ })
+ const csv=[['Chiến dịch • phiên bắt đầu trong kỳ'],['Chiến dịch','Phiên chốt','Đang chờ','Hoạt động TB (giây)','Vào đăng ký','Đăng ký trong phiên','Đăng ký / phiên'],...rows.map(x=>[x.name,x.volume,x.wait,x.avg??'—',x.starts,x.joined,pct(x.joined,x.volume)])]
+ const groupsReady=rows.every(x=>x.r)
+ const milestones=['joined','complete','connected','chat','plan','visit','live','pairs']
+ const titles=['Tài khoản','Đủ hồ sơ','Kết nối','Nhắn hai chiều','Hẹn xem','Đã xem','Ở chung','Cặp ở chung']
+ if(groupsReady)csv.push(['Chiến dịch • tài khoản tạo trong kỳ, tình trạng lúc tải'],['Chiến dịch',...titles,'Ở chung / tài khoản'],...rows.map(x=>[x.name,...milestones.map(k=>x.r[k]),pct(x.r.live,x.r.joined)]))
+ const field=(name,n)=>'<div><dt>'+name+'</dt><dd>'+n+'</dd></div>'
+ const cards=rows.map(x=>{
+  const r=x.r
+  return '<article><h4>'+x.name+'</h4><span>'+x.volume+' phiên chốt · '+x.wait+' chờ</span><strong>'+pct(x.joined,x.volume)+'</strong><small>Đăng ký trong phiên'+(x.volume&&x.volume<20?' · Mẫu nhỏ':'')+'</small><dl>'+
+   field('Vào đăng ký',x.starts)+field('Đã đăng ký',x.joined)+field('Hoạt động TB',x.avg==null?'—':x.avg+' giây')+'</dl>'+
+   (groupsReady?'<details><summary>Hành trình · '+r.joined+' tài khoản</summary><dl>'+milestones.slice(1).map((k,i)=>field(titles[i+1],r[k])).join('')+field('Ở chung / tài khoản',pct(r.live,r.joined))+'</dl></details>':'')+'</article>'
+ }).join('')
+ const opts=(map,pick)=>Object.entries(map).map(([k,n])=>'<option value="'+k+'" '+(k===pick?'selected':'')+'>'+n+'</option>').join('')
+ const net=Object.fromEntries(Object.entries(trafficNames).filter(([k])=>!['other','unknown','campus','housing','friends'].includes(k)))
+ const goal=D.usage?.journey
+ const capacity=Number.isInteger(goal?.registered)&&Number.isInteger(goal?.limit)&&goal.limit>0?
+ '<div class="campGoal"><b>'+goal.registered+' / '+goal.limit+' tài khoản toàn hệ thống</b><progress aria-label="Số tài khoản đã đăng ký" value="'+goal.registered+'" max="'+goal.limit+'"></progress><small>Đã đăng ký, chưa xác minh số người thực.</small></div>':''
+ const html='<section class="rmCampaign"><small>PHÁT TRIỂN CỘNG ĐỒNG</small><h3>Hiệu quả chiến dịch</h3>'+capacity+'<p>So sánh các phiên khách đồng ý thống kê, theo liên kết đầu phiên. Dấu — nghĩa là chưa có mẫu để tính.</p><div class="campCards">'+cards+'</div>'+
+ '<p>'+(groupsReady?'Mở Hành trình để xem tài khoản tạo trong kỳ và các mốc hiện tại. Một người có thể có nhiều phiên. Hai người cùng xác nhận mới được tính là ở chung. Một cặp có thể liên quan đến hai chiến dịch.':'Chưa có dữ liệu hành trình hoặc thiếu quyền xem hành vi.')+'</p>'+
+ '<details class="campKit"><summary>Tạo liên kết chiến dịch</summary><div><label>Chiến dịch<select id="campaignPick">'+opts(campaignLabels,campaignPick)+'</select></label><label>Nền tảng<select id="campaignNetwork">'+opts({"":"Tự nhận diện",...net},campaignNetwork)+'</select></label></div><input readonly id="campaignUrl" aria-label="Liên kết chiến dịch"><button id="campaignCopy" type="button">Sao chép liên kết</button><span role="status"></span><p>Chọn nền tảng khi biết nơi đăng. Liên kết chuyển tiếp giữ nhãn cũ. Không cộng số liệu chiến dịch với số liệu nguồn.</p></details></section>'
+ return {html,csv}
+}
+function campaignControls(){
+ const kit=view.querySelector('.campKit')
+ if(!kit)return
+ const pick=kit.querySelector('#campaignPick'),network=kit.querySelector('#campaignNetwork'),url=kit.querySelector('input'),status=kit.querySelector('[role=status]')
+ function update(){
+  campaignPick=pick.value
+  campaignNetwork=network.value
+  const link=new URL('https://roommatematch-hanoi.vercel.app/')
+  link.searchParams.set('utm_campaign',campaignPick)
+  if(campaignNetwork)link.searchParams.set('utm_source',campaignNetwork)
+  if(campaignPick==='housing'||campaignPick==='ptit'){
+   link.searchParams.set('via',campaignPick==='ptit'?'campus':'housing')
+   if(['facebook','messenger','zalo'].includes(campaignNetwork))link.searchParams.set('channel',campaignNetwork)
+  }
+  url.value=link.href
+  status.textContent=''
+ }
+ pick.onchange=network.onchange=update
+ update()
+ kit.querySelector('button').onclick=async()=>{
+  try{await navigator.clipboard.writeText(url.value);status.textContent='Đã sao chép'}
+  catch{url.focus();url.select();status.textContent='Chọn Sao chép trên thiết bị.'}
+ }
+}
 function channelControls(){
+ campaignControls()
  const box=view.querySelector('.chReport')
  if(!box)return
  const stage=box.querySelector('#rmStagePicker')
@@ -649,8 +704,9 @@ function trafficPanel(compact){
  const device='<p id="deviceStatus" role="status"></p><button type="button" id="deviceExclude">Loại trừ trình duyệt này</button>'
  const history=card('Lịch sử lượt mở trước khi đổi cách đếm','<p><b>'+totalOld(old)+' lượt trong kỳ</b> · '+totalOld(archive)+' lượt còn lưu trong tối đa 60 ngày.</p><p>Mỗi lần tải lại từng được tính riêng và có thể gồm lượt nội bộ. Không cộng vào phiên mới.</p>'+(legacy.length?'<details><summary>Xem tất cả ngày còn lưu</summary>'+table(legacyHead,legacy)+'</details>':'<p>Không có lượt cũ trong dữ liệu trả về. Có thể đối chiếu với bản sao báo cáo trước đây.</p>'))
  const channel=channelReport(t.insights)
- exportRows.push(...channel.csv)
- return history+summary+info+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ const campaign=campaignReport(t.insights,D.usage?.campaigns)
+ exportRows.push(...channel.csv,...campaign.csv)
+ return history+summary+info+campaign.html+channel.html+guestInsights(t.insights)+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
  card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
  card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
  card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')

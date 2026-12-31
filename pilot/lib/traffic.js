@@ -34,6 +34,17 @@ const size=13
 function shift(a,k,n){a[k]=(a[k]||0)+n}
 // Source attribution only for new sessions with journey measurements.
 const channels=new Set(['facebook','zalo','messenger','instagram','tiktok','google','youtube','threads','email','qr','campus','friends','housing','other','unknown'])
+const campaigns=new Set(['vietnext','student_hub','housing','ptit'])
+export function registrationCampaign(b){
+ return b?.v2===true&&b.guest===true&&!b.login&&!b.internal&&typeof b.visit==='string'&&/^[a-f0-9]{32}$/.test(b.visit)&&campaigns.has(b.camp)?b.camp:undefined
+}
+function campaignContribution(a,v,n){
+ if(!v.guest||v.login||!campaigns.has(v.camp))return
+ const k='camp_'+v.camp+'_'
+ shift(a,k+(v.joined?'joined':'left'),n)
+ if(v.start||v.joined)shift(a,k+'starts',n)
+ shift(a,k+'ms',v.j[0]*n)
+}
 function channelContribution(a,v,n){
  if(!channels.has(v.src)||v.login)return
  const key='ch_'+v.src+'_'
@@ -44,6 +55,7 @@ function channelContribution(a,v,n){
 }
 function contribution(a,v,n){
  channelContribution(a,v,n)
+ campaignContribution(a,v,n)
  const [ms,mask,last]=v.j
  const group=v.joined?'joined':v.login?'login':'guest'
  shift(a,group,n)
@@ -73,6 +85,10 @@ export function trafficReport(state,s,now=Date.now()){
  // Recompute pending on read, without changing stored counters or requiring a cron.
  for(const v of Object.values(state.visits||{})){
   if(!v.j||v.joined||v.login||now-v.seen>=1800000||now-v.at>=23*3600000||!dates.has(day(v.at)))continue
+  if(v.guest&&campaigns.has(v.camp)){
+   campaignContribution(insights,v,-1)
+   shift(insights,'camp_'+v.camp+'_pending',1)
+  }
   if(channels.has(v.src)){
    channelContribution(insights,v,-1)
    shift(insights,'ch_'+v.src+'_pending',1)
@@ -99,7 +115,7 @@ function sessionTally(state,b,now,joined,visits){
    return true
   }
   state.sessionSince??=now
-  v=visits[b.visit]={v2:true,at:now,src:channels.has(b.src)?b.src:undefined,guest:joined||b.guest===true,mobile:b.mobile===true,
+  v=visits[b.visit]={v2:true,at:now,camp:registrationCampaign(b),src:channels.has(b.src)?b.src:undefined,guest:joined||b.guest===true,mobile:b.mobile===true,
    gap:buckets.includes(b.gap)?b.gap:'unknown',clicks:0,opens:0}
  }
  const r=series[day(v.at)]??={sessions:0,guests:0,first:0,today:0,week:0,month:0,unknown:0,mobile:0,clicks:0,engaged:0,starts:0,joined:0,logins:0,opens:0,internal:0}
