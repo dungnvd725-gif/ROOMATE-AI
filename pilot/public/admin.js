@@ -484,7 +484,18 @@ async function load(q=query,auto=false,target=D?.previewAdmin||''){
  if(D&&JSON.stringify(D.rights)!==JSON.stringify(data.rights)){
    dlg.close();dlg.replaceChildren();exportRows=[];search='';state='';queue=freshQueue()
  }
- D=data;setPreviewBar();rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
+ D=data
+ if(location.hostname==='roommatematch-hanoi.vercel.app'){
+  try{
+   localStorage.setItem('rm:internal','1')
+   const last=JSON.parse(localStorage.getItem('rm:traffic-session:v2'))
+   if(last?.v2&&Date.now()-last.at<86400000&&localStorage.getItem('rm:analytics-consent:v3')==='yes'){
+    fetch('/api/pilot',{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'traffic',visit:last.visit,v2:true,internal:true})}).then(r=>{if(r.ok&&JSON.parse(localStorage.getItem('rm:traffic-session:v2'))?.visit===last.visit)localStorage.removeItem('rm:traffic-session:v2')}).catch(()=>{})
+   }
+   localStorage.removeItem('rm:traffic-last:v2')
+  }catch{}
+ }
+ setPreviewBar();rolesButton.hidden=!Array.isArray(D.admins);query=q;receivedAt=performance.now()
  period.value=String(q.period||0);
  const s=D.s;
  start.min=end.min=[s.launch,adminDate(s.now-59*86400000)].sort().pop();
@@ -509,19 +520,42 @@ symbols.push('M3 3v18h18M7 16v-4m5 4V6m5 10V9')
 function trafficPanel(compact){
  const t=D.traffic
  if(!Array.isArray(t?.rows))return card('Lượt truy cập','<p>Chưa tải được thống kê. Hãy thử Làm mới.</p>')
- const rows=t.rows.filter(r=>r.opens)
- if(!rows.length)return card('Lượt truy cập','<p>Chưa có lượt mở đồng ý thống kê trong kỳ. Số đăng ký thực tế nằm ở Tổng quan.</p>')
- const sum=k=>rows.reduce((a,r)=>a+r[k],0)
- const opens=sum('opens'), guests=sum('guests'), starts=sum('starts'), joined=sum('joined'), clicks=sum('clicks')
- const summary=tiles([['Lượt mở trang',opens,sum('mobile')+' trên màn hình nhỏ'],['Khách chưa đăng ký',guests-joined,'Lượt mở chưa tạo tài khoản'],['Khách đã đăng ký',joined,'Lượt mở có tạo tài khoản'],['Tỷ lệ đăng ký',pct(joined,guests),'Trên '+guests+' lượt mở của khách']])
- const info='<p class="hint">Chỉ tính lượt mở đồng ý thống kê từ '+time(t.since)+'. Tải lại trang tính lượt mới. Một người có thể mở nhiều lần.</p>'
- if(compact)return '<button class="trafficLink" data-tab="7">Lượt truy cập và đăng ký ›</button>'+summary+info
- const head=['Ngày mở','Lượt mở','Khách','Đã đăng nhập','Mở đăng ký','Đăng ký xong','Chưa đăng ký','Tỷ lệ','Lượt bấm','Có tương tác','Màn hình nhỏ']
- const daily=rows.map(r=>[dt(r.date),r.opens,r.guests,r.opens-r.guests,r.starts,r.joined,r.guests-r.joined,pct(r.joined,r.guests),r.clicks,r.engaged,r.mobile])
- exportRows=[head,...daily,['Tổng kỳ',opens,guests,opens-guests,starts,joined,guests-joined,pct(joined,guests),clicks,sum('engaged'),sum('mobile')]]
- return summary+info+'<div class="grid">'+card('Từ truy cập đến đăng ký',bars([['Khách mở trang',guests],['Mở mẫu đăng ký',starts],['Tạo tài khoản thành công',joined]])+'<p>'+ (starts-joined)+' lượt mở mẫu chưa hoàn tất. Tỷ lệ hoàn tất '+pct(joined,starts)+'.</p>')+
- card('Tương tác',table(['Chỉ số','Trong kỳ'],[['Bấm nút và liên kết',clicks],['Lượt mở có bấm',sum('engaged')],['Số lần bấm / lượt mở',(clicks/opens).toLocaleString('vi-VN',{maximumFractionDigits:1})],['Đã đăng nhập khi mở',opens-guests],['Màn hình đến 760 px',pct(sum('mobile'),opens)]]))+'</div>'+
- card('Theo ngày có dữ liệu',table(head,daily.reverse())+'<p>Khách là lượt mở khi chưa đăng nhập. Đăng ký được tính theo ngày mở trang, khi máy chủ tạo tài khoản thành công trong cùng lượt. Khách đăng nhập tài khoản cũ vẫn thuộc nhóm chưa tạo tài khoản mới. Lượt bấm đo thao tác trong trang, không đo lượt nhấp quảng cáo bên ngoài.</p><p>Không gồm lượt từ chối thống kê. Có thể thiếu lượt khi đóng trang nhanh hoặc mất mạng. Tổng quan hiển thị số tài khoản thực tế theo ngày đăng ký.</p>')
+ const old=t.rows.filter(r=>r.opens)
+ const rows=(t.sessions||[]).filter(r=>r.sessions||r.internal)
+ const sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0)
+ const n=sum('sessions'),g=sum('guests'),back=sum('today')+sum('week')+sum('month')
+ const summary=tiles([['Phiên truy cập',n,sum('opens')+' lượt mở · '+sum('mobile')+' phiên màn hình nhỏ'],['Chưa đăng nhập lúc đầu',g,(n-g)+' phiên đã đăng nhập'],['Phiên khách quay lại',back,'Đã ghé trong 30 ngày'],['Đăng ký trong phiên',sum('joined'),g?pct(sum('joined'),g)+' trên số phiên khách':'Chưa có phiên khách']])
+ const info='<p class="hint">Chỉ tính phiên đồng ý thống kê'+(t.sessionSince?' từ '+time(t.sessionSince):'')+'. Một người có thể có nhiều phiên. Lượt cũ được báo cáo riêng.</p>'
+ if(compact)return '<button class="trafficLink" data-tab="7">Chi tiết lượt truy cập</button>'+summary+info
+ const head=['Ngày bắt đầu','Phiên','Lượt mở','Khách','Đã đăng nhập','Chưa thấy trong 30 ngày','Dưới 24 giờ','1 đến dưới 7 ngày','7 đến dưới 30 ngày','Không rõ','Đăng nhập lại','Mở đăng ký','Đăng ký xong','Tỷ lệ đăng ký','Có bấm','Lượt bấm','Màn hình nhỏ','Đã loại']
+ const values=r=>[r.sessions,r.opens,r.guests,r.sessions-r.guests,r.first,r.today,r.week,r.month,r.unknown,r.logins,r.starts,r.joined,pct(r.joined,r.guests),r.engaged,r.clicks,r.mobile,r.internal]
+ const daily=rows.map(r=>[dt(r.date),...values(r)]).reverse()
+ const totals=Object.fromEntries(Object.keys(rows[0]||{}).filter(k=>k!=='date').map(k=>[k,sum(k)]))
+ const legacyHead=['Ngày mở','Lượt mở cũ','Chưa đăng nhập','Đã đăng nhập','Mở đăng ký','Đăng ký xong','Lượt bấm','Có bấm','Màn hình nhỏ']
+ const legacy=old.map(r=>[dt(r.date),r.opens,r.guests,r.opens-r.guests,r.starts,r.joined,r.clicks,r.engaged,r.mobile]).reverse()
+ exportRows=[head,...daily,...(rows.length?[['Tổng kỳ',...values(totals)]]:[]),...(old.length?[['Lượt mở cũ, chưa lọc nội bộ'],legacyHead,...legacy]:[])]
+ const device='<p id="deviceStatus" role="status"></p><button type="button" id="deviceExclude">Loại trừ trình duyệt này</button>'
+ return summary+info+'<div class="grid">'+card('Lần ghé trước của khách',bars([['Chưa thấy trong 30 ngày',sum('first')],['Dưới 24 giờ',sum('today')],['1 đến dưới 7 ngày',sum('week')],['7 đến dưới 30 ngày',sum('month')],['Chưa xác định',sum('unknown')]])+'<p>So với lần hoạt động trước trên cùng trình duyệt. Đổi thiết bị, xóa dữ liệu hoặc mở riêng tư có thể khiến khách cũ trông như mới.</p>')+
+ card('Kết quả của phiên khách',bars([['Tạo tài khoản',sum('joined')],['Vào tài khoản đã có',sum('logins')],['Chưa đăng nhập hay đăng ký',g-sum('joined')-sum('logins')]])+'<p>'+sum('starts')+' phiên mở biểu mẫu đăng ký. Dùng Tổng quan để xem số tài khoản thực tế.</p>')+'</div>'+
+ card('Lượt nội bộ',device+'<p>'+sum('internal')+' phiên đã được rút khỏi thống kê trong kỳ. Lượt bị chặn ngay từ đầu không gửi dữ liệu. Thiết lập áp dụng cả sau đăng xuất, riêng cho từng trình duyệt.</p>')+
+ card('Chi tiết theo ngày', (daily.length?table(head,daily):'<p>Chưa có phiên theo cách đo mới trong kỳ.</p>')+'<p>Phiên tính theo ngày bắt đầu ở Việt Nam. Tải lại trang trong 30 phút được gộp nếu trình duyệt cho phép lưu. Phiên kết thúc sau 30 phút không hoạt động hoặc tối đa 23 giờ. Số liệu có thể thiếu khi mất mạng và không xác minh được danh tính khách ẩn danh.</p>')+
+ (old.length?'<details><summary>Lịch sử theo cách đếm cũ · '+old.reduce((a,r)=>a+r.opens,0)+' lượt mở</summary><p>Mỗi lần tải trang được tính riêng. Có thể gồm lượt nội bộ và lượt lặp. Không cộng vào phiên mới.</p>'+table(legacyHead,legacy)+'</details>':'')
+}
+function deviceControls(){
+ const status=document.querySelector('#deviceStatus'),btn=document.querySelector('#deviceExclude')
+ if(!btn)return
+ try{
+  const excluded=localStorage.getItem('rm:internal')==='1'
+  status.textContent=excluded?'Trình duyệt này đang được loại trừ.':'Chưa lưu loại trừ trên trình duyệt này.'
+  btn.hidden=excluded
+  btn.onclick=()=>{
+   try{
+    localStorage.setItem('rm:internal','1')
+    localStorage.removeItem('rm:traffic-last:v2')
+    deviceControls()
+   }catch{status.textContent='Không lưu được tùy chọn trên thiết bị này.'}
+  }
+ }catch{btn.hidden=true;status.textContent='Trình duyệt không cho phép lưu tùy chọn.'}
 }
 titles.push('Tăng trưởng')
 symbols.push('M3 18L9 11L13 15L21 5M14 5H21V12')
@@ -1538,6 +1572,7 @@ function render(){
  if(tab===8){growthPanel(note)}else if(tab===7){
  exportRows=[['Chưa có dữ liệu truy cập trong kỳ']]
  view.innerHTML=trafficPanel(false)
+ deviceControls()
  }else if(tab===0){
  const wasOpen=!!view.querySelector('.qbDetails[open]')
  const rooms=D.usage.rooms

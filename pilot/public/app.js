@@ -3798,7 +3798,7 @@ async function request(action, data = {}, navigation, initial=false) {
   draftKey=d.draftKey;profileVersion=d.profileVersion;
   if(d.me&&profileSteps(d.me).complete)$('.pfTip')?.remove()
   canManage = d.admin===true;
-  analyticsAdmin(canManage);
+  analyticsAdmin(canManage,!!d.me,["google","keyLogin","login"].includes(action));
   if(action==="invite")analyticsEvent(d.people?.find(p=>p.id===data.to)?.received?"accepted":"invite");
   else if(action==="room")analyticsEvent(data.remove?"roomRemoved":"room");
   else if(["join","google","keyLogin","login","update","message","house","agreement","agree"].includes(action))analyticsEvent(action);
@@ -4619,7 +4619,7 @@ async function start() {
   mountHomie();
   configPromise.then(config=>{
     if (googleReady && new URLSearchParams(location.search).get("admin-login")==="1") {history.replaceState(null,"","/");open(loginForm());}
-    analyticsInit(config?.analytics,canManage);
+    analyticsInit(config?.analytics,canManage,!!me);
     if(analyticsAvailable())siteEnd();
   });
 }
