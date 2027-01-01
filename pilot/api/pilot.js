@@ -258,6 +258,33 @@ function rosterTag(rows,me,token,now){
  }
  return hash(JSON.stringify(parts));
 }
+// Counts belong to the invitation's send day in Vietnam. Older invites have no marker.
+function openingResult(sender,recipient,result,now){
+ const entry=sender.activity?.[recipient.id]
+ const day=entry?.introDay
+ if(!day)return
+ const row=entry.days?.[day]?.intro?.[entry.introKey]
+ if(row){
+   row[result]++
+   if(result==='accepted'||result==='declined'){
+     const wait=now-entry.started
+     if(Number.isFinite(wait)&&wait>=0){
+       row.timed++;row.ms+=wait
+       if(wait<=86400000)row.fast++
+     }
+   }
+ }
+ delete entry.introDay;delete entry.introKey
+}
+function openingSent(entry,now){
+ const day=new Date(now+25200000).toISOString().slice(0,10)
+ const bucket=entry.days[day].intro??={}
+ const key=entry.opening??5
+ const row=bucket[key]??={sent:0,accepted:0,declined:0,closed:0,fast:0,timed:0,ms:0}
+ row.sent++
+ entry.introDay=day;entry.introKey=key
+}
+
 export async function run(req, res, path) {
   const archivePath=path+".reports.json";
   res.setHeader("Cache-Control", "private, no-store");
@@ -1015,6 +1042,9 @@ export async function run(req, res, path) {
             if (desired !== saved)
               me.saved = desired ? [...me.saved, u.id] : me.saved.filter(x => x !== u.id);
           } else if (action === "block") {
+            if(me.sent.includes(u.id)!==u.sent.includes(me.id)){
+              openingResult(me,u,'closed',now);openingResult(u,me,'closed',now)
+            }
             me.blocked.push(u.id);
             if (owner.notes) delete owner.notes[peer.id];
             if(owner.duos)delete owner.duos[peer.id];
@@ -1036,9 +1066,13 @@ export async function run(req, res, path) {
             }
             const first=!accepting&&!me.sent.includes(u.id)
             invite(me,u,now);
-            if(first)me.activity[u.id].opening=b.opening??null
+            if(first){
+              me.activity[u.id].opening=b.opening??null
+              openingSent(me.activity[u.id],now)
+            }else if(accepting)openingResult(u,me,'accepted',now)
             if(accepting&&u.activity?.[me.id])delete u.activity[me.id].opening
           } else if (action === "withdraw") {
+            openingResult(me,u,'closed',now);openingResult(u,me,'closed',now)
             if(me.activity?.[u.id])delete me.activity[u.id].opening
             if(u.activity?.[me.id])delete u.activity[me.id].opening
             if(me.sent.includes(u.id)) track(me,u,u.sent.includes(me.id)?"ended":"withdrawals",now);
@@ -1049,7 +1083,10 @@ export async function run(req, res, path) {
           } else if (action === "decline") {
             check(!me.sent.includes(u.id));
             if(u.activity?.[me.id])delete u.activity[me.id].opening
-            if(u.sent.includes(me.id)) track(u,me,"declines",now);
+            if(u.sent.includes(me.id)){
+              openingResult(u,me,'declined',now)
+              track(u,me,"declines",now)
+            }
             u.sent = u.sent.filter((x) => x !== me.id);
           } else if (action === "message") {
             check(
@@ -1117,10 +1154,28 @@ export async function run(req, res, path) {
         }
         if (!me) return res.json({});
         const visibleUsers=users.filter(u=>visible(u,me));
+        if(action==='read'&&b.pairRooms){
+          const peer=visibleUsers.find(u=>u.id===b.pairRooms&&me.sent.includes(u.id)&&u.sent.includes(me.id))
+          check(peer,"Bạn cần có kết nối đang hoạt động.",403)
+          const limit=(1+Math.min(me.p.budget,peer.p.budget))*500000
+          check(Number.isSafeInteger(limit)&&limit>0,"Cần có ngân sách của cả hai.")
+          const choices=[]
+          for(const u of visibleUsers){
+            const r=u.room
+            if(u===peer||!r||r.slots<2||!Number.isInteger(r.slots)||!visible(u,peer)||u.p.extra?.hidden)continue
+            const area=Number(me.p.area===r.area)+Number(peer.p.area===r.area)
+            if(!area||r.price>limit||!Number.isInteger(r.price)||r.price<0)continue
+            choices.push({id:u.id,name:u.p.name,area:r.area,slots:r.slots,price:r.price,size:r.size,version:r.version,areaMatches:area})
+          }
+          choices.sort((a,b)=>Number(!a.price)-Number(!b.price)||b.areaMatches-a.areaMatches||a.price-b.price||b.slots-a.slots||a.id.localeCompare(b.id))
+          const start=Number.isSafeInteger(b.start)&&b.start>=0?b.start:0
+          return res.json({limit,total:choices.length,choices:choices.slice(start,start+5)})
+        }
+
         const baseTag=b.pagedPhotos===true?rosterTag(visibleUsers,me,token,now):undefined;
         const syncTag=query?hash(baseTag+JSON.stringify(query)):baseTag;
         if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
-        const {rows:pageRows,meta}=discovery(visibleUsers,me,query,action==="read"?undefined:b.to);
+        const {rows:pageRows,meta}=discovery(visibleUsers,me,query,action==="read"?(typeof b.roomTarget==="string"?b.roomTarget:undefined):b.to);
         // Evaluate only visible candidates, after the unchanged-response shortcut.
         const paired=new Map()
         if(!me.inviteLimited&&!me.p.extra?.hidden&&me.demand?.state==='looking'&&me.demand.at<=now&&now-me.demand.at<1209600000){

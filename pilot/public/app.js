@@ -3432,7 +3432,7 @@ function room(id,rules=false){
  (n.version?'<small>Phiên bản '+n.version+(n.at?' ngày '+new Date(n.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'')+'</small><p class="paper">'+esc(n.text)+'</p>'+(!n.mine?action('nestAgree','Đồng ý với bản '+n.version,'primary'):''):'')+
  (suggestions.length?'<div class="fitBox"><b>Hai bạn có lựa chọn khác nhau</b><p>Thêm câu hỏi vào bản nháp để cùng thống nhất trước khi gửi.</p>'+suggestions.map(q=>btn('nestQuestion','+ '+esc(q.topic),'outline',q.id)).join('')+'</div>':'')+
  '<form id="agreement"><h3>'+(n.version?'Đề xuất thay đổi':'Cùng viết bản đầu tiên')+'</h3><p>Chọn chủ đề để thêm câu gợi ý rồi sửa theo cách của hai bạn.</p><div class="nestTopics">'+themes.map(([t],i)=>btn("nestInsert","+ "+t,"",i)).join('')+'</div><label>Nội dung<textarea name="text" rows="7" required maxlength="1800" placeholder="Hai đứa mình thống nhất…">'+esc(drafts.get(key)??n.text??'')+'</textarea></label><small>Nháp giữ khi chuyển mục trong trang này. Gửi sẽ thay bản hiện tại và tính là bạn đồng ý. Người kia cần xác nhận lại.</small><button class="primary">Gửi đề xuất</button></form>'
- open(head+(rules==='ledger'?ledgerView(p):rules?terms:(n.livingTogether?statusPanel+board:action('movePlan49','So sánh chi phí và ngày dọn vào','outline')+viewSteps(p,n,action)+statusPanel+board))+tail,false)
+ open(head+(rules==='ledger'?ledgerView(p):rules?terms:(n.livingTogether?statusPanel+board:pairSearchButton(p)+action('movePlan49','So sánh chi phí và ngày dọn vào','outline')+viewSteps(p,n,action)+statusPanel+board))+tail,false)
  const sel=modal.querySelector('#stillHere')
  if(sel){
   modal.querySelector('#whyEnd').value='4'
@@ -3892,7 +3892,57 @@ function queueComposerCheck(){
 }
 window.visualViewport?.addEventListener('resize',queueComposerCheck)
 window.addEventListener('resize',queueComposerCheck)
-function planViewing(id){
+function pairSearchButton(p,compact=false){
+ return p.note?.livingTogether||p.note?.moved?'':btn('findPairRooms',compact?'Tìm phòng':'Tìm phòng cho hai người','outline',p.id)
+}
+async function findPairRooms(id,start=0){
+ const peer=threads().find(x=>x.id===id)
+ if(!peer||!me||paused||hiddenByAdmin)return
+ const owner=draftKey
+ open('<section class="pkPlan" id="pairBrowse"><h2>Phòng cho hai người</h2><p role="status">Đang kiểm tra chỗ trống…</p></section>',false)
+ const root=modal.querySelector('#pairBrowse')
+ try{
+  const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},signal:deadline(12000),body:JSON.stringify({action:'read',pairRooms:id,start})})
+  const d=await res.json()
+  if(!root.isConnected||!modal.open||owner!==draftKey)return
+  if(!res.ok||!Array.isArray(d.choices))throw Error(d.error||'Không tải được danh sách phòng.')
+  const rows=d.choices
+  const card=(r,i)=>'<article class="fitBox"><small>'+esc(fields.area[1][r.area])+' · '+r.slots+' chỗ'+(r.size?' · '+Number(r.size)+' m²':'')+'</small><h3>'+(r.price?vnd(r.price)+' / người':'Cần hỏi giá')+'</h3><p>'+esc(r.name)+' · '+(r.areaMatches===2?'Đúng khu cả hai chọn':'Đúng khu một người chọn')+'</p>'+
+    (r.price?'<p>Hai người <b>'+vnd(r.price*2)+'/tháng</b></p>':'')+
+    '<div class="rmActions">'+btn('pairListing','Xem phòng','outline',i)+btn('pairDate','Soạn lời hẹn','primary',i)+'</div></article>'
+  root.innerHTML='<h2>Bạn và '+esc(peer.name)+'</h2><p>Tối đa '+vnd(d.limit)+'/người mỗi tháng · Chưa tính phí và cọc.</p><small>Ưu tiên khu vực hai bạn chọn. Hỏi lại giá và chỗ trống trước khi hẹn.</small>'+
+   (rows.length?'<h3>'+d.total+' tin còn từ hai chỗ</h3>'+rows.map(card).join(''):'<p>'+(start?'Danh sách đã thay đổi.':'Chưa có tin phù hợp. Hãy cùng xem lại khu vực và ngân sách.')+'</p>')+
+   '<div class="rmActions">'+(start?btn('pairPrev','Trang trước'):'')+(start+rows.length<d.total?btn('pairNext','Trang sau'):'')+btn('movePlan49','Tính chi phí','outline',id)+'</div>'
+  root.querySelectorAll('article.fitBox').forEach(el=>{el.style.margin='4px 0';el.style.padding='16px'})
+  root.onclick=async e=>{
+   const b=e.target.closest('[data-a]')
+   if(!b||b.dataset.a==='movePlan49')return
+   e.stopPropagation()
+   const a=b.dataset.a
+   if(a==='pairPrev'||a==='pairNext')return findPairRooms(id,Math.max(0,start+(a==='pairPrev'?-5:5)))
+   const r=rows[Number(b.dataset.id)]
+   if(!r||owner!==draftKey||!threads().some(x=>x.id===id))return
+   if(a==='pairListing'){
+    b.disabled=true
+    try{
+     await request('read',{roomTarget:r.id})
+     if(!root.isConnected||!modal.open||owner!==draftKey)return
+     const p=people.find(x=>x.id===r.id)
+     if(!p?.room||p.room.version!==r.version)return note('Tin phòng đã thay đổi. Hãy tìm lại.')
+     return roomTour(r.id)
+    }catch(err){note(err.message)}finally{b.disabled=false}
+   }
+   if(a==='pairDate'){
+    modal.close();activePeer=id;page='inbox';render()
+    planViewing(id,r)
+   }
+  }
+ }catch(err){
+  if(root.isConnected&&modal.open)root.innerHTML='<h2>Phòng cho hai người</h2><p>'+esc(err.message)+'</p>'+btn('findPairRooms','Thử lại','outline',id)
+ }
+}
+
+function planViewing(id,listing=null){
  const person=threads().find(x=>x.id===id),input=$('#chat textarea')
  if(!person||id!==activePeer||input?.form.dataset.peer!==id||paused||hiddenByAdmin)return
  const original=input.value
@@ -3909,13 +3959,20 @@ function planViewing(id){
  '<small>Bạn có thể sửa trước khi gửi. Tin nhắn chưa xác nhận lịch.</small>'+
  (person.note?.appointment?.when>Date.now()+clockOffset?btn('notices','Xem lịch trong Thông báo'):btn('offerSlot','Gửi đề xuất lịch riêng','outline',id)+'<small>Chỉ chia sẻ giờ chính và điểm hẹn. Lịch có hiệu lực khi cả hai đồng ý.</small>')+'</section>',false)
  const box=modal.querySelector('.pkPlan'),date=box.querySelector('#pkDate'),hour=box.querySelector('#pkHour')
- date.value=new Date(Date.now()+31*3600000).toISOString().slice(0,10)
+ date.value=new Date(Date.now()+clockOffset+31*3600000).toISOString().slice(0,10)
+ if(listing){
+  const summary=document.createElement('p')
+  summary.className='fitBox'
+  summary.textContent=fields.area[1][listing.area]+' · '+listing.name+' · '+(listing.price?vnd(listing.price*2)+' cho hai người, chưa gồm phí':'Cần hỏi giá')
+  box.querySelector('h2').after(summary)
+  if(listing.price)box.querySelector('[data-charge]').value=String(listing.price*2)
+ }
  function compose(){
    const when=Date.parse(date.value+'T'+hour.value+':00+07:00')
-   const valid=date.validity.valid&&hour.validity.valid&&Number.isFinite(when)&&when>Date.now()
+   const valid=date.validity.valid&&hour.validity.valid&&Number.isFinite(when)&&when>Date.now()+clockOffset
    const alt=box.querySelector('#pkAlt').value
    const altTime=Date.parse(date.value+'T'+alt+':00+07:00')
-   const badAlt=alt&&(!Number.isFinite(altTime)||altTime<=Date.now()||altTime===when)
+   const badAlt=alt&&(!Number.isFinite(altTime)||altTime<=Date.now()+clockOffset||altTime===when)
    const charges=[...box.querySelectorAll('[data-charge]')]
    const badMoney=charges.some(el=>!el.validity.valid||el.value!==''&&!Number.isSafeInteger(el.valueAsNumber))
    const [rent,fee,deposit]=charges.map(el=>el.value===''?null:el.valueAsNumber)
@@ -3926,7 +3983,7 @@ function planViewing(id){
    if(deposit!=null)details.push('cọc '+split(deposit))
    box.querySelector('#pkBudget').textContent=badMoney?'':rent!=null&&fee!=null?'Mỗi người khoảng '+split(rent+fee)+'/tháng'+(deposit!=null?' · Tháng đầu gồm cọc '+split(rent+fee+deposit):''):''
    const estimate=details.length&&!badMoney?' Nếu chia đôi thì mỗi người dự kiến trả '+details.join(', ')+'. Bạn thấy ổn không?':''
-   const line=valid&&!badAlt?'Bạn có tiện xem phòng lúc '+hour.value+(alt?' hoặc '+alt:'')+' ngày '+date.value.split('-').reverse().join('/')+' không? Mình gặp nhau ở '+box.querySelector('#pkWhere').value+' trước nhé.'+estimate:''
+   const line=valid&&!badAlt?(listing?'Phòng ở '+fields.area[1][listing.area]+' do '+listing.name+' đăng. ':'')+'Bạn có tiện xem phòng lúc '+hour.value+(alt?' hoặc '+alt:'')+' ngày '+date.value.split('-').reverse().join('/')+' không? Mình gặp nhau ở '+box.querySelector('#pkWhere').value+' trước nhé.'+estimate:''
 
    const draft=original+(original.trim()?' ':'')+line
    const preview=box.querySelector('#pkText')
@@ -3970,7 +4027,7 @@ function planViewing(id){
 function viewingPrompt(p){
  if(p.note?.appointment?.when>Date.now()+clockOffset&&!p.note.visited&&!p.note.livingTogether)return '<div class="pkMeet">'+btn('notices',p.note.appointment.accepted?'Xem lịch đã hẹn':'Xem đề xuất lịch')+'</div>'
  if(!p.messages.length||p.note?.planned||p.note?.bothPlanned||p.note?.visited||p.note?.bothVisited||p.note?.livingTogether||p.note?.moved||!p.messages.some(m=>m.to===p.id)||!p.messages.some(m=>m.to!==p.id))return ''
- return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn xem phòng','',p.id)+'</div>'
+ return '<div class="pkMeet'+(p.messages.at(-1)?.to===p.id?' mine':'')+'">'+btn('planViewing',icon('M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7')+' Soạn lời hẹn','',p.id)+'</div>'
 }
 
 const chatCache=new WeakMap()
@@ -4008,8 +4065,14 @@ function messages(p){
  }).join('')
  if(!append)el.innerHTML=html||'<div class="firstChat">'+portrait(p)+'<strong>'+esc(p.name)+'</strong>Hai bạn đã kết nối!'+btn('nextTogether','Gợi ý riêng cho hai bạn','duetFirst',p.id)+'</div>'
  else if(html)el.insertAdjacentHTML('beforeend',html)
- const prompt=viewingPrompt(p)
- if(prompt)el.insertAdjacentHTML('beforeend',prompt)
+ const meeting=viewingPrompt(p)
+ const find=p.note?.appointment?.when>Date.now()+clockOffset?'':pairSearchButton(p,true)
+ const prompt=find?'<div class="pkMeet" data-pair-tools>'+find+meeting.replace(/^<div[^>]*>|<\/div>$/g,'')+'</div>':meeting
+ if(prompt){
+  el.insertAdjacentHTML('beforeend',prompt)
+  const tools=el.querySelector('[data-pair-tools]')
+  if(tools){tools.style.gap='8px';tools.style.flexWrap='wrap'}
+ }
  const state={id:p.id,today,day,latest,rows:rows.map(({at,to,text})=>({at,to,text}))}
  chatCache.set(el,state)
  el.dataset.lastAt=String(latest)
@@ -4436,6 +4499,7 @@ document.onclick = async (e) => {
   if (!b) return;
   const a = b.dataset.a;
   if(a==='notices')return showNotices()
+  if(a==='findPairRooms')return findPairRooms(b.dataset.id)
   if(a==='movePlan49')return movePlan(b.dataset.id)
   if(a==='sendIntro')return sendIntro(b)
   if(a==='invite'){

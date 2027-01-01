@@ -1173,3 +1173,5 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .pairRow49 progress::-webkit-progress-bar{background:#e8f0ed}
 .pairRow49 progress::-webkit-progress-value{background:#08786c;border-radius:9px}
 .pairRow49 small{font-size:13px;color:#50665f}
+
+.introReport50 .pairRow49{margin:0;padding:16px 0}.introReport50 .pairRow49 small{line-height:1.55}.introReport50 .pairRow49 progress::-webkit-progress-value{background:#24689c}

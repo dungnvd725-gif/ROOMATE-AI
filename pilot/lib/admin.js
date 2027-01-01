@@ -182,6 +182,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
   const ops=focus.ops={outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
   const answerers=new Set(),visitReasons=Array(6).fill(0)
+  ops.intros=Array.from({length:6},()=>({sent:0,accepted:0,declined:0,closed:0,fast:0,timed:0,ms:0}))
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
 
@@ -247,6 +248,20 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   }
   const add=(a,b)=>{for(const k in b)a[k]=(a[k]||0)+b[k]};
   for(const u of users){
+    if(!staff(u)){
+      for(const [id,item] of Object.entries(u.activity||{})){
+        const peer=ids.get(id)
+        if(!peer||staff(peer))continue
+        for(const [day,metrics] of Object.entries(item.days||{})){
+          if(day<s.from||day>s.today||!metrics.intro)continue
+          for(const [key,row] of Object.entries(metrics.intro)){
+            if(!/^[0-5]$/.test(key))continue
+            const total=ops.intros[key]
+            for(const k of Object.keys(total))if(Number.isSafeInteger(row[k])&&row[k]>=0)total[k]+=row[k]
+          }
+        }
+      }
+    }
     if(u.lastSeen>0&&u.lastSeen<=now){
       if(now-u.lastSeen<300000)growth.recent[0]++;
       if(now-u.lastSeen<3600000)growth.recent[1]++;
