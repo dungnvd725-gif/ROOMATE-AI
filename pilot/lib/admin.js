@@ -180,6 +180,8 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
+  const ops=focus.ops={hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
+  const answerers=new Set(),visitReasons=Array(6).fill(0)
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
 
@@ -406,6 +408,31 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
       }
 
       if(!u.sent.includes(v.id)||!v.sent.includes(u.id)||u.adminHidden||v.adminHidden||u.paused||v.paused||u.locked||v.locked||u.blocked.includes(v.id)||v.blocked.includes(u.id))continue;
+      if(u.id<v.id&&!staff(u)&&!staff(v)){
+        const home=u.notes?.[v.id],slot=home?.appointment
+        const done=home?.residents?.length===2
+        const visited=home?.visited||[]
+        for(const member of [u,v]){
+          const answer=home?.visitAnswers?.[member.id]
+          if(visited.includes(member.id)&&answer&&answer.at<=now&&now-answer.at<30*86400000&&Number.isInteger(answer.choice)&&answer.choice>=0&&answer.choice<6){
+            answerers.add(member.id)
+            visitReasons[answer.choice]++
+          }
+        }
+        const start=u.activity?.[v.id]?.since||v.activity?.[u.id]?.since||0
+        const replied=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=start&&m.at<=now)
+        if(done)ops.living++
+        else if(visited.length===2)ops.deciding++
+        else if(visited.length||slot?.accepted&&slot.when+3600000<=now)ops.checkIn++
+        else if(slot?.when>now){
+          if(!slot.accepted)ops.pending++
+          else if(slot.when-now<=86400000)ops.soon++
+        }else if(!slot?.accepted&&!home?.planned?.length){
+          if(replied(u,v)&&replied(v,u))ops.ready++
+          else ops.hello++
+        }
+      }
+
       connected++;
       if(segment){
         mark('connected')
@@ -540,6 +567,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
     for(const a of u.audit||[]) audit.push({...a,to:u.id});
   }
+  if(answerers.size>=5)ops.reasons=visitReasons
   for(const bucket of [focus.all,...Object.values(focus.by)]){
     bucket.timing=bucket.timing.map(({values,missing})=>{
       values.sort((a,b)=>a-b)

@@ -799,6 +799,28 @@ function hnDetail(r,i){
  [['Cùng tìm phòng',r.seeking],['Đã có phòng',r.hosts],['Chỗ đã đăng',r.slots],['Chưa xác nhận gần đây',r.stale],['Ngân sách phổ biến',hnTop(r)],['Đã ở chung / đăng ký trong kỳ',r.moved+' / '+r.signups+' · '+pct(r.moved,r.signups)]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+
  '</dl><p>'+(gap>0?'Có thể thử mời thêm chủ phòng. Số người cùng tìm cao hơn số chỗ đăng '+gap+'.':r.slots?'Có thể giới thiệu các chỗ còn trống cho người cùng khu vực.':'Chưa đủ dữ liệu để gợi ý.')+'</p>'
 }
+function opsPanel(f,csv){
+ const o=f.ops
+ if(!o)return ''
+ const groups=[
+ ['Sắp xem trong 24 giờ',o.soon,'Kiểm tra hướng dẫn lưu lịch và nhắc hẹn.'],
+ ['Đang chờ đồng ý lịch',o.pending,'Rà soát bước phản hồi và đổi giờ hẹn.'],
+ ['Chờ xác nhận đã xem',o.checkIn,'Kiểm tra nhắc sau hẹn và lựa chọn hẹn lại.'],
+ ['Hai bên đã xem, chưa cùng xác nhận ở chung',o.deciding,'Xem phản hồi để tìm trở ngại trước khi dọn vào.'],
+ ['Đã trò chuyện hai chiều, chưa hẹn',o.ready,'Ưu tiên hướng dẫn đề xuất giờ xem phòng.'],
+ ['Chưa nhắn đủ hai chiều',o.hello,'Rà soát lời chào và gợi ý bắt chuyện.']]
+ const top=groups.filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1])[0]
+ csv.push(['Điều hành • cặp hiện tại'],...groups.map(([k,v])=>[k,v]),['Cùng xác nhận ở chung',o.living])
+ const labels=['Muốn bàn tiếp','Cần thời gian','Chi phí','Vị trí','Nếp sống','Khác']
+ const total=o.reasons?.reduce((a,b)=>a+b,0)
+ if(total)csv.push(['Phản hồi sau xem • 30 ngày'],...labels.map((s,i)=>[s,o.reasons[i]]))
+ return '<div class="rmPairDesk"><h3>Điều hành tăng trưởng</h3><p>Các cặp còn kết nối hiện tại · Không tính quản trị viên. Số liệu độc lập với khoảng ngày của báo cáo.</p>'+
+ '<div class="opsLead"><small>Đề xuất hôm nay</small><h4>'+(top?top[0]+' · '+top[1]+' cặp':'Chưa có cặp cần theo dõi')+'</h4>'+(top?top[2]:'Kiểm tra nguồn hồ sơ mới và cân đối cung cầu theo khu vực.')+'</div>'+
+ '<div class="opsGrid">'+groups.map(([k,v])=>'<div><b>'+v+'</b>'+k+'</div>').join('')+'</div><p><strong>'+o.living+' cặp cùng xác nhận ở chung</strong> · Mỗi cặp tính một lần. Ưu tiên nhóm đông nhất trong các bước cần theo dõi.</p>'+
+ '<h4>Phản hồi sau khi xem phòng · 30 ngày</h4>'+
+ (total?'<p>'+total+' phản hồi tự nguyện, mỗi người một câu trả lời cho mỗi cặp.</p>'+labels.map((s,i)=>'<div class="opsReason"><span>'+s+'</span><progress max="'+total+'" value="'+o.reasons[i]+'"></progress><b>'+o.reasons[i]+'</b></div>').join(''):'<p>Chỉ hiển thị phân bố khi có ít nhất 5 người phản hồi.</p>')+'</div>'
+}
+
 function marketPanel(rows,csv){
  const totals=rows.reduce((a,r)=>[a[0]+r.seeking,a[1]+r.slots,a[2]+r.stale],[0,0,0])
  const ranked=rows.map(r=>({...r,gap:r.seeking-r.slots})).filter(r=>r.slots||r.seeking).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap)||b.seeking-a.seeking)
@@ -817,7 +839,7 @@ function hnPanel(f,csv){
  const rows=f.districts.map((r,i)=>({...r,i})).sort((a,b)=>b.seeking-a.seeking||b.current-a.current||b.slots-a.slots||b.stale-a.stale)
  const first=rows[0]
  csv.push(['Hà Nội • nhu cầu xác nhận 14 ngày'],['Khu vực','Xác nhận','Cùng tìm','Có phòng','Chỗ đã đăng','Chưa xác nhận gần đây','Ngân sách phổ biến','Đăng ký trong kỳ','Đã ở chung','Tỷ lệ'],...rows.map(r=>[fields.area[1][r.i],r.current,r.seeking,r.hosts,r.slots,r.stale,hnTop(r),r.signups,r.moved,pct(r.moved,r.signups)]))
- return marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
+ return opsPanel(f,csv)+marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
  hnPoints.map(([x,y],i)=>{const r=f.districts[i],label=esc(fields.area[1][i])+' · '+r.seeking;return '<button type="button" data-hn="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(i===first.i)+'" data-live="'+!!r.seeking+'">'+r.seeking+'</button>'}).join('')+'</div><div><select aria-label="Khu vực Hà Nội">'+rows.map(r=>'<option value="'+r.i+'">'+esc(fields.area[1][r.i])+' · '+r.seeking+' cùng tìm</option>').join('')+'</select><div class="hnInfo" aria-live="polite">'+hnDetail(first,first.i)+'</div></div></div><p>Hồ sơ tính theo khu vực mong muốn, chỗ trống theo nơi đăng phòng. Chỉ xét hồ sơ hiển thị ngoài quản trị. Tỷ lệ ở chung tính riêng theo nhóm đăng ký trong kỳ, dựa trên xác nhận hai phía. Chênh lệch chỉ gợi ý hướng tiếp cận.</p></div>'
 }
 function bindHn(){

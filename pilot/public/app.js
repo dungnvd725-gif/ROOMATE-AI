@@ -3554,12 +3554,54 @@ const tabPaths={
 }
 const needLabels={looking:'Vẫn đang tìm bạn',found:'Đã tìm được bạn',rest:'Tạm ngừng tìm'}
 const meetingPlaces=['Quán cà phê gần phòng','Sảnh tòa nhà','Cổng trường']
+const visitOptions=['Muốn bàn tiếp chuyện ở chung','Cần thêm thời gian','Chi phí chưa phù hợp','Vị trí chưa thuận tiện','Nếp sống khác nhau','Lý do khác']
+function reviewCards(){
+ const rows=threads().filter(p=>p.note?.visited&&(!p.note.livingTogether||p.note.visitAnswer!=null))
+ if(!rows.length)return ''
+ return rows.map(p=>{
+  const choice=p.note.visitAnswer
+  return '<details data-review="'+p.id+'" data-version="'+p.note.rev+'" '+(choice==null?'open':'')+'><summary>Sau khi xem phòng · '+esc(p.name)+'</summary>'+
+   '<p>Điều gì ảnh hưởng đến quyết định của bạn?</p><small>Trả lời tùy chọn. Người kia không thấy lựa chọn của bạn. Nhóm dùng phản hồi để thống kê và cải thiện dịch vụ.</small>'+
+   '<label>Ý kiến của bạn<select aria-label="Ý kiến sau buổi xem phòng"><option value="">Chọn câu trả lời</option>'+visitOptions.map((t,i)=>'<option value="'+i+'" '+(choice===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+   btn('answerVisit',choice==null?'Lưu phản hồi':'Cập nhật phản hồi','',p.id)+(choice!=null?btn('eraseVisit','Xóa phản hồi','',p.id):'')+
+   (choice===0?btn('talk','Trao đổi bước tiếp theo','',p.id):'')+'</details>'
+ }).join('')
+}
+async function sendReview(b){
+ if(!me||paused||hiddenByAdmin||b.disabled)return
+ if(page==='edit')return note('Hãy lưu hồ sơ trước khi cập nhật.')
+ const box=b.closest('[data-review]'),choice=box.querySelector('select').value
+ const erase=b.dataset.a==='eraseVisit'
+ if(!erase&&!choice)return note('Bạn chưa chọn câu trả lời.')
+ if(erase&&!confirm('Xóa phản hồi của bạn và giữ xác nhận xem phòng?'))return
+ b.disabled=true
+ try{
+  await request('house',{op:'visitAnswer',rev:Number(box.dataset.version),to:box.dataset.review,choice:erase?null:Number(choice)})
+  render()
+  if(modal.open&&b.isConnected)showNotices()
+  note(erase?'Đã xóa phản hồi.':'Đã lưu phản hồi của bạn.')
+ }catch(e){note(e.message)}finally{b.disabled=false}
+}
+function mutualPicks(){
+ if(!me||me.extra?.hidden||needDue()||me.demand?.state!=='looking'||limited||paused||hiddenByAdmin)return []
+ return people.filter(p=>p.mutualFit>=80&&!p.sent&&!p.received&&!p.extra?.hidden).sort((a,b)=>b.mutualFit-a.mutualFit).slice(0,3)
+}
+function mutualCards(){
+ const picks=mutualPicks()
+ if(!picks.length)return ''
+ return '<details open><summary>Hợp nhau từ cả hai phía</summary><p>Cả hai đều đạt từ 80% theo tiêu chí của nhau. Bạn quyết định có gửi lời mời hay không.</p>'+
+ picks.map(p=>{
+  const reasons=[p.room?.area===me.area?'Có phòng trong khu bạn tìm':p.area===me.area?'Cùng khu vực':'',p.sleep!=null&&p.sleep===me.sleep?'Cùng giờ ngủ':'',p.budget===me.budget?'Cùng mức ngân sách':''].filter(Boolean)
+  return btn('detail','<span><strong>'+esc(p.name)+' · Từ '+p.mutualFit+'%</strong><br><small>'+esc(reasons.slice(0,2).join(' · ')||fields.area[1][p.area])+'</small></span>','',p.id)
+ }).join('')+'<small>Đây là mức chấp nhận thấp hơn giữa hai bên, khác với điểm tổng hợp. Gợi ý độc lập với bộ lọc đang mở.</small></details>'
+}
+
 function freshPicks(){
  if(!me||me.extra?.hidden||me.demand?.state!=='looking'||needDue()||paused||hiddenByAdmin)return ''
  const now=Date.now()+clockOffset,week=604800000
  const picks=[]
  for(const p of people){
-  if(p.id===me.id||p.sent||p.received||p.blocked||p.extra?.hidden||limitedFor(p))continue
+  if(p.mutualFit>=80||p.id===me.id||p.sent||p.received||p.blocked||p.extra?.hidden||limitedFor(p))continue
   const stamp=Math.max(p.postedAt||0,p.editedAt||0)
   if(!stamp||stamp>now||now-stamp>=week)continue
   const m=match(p)
@@ -3630,7 +3672,7 @@ function needDue(){
 }
 function showNotices(){
  if(!me||paused||hiddenByAdmin)return
- const items=noticeItems(),d=me.demand,picks=freshPicks()
+ const items=noticeItems(),d=me.demand,picks=reviewCards()+mutualCards()+freshPicks()
  const list=items.map(x=>x.slot?'<details open><summary>'+esc(x.name)+'</summary><p>'+esc(x.label)+'</p>'+
  (!x.slot.mine&&!x.slot.accepted?btn('slotAccept','Đồng ý lịch hẹn','primary',x.id):'')+
  (x.past?btn('seenViewing','Mình đã xem phòng','',x.id)+btn('missedViewing','Chưa gặp · Gỡ lịch cũ','',x.id):
@@ -3667,7 +3709,7 @@ function updateReturnPanel(){
  const el=$('.rmReturn')
  if(!el||!me||paused||hiddenByAdmin)return
  const items=noticeItems(),due=needDue(),saved=people.filter(p=>p.saved).length
- const label=items.length?'Thông báo ('+items.length+') · '+(items[0].slot?items[0].label.split(' · ').slice(0,2).join(' · '):items[0].label):due?'Xác nhận nhu cầu ở ghép':'Thông báo và gợi ý'
+ const label=items.length?'Thông báo ('+items.length+') · '+(items[0].slot?items[0].label.split(' · ').slice(0,2).join(' · '):items[0].label):due?'Xác nhận nhu cầu ở ghép':mutualPicks().length?mutualPicks().length+' gợi ý hợp nhau từ hai phía':'Thông báo và gợi ý'
  const state=JSON.stringify([label,saved,due])
  if(el.dataset.state===state)return
  el.dataset.state=state;el.hidden=false
@@ -4311,6 +4353,7 @@ document.onclick = async (e) => {
   if (!b) return;
   const a = b.dataset.a;
   if(a==='notices')return showNotices()
+  if(a==='answerVisit'||a==='eraseVisit')return sendReview(b)
   if(['seenViewing','missedViewing','saveViewing'].includes(a))return followViewing(b)
   if(['slotCancel','slotAccept','setNeed'].includes(a))return changeNotice(b)
   if(a==='findAfterQuiz'){

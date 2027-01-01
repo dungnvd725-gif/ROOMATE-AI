@@ -1149,3 +1149,15 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .mkBars i{height:7px;border-radius:4px;background:#00796b}
 .mkBars i+i{background:#5379b9}
 @media(max-width:600px){.mkBalance button[data-market]{grid-template-columns:1fr auto;gap:6px}.mkBars{grid-area:2/1/3/3}.mkTotals span{font-size:12px}}
+
+.rmPairDesk{padding:clamp(14px,2vw,26px);border:1px solid #d6e6e2;border-radius:20px;background:#fff;margin:24px 0}
+.rmPairDesk .opsLead{background:#07483f;color:#fff;border-radius:15px;padding:18px;line-height:1.5}
+.rmPairDesk .opsLead small{color:#9de7d1;font-weight:700}
+.rmPairDesk .opsLead h4{font-size:1.15rem;margin:5px 0;color:white}
+.opsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.opsGrid div{padding:15px;border-radius:12px;background:#eff7f4;color:#204942;line-height:1.45;font-size:14px}
+.opsGrid b{display:block;font-size:24px}
+.opsReason{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 3em;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.opsReason progress{width:100%;accent-color:#08766b;height:12px}
+.opsReason b{text-align:right}
+@media(max-width:700px){.opsGrid{grid-template-columns:repeat(2,1fr)}.opsGrid div{padding:10px;font-size:13px}.opsReason{grid-template-columns:105px 1fr 2em}}

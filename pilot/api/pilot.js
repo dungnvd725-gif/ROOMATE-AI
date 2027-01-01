@@ -248,7 +248,7 @@ function rosterTag(rows,me,token,now){
  const parts=[token,me.id,!!me.paused,!!me.adminHidden,!!me.inviteLimited,me.profileVersion];
  for(const u of rows){
   const outgoing=sent.has(u.id),incoming=u.sent.includes(me.id);
-  parts.push(u.id,u.profileVersion,u.profileEditedAt,u.room?.version,
+  parts.push(u.id,!!u.inviteLimited,u.profileVersion,u.profileEditedAt,u.room?.version,
     Number(outgoing)+2*Number(incoming)+4*Number(saved.has(u.id)));
   if(!outgoing||!incoming)continue;
   const n=me.id<u.id?me.notes?.[u.id]:u.notes?.[me.id];
@@ -920,7 +920,16 @@ export async function run(req, res, path) {
               const today=new Date(now+25200000).toISOString().slice(0,10);
               const validDay=d=>typeof d==="string"&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
               const ledger=space.ledger??=[];
-              if(b.op==="stay"){
+              if(b.op==="visitAnswer"){
+                check(space.visited?.includes(me.id),"Hãy xác nhận đã xem phòng trước.")
+                if(b.choice===null){
+                  if(space.visitAnswers)delete space.visitAnswers[me.id]
+                }else{
+                  check(Number.isInteger(b.choice)&&b.choice>=0&&b.choice<6,"Chọn một ý kiến hợp lệ.")
+                  space.visitAnswers??={}
+                  space.visitAnswers[me.id]={choice:b.choice,at:now}
+                }
+              }else if(b.op==="stay"){
                 saveStay(space,me.id,u.id,b,now,check);
               }else if(b.op==="appointment"){
                 const slot=space.appointment
@@ -954,6 +963,7 @@ export async function run(req, res, path) {
                   if(!b.value)delete space.appointment
                   else check(space.appointment.accepted,"Hãy xác nhận lịch cụ thể trong Thông báo.")
                 }
+                if(b.stage==='visited'&&!b.value&&space.visitAnswers)delete space.visitAnswers[me.id]
                 space[b.stage]=list;
                 const key=b.stage==='planned'?'plannedAt':'visitedAt';
                 if(list.length!==2)delete space[key];
@@ -1099,6 +1109,28 @@ export async function run(req, res, path) {
         const syncTag=query?hash(baseTag+JSON.stringify(query)):baseTag;
         if(action==="read"&&syncTag&&b.syncTag===syncTag)return res.json({unchanged:true,draftKey:hash("draft:"+me.id)});
         const {rows:pageRows,meta}=discovery(visibleUsers,me,query,action==="read"?undefined:b.to);
+        // Evaluate only visible candidates, after the unchanged-response shortcut.
+        const paired=new Map()
+        if(!me.inviteLimited&&!me.p.extra?.hidden&&me.demand?.state==='looking'&&me.demand.at<=now&&now-me.demand.at<1209600000){
+          const candidates=[]
+          const outgoing=new Set(me.sent)
+          for(const u of visibleUsers){
+            if(outgoing.has(u.id)||u.sent.includes(me.id)||u.inviteLimited||u.p.extra?.hidden)continue
+            const a=fullScore(me.p,u.p)
+            if(!a.eligible||!a.canInvite||!(a.score>=80))continue
+            const fit=Math.min(a.you_accept,a.other_accept)
+            if(!(fit>=80))continue
+            const local=(u.room?.area??u.p.area)===me.p.area
+            const room=local&&me.p.extra?.housing==='seeking'&&!!u.room
+            candidates.push({u,fit,rank:a.score+fit/10+(room?6:local?3:0)})
+          }
+          const included=new Set(pageRows)
+          for(const {u,fit} of candidates.sort((a,b)=>b.rank-a.rank||b.fit-a.fit||a.u.id.localeCompare(b.u.id)).slice(0,3)){
+            paired.set(u,fit)
+            if(!included.has(u))pageRows.push(u)
+          }
+        }
+
         const people=pageRows.map((u) => {
             const sent = me.sent.includes(u.id),
               received = u.sent.includes(me.id);
@@ -1117,7 +1149,7 @@ export async function run(req, res, path) {
                 : null;
             const note = n
               ? {
-                  appointment:n.appointment?{when:n.appointment.when,place:n.appointment.place,mine:n.appointment.by===me.id,accepted:n.appointment.accepted}:undefined,
+                  visitAnswer:n.visitAnswers?.[me.id]?.choice,appointment:n.appointment?{when:n.appointment.when,place:n.appointment.place,mine:n.appointment.by===me.id,accepted:n.appointment.accepted}:undefined,
                   stay:stayView(n,me.id,u.id,now),version: n.version, rev:n.rev||0, tasks:n.tasks||[], ledger:n.ledger||[], at:n.at,
                   planned:!!n.planned?.includes(me.id),bothPlanned:n.planned?.length===2,
                   visited:!!n.visited?.includes(me.id),bothVisited:n.visited?.length===2,
@@ -1129,7 +1161,7 @@ export async function run(req, res, path) {
             return {
               ...u.p,
               ...(b.pagedPhotos===true&&u.p.photo?{photo:true}:{}),
-              room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
+              mutualFit:paired.get(u),room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
               note, duo:sent&&received?duoView(me,u,now):undefined,
               saved: !!me.saved?.includes(u.id),
               id: u.id,
