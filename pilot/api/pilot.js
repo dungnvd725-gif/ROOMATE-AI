@@ -355,7 +355,17 @@ function state55(t,rooms,now){
  if(t.state==='accepted'&&t.when+7*tourDay55<now)return 'past'
  return t.state
 }
-async function market55(path,me,users,now){
+function channel56(t,users,state,now){
+ if(!['waiting','accepted','visited'].includes(state)||now>t.when+7*tourDay55||t.silenced)return false
+ const h=users.find(u=>hostKey55(u)===t.host),g=users.find(u=>guestKey55(u)===t.guest)
+ return !!(h&&g&&![h,g].some(u=>u.locked||u.adminHidden||u.inviteLimited)&&!h.blocked.includes(g.id)&&!g.blocked.includes(h.id))
+}
+function result56(t){
+ if(t.hostChoice==='rent'&&t.guestChoice==='rent')return 'rented'
+ if(t.hostChoice==='pass'||t.guestChoice==='pass')return 'passed'
+ return t.hostChoice||t.guestChoice?'single':'unknown'
+}
+async function market55(path,me,users,now,thread){
  const rooms=liveRooms55((await partnerStore(path)).rows,users,now)
  const host=me&&hostKey55(me),guest=me&&guestKey55(me)
  const list=rooms.map(r=>({
@@ -365,7 +375,9 @@ async function market55(path,me,users,now){
  }))
  const visits=me?(await visitStore55(path,now)).rows.filter(t=>t.host===host||t.guest===guest).map(t=>{
   const state=state55(t,rooms,now),incoming=t.host===host
-  return {code:t.code,name:t.name,area:t.area,when:t.when,party:t.party,incoming,state,rev:t.rev,
+  const chat=channel56(t,users,state,now),log=t.chat||[],seen=incoming?t.hostRead:t.guestRead
+  const messages=chat&&thread===t.code?log.map(m=>({mine:m.host===incoming,at:m.at,text:m.text})):undefined
+  return {chat,messages,unread:chat?log.slice(seen||0).filter(m=>m.host!==incoming).length:0,choice:incoming?t.hostChoice:t.guestChoice,outcome:result56(t),code:t.code,name:t.name,area:t.area,when:t.when,party:t.party,incoming,state,rev:t.rev,
    place:['accepted','visited'].includes(state)?t.place:undefined,marked:!!(incoming?t.hostSeen:t.guestSeen)}
  }):[]
  return {list,visits,logged:!!me,hostOnly:!!me?.hostOnly,now}
@@ -393,7 +405,28 @@ async function changeVisit55(path,me,users,b,now){
   check(t&&(t.guest===guest||t.host===host),'Không có quyền xử lý lịch.',403)
   const incoming=t.host===host,state=state55(t,rooms,now)
   check(t.rev===b.rev,'Lịch đã cập nhật, hãy làm mới.',409)
-  if(b.op==='seen'){
+  if(['message','read','mute'].includes(b.op)){
+   check(channel56(t,users,state,now),'Cuộc trò chuyện đã đóng.',403)
+   const log=t.chat??=[]
+   if(b.op==='mute'){t.silenced=true;delete t.chat}
+   else{
+    if(b.op==='message'){
+     check(typeof b.text==='string'&&b.text.trim()&&b.text.length<=320&&!/[\u0000-\u0008\u000b-\u001f\u202a-\u202e]/u.test(b.text),'Tin nhắn cần từ 1 đến 320 ký tự.')
+     check(log.length===b.count,'Có tin mới. Hãy tải lại trước khi gửi.',409)
+     check(log.length<60&&log.filter(m=>m.host===incoming&&now-m.at<60000).length<8,'Tối đa 8 tin mỗi phút và 60 tin mỗi lịch.',429)
+     log.push({host:incoming,at:now,text:b.text.trim()})
+    }
+    const key=incoming?'hostRead':'guestRead'
+    if(b.op==='read'&&(t[key]||0)===log.length)return
+    t[key]=log.length
+   }
+  }else if(b.op==='rent'||b.op==='pass'){
+   check(state==='visited'&&now>=t.when,'Cần cả hai bên xác nhận đã xem.',409)
+   t[incoming?'hostChoice':'guestChoice']=b.op
+   t[incoming?'hostChoiceAt':'guestChoiceAt']=now
+  }else if(b.op==='seen'){
+   check(!(incoming?t.hostSeen:t.guestSeen),'Bạn đã xác nhận.',409)
+
    check(state==='accepted'&&now>=t.when,'Chỉ xác nhận sau giờ hẹn.',409)
    t[incoming?'hostSeen':'guestSeen']=true
    if(t.hostSeen&&t.guestSeen)t.state='visited'
@@ -409,13 +442,21 @@ async function changeVisit55(path,me,users,b,now){
     }else t.state='declined'
    }
   }
-  t.rev++
+  if(!['message','read','mute'].includes(b.op))t.rev++
  }
  await store.save(list)
 }
 async function control55(path,users,now,rows){
- const rooms=liveRooms55(rows,users,now),stats={live:rooms.length,direct:rooms.filter(x=>x.host).length,slots:rooms.reduce((s,x)=>s+x.slots,0),pending:rows.filter(x=>x.pending).length,waiting:0,accepted:0,visited:0,total:0,declined:0,cancelled:0,past:0,stale:0,expired:0}
+ const rooms=liveRooms55(rows,users,now),stats={lease:{rented:0,passed:0,single:0,unknown:0,mature:0,week:0},live:rooms.length,direct:rooms.filter(x=>x.host).length,slots:rooms.reduce((s,x)=>s+x.slots,0),pending:rows.filter(x=>x.pending).length,waiting:0,accepted:0,visited:0,total:0,declined:0,cancelled:0,past:0,stale:0,expired:0}
  for(const t of (await visitStore55(path,now)).rows){
+  if(t.state==='visited'&&t.when<=now){
+   const k=result56(t)
+   stats.lease[k]++
+   if(t.when<=now-7*tourDay55){
+    stats.lease.mature++
+    if(k==='rented'&&Math.max(t.hostChoiceAt,t.guestChoiceAt)<=t.when+7*tourDay55)stats.lease.week++
+   }
+  }
   if(t.at<now-30*tourDay55)continue
   stats.total++;stats[state55(t,rooms,now)]++
  }
@@ -688,7 +729,7 @@ export async function run(req, res, path) {
       const roster=await readRoster(path)
       const member=roster.find(x=>x.session===token&&x.expire>now)
       check(!member?.locked,'Tài khoản đã bị khóa.',403)
-      return res.json(await market55(path,member,roster,now))
+      return res.json(await market55(path,member,roster,now,b.code))
     }
     if(action==="avatarPage"){
       check(typeof b.viewer==="string"&&b.viewer.length<=128&&
@@ -1016,7 +1057,7 @@ export async function run(req, res, path) {
         if(action==='roomVisit'){
           check(me.p&&req.headers.origin,'Vui lòng đăng nhập.',403)
           await changeVisit55(path,me,users,b,now)
-          const data=await market55(path,me,users,now)
+          const data=await market55(path,me,users,now,b.code)
           return ()=>res.json(data)
         }
         if(action==='hostDesk'){

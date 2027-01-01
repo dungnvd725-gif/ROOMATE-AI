@@ -2259,6 +2259,17 @@ function renderReports(){
  reset.onclick=()=>{queue=freshQueue();sync();input.focus()}
  sync()
 }
+function leaseRows56(l){
+ if(!l)return []
+ const total=l.rented+l.passed+l.single+l.unknown
+ return [['Theo ngày hẹn · 30 ngày','Đã xem','Đã thuê','Một bên xác nhận','Không thuê','Chưa trả lời','Tỷ lệ thuê'],['Lịch xem',total,l.rented,l.single,l.passed,l.unknown,total?pct(l.rented,total):'—'],['Thuê trong 7 ngày','Đủ 7 ngày','Thuê trong hạn','Tỷ lệ'],['Lịch xem',l.mature,l.week,l.mature?pct(l.week,l.mature):'—']]
+}
+function lease56(l){
+ if(!l)return ''
+ const [,row,,week]=leaseRows56(l)
+ const groups=[['Đã thuê',l.rented],['Một bên xác nhận thuê',l.single],['Có bên báo không thuê',l.passed],['Chưa trả lời',l.unknown]]
+ return '<section class="lease56"><h3>Từ xem phòng đến thuê phòng</h3><div><strong>'+row[6]+'</strong><span>'+l.rented+' / '+row[1]+' lịch đã xem có hai bên xác nhận thuê</span></div>'+groups.map(([label,n])=>'<div><span>'+label+'</span><b>'+n+'</b></div><progress max="'+(row[1]||1)+'" value="'+n+'" aria-label="'+label+'"></progress>').join('')+'<div><b>Thuê trong 7 ngày</b><b>'+week[3]+'</b></div><p>'+l.week+' / '+l.mature+' lịch đã đủ 7 ngày theo dõi.</p><small>Tính theo ngày hẹn trong 30 ngày qua. Mỗi lịch cần hai bên xác nhận đã xem. Chỉ tính thuê khi cả hai cùng xác nhận. Mốc 7 ngày dùng thời điểm xác nhận cuối cùng. Một phòng có thể có nhiều lịch. Đây là kết quả tự khai.</small></section>'
+}
 function overview55(d){
  const x=d.roomControl
  if(!x)return d.roomControl===null?'<p>Chưa tải được lịch xem phòng. Hãy làm mới.</p>':''
@@ -2276,7 +2287,7 @@ function overview55(d){
   ['Thu ròng tháng này',fees?money(net):'—',fees?'Còn thu '+money(due):'Chưa tải sổ phí']
  ]
  const stages=[['Đã gửi',x.total],['Chờ phản hồi',x.waiting],['Đã nhận lịch',x.accepted],['Hai bên đã xem',x.visited],['Từ chối',x.declined],['Đã hủy',x.cancelled],['Hết hạn hoặc tin đổi',x.stale+x.expired+x.past]]
- return '<section class="center55"><div class="head55"><h2>Điều hành RoommateMatch</h2><button data-tab="7">Quản lý nguồn phòng</button></div><div class="kpi55">'+stats.map(([k,n,t])=>'<article><small>'+k+'</small><b>'+n+'</b><span>'+t+'</span></article>').join('')+'</div><div class="head55"><h3>Lịch xem trực tiếp · 30 ngày</h3><b>'+rate+' xác nhận đã xem</b></div><div class="stages55">'+stages.map(([k,n])=>'<div><b>'+n+'</b><span>'+k+'</span></div>').join('')+'</div><p>Hiện có '+x.pending+' tin chờ duyệt và '+flagged+' tin có phản hồi cần kiểm tra.</p><small>Ảnh chụp hiện tại, độc lập với bộ lọc ngày. Tỷ lệ tính trên tất cả yêu cầu gửi trong 30 ngày, gồm cả lịch chưa đến hạn. Lịch đã xem cần cả hai bên xác nhận, không tính là ở chung. Chỉ tính các cặp còn kết nối.</small></section>'
+ return '<section class="center55"><div class="head55"><h2>Điều hành RoommateMatch</h2><button data-tab="7">Quản lý nguồn phòng</button></div><div class="kpi55">'+stats.map(([k,n,t])=>'<article><small>'+k+'</small><b>'+n+'</b><span>'+t+'</span></article>').join('')+'</div><div class="head55"><h3>Lịch xem trực tiếp · 30 ngày</h3><b>'+rate+' xác nhận đã xem</b></div><div class="stages55">'+stages.map(([k,n])=>'<div><b>'+n+'</b><span>'+k+'</span></div>').join('')+'</div><p>Hiện có '+x.pending+' tin chờ duyệt và '+flagged+' tin có phản hồi cần kiểm tra.</p><small>Ảnh chụp hiện tại, độc lập với bộ lọc ngày. Tỷ lệ tính trên tất cả yêu cầu gửi trong 30 ngày, gồm cả lịch chưa đến hạn. Lịch đã xem cần cả hai bên xác nhận, không tính là ở chung. Chỉ tính các cặp còn kết nối.</small>'+lease56(x.lease)+'</section>'
 }
 
 function render(){
@@ -2332,7 +2343,7 @@ function render(){
  view.innerHTML=overview55(D)+printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
  view.querySelector('.qbFour')?.insertAdjacentHTML('afterend',actionPanel())
  view.querySelectorAll('[data-tab]').forEach(btn=>{if(!available.includes(+btn.dataset.tab))btn.remove()})
- exportRows=[...(D.roomControl?[['Lịch trực tiếp trong 30 ngày','Tổng gửi','Chờ','Đã nhận','Đã xem'],['Yêu cầu',D.roomControl.total,D.roomControl.waiting,D.roomControl.accepted,D.roomControl.visited]]:[]),...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
+ exportRows=[...leaseRows56(D.roomControl?.lease),...(D.roomControl?[['Lịch trực tiếp trong 30 ngày','Tổng gửi','Chờ','Đã nhận','Đã xem'],['Yêu cầu',D.roomControl.total,D.roomControl.waiting,D.roomControl.accepted,D.roomControl.visited]]:[]),...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
  $('#search').value=search;$('#state').value=state;

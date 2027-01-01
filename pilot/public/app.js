@@ -320,7 +320,7 @@ function browse55(){
  const root=$('#market55')
  const style=document.createElement('style')
  style.textContent="#market55{max-width:1100px;padding:18px 18px 110px;margin:auto;color:#123c37;box-sizing:border-box}\n#market55 *{box-sizing:border-box;min-width:0}\n#market55 .lead55{background:linear-gradient(120deg,#073e37,#106656);padding:clamp(20px,4vw,44px);border-radius:24px;color:white}\n#market55 .lead55 small{color:#a5efcf;font-weight:700;font-size:12px}\n#market55 .lead55 h1{color:white;letter-spacing:-.035em;font-size:clamp(27px,5vw,42px);margin:12px 0}\n#market55 .lead55 p{color:#e6fff7;max-width:560px;margin:0}\n#market55 .line55{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}\n#market55 .filters55,#market55 .rooms55{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}\n#market55 .filters55{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px}\n#market55 label{font-weight:600;font-size:14px;display:block}\n#market55 select,#market55 input:not([type=checkbox]){font:inherit;font-size:16px;font-weight:450;background:white;border:1px solid #c1d7d1;color:#163e38;border-radius:12px;min-height:46px;padding:8px;width:100%;display:block;margin:5px 0}\n#market55 input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#086253;display:inline}\n#market55 article{padding:17px 18px 8px;background:#fff;border-radius:19px;border:1px solid #d2e4df;box-shadow:0 5px 18px #083f3507;overflow-wrap:anywhere}\n#market55 article>.line55:first-child{margin:0 0 10px;justify-content:space-between;color:#07574f}\n#market55 article h3{font-size:21px;line-height:1.3;margin:8px 0}\n#market55 article>strong{font-size:17px;color:#086457}\n#market55 p{font-size:15px;line-height:1.55}\n#market55 button{min-height:44px;font-size:14px;padding:10px 15px}\n#market55 .badge55{background:#e3f6ef;padding:6px 10px;border-radius:10px;color:#075647;font-weight:650}\n#market55 summary{font-size:14px;cursor:pointer;font-weight:650;padding:10px 0}\n#market55 .slot55{padding:10px 0}\n#market55 [hidden]{display:none!important}\n#market55 [role=status]:empty{display:none}\n#market55 [role=status]{background:#fff6e4;padding:12px;border-radius:12px;color:#67420a}\n@media(max-width:720px){#market55 .filters55{grid-template-columns:1fr 1fr;align-items:end}#market55{padding:12px 12px 100px}#market55 .line55{gap:7px}#market55 button{padding:9px 12px}}\n"
- main.append(style)
+ style.textContent+="#market55 .alerts56:not(:empty),#market55 .calendar56{display:grid;gap:6px;background:#edf7f3;padding:14px;border-radius:15px;margin:12px 0;color:#0b534a;font-size:14px}\n#market55 .thread56{border-top:1px solid #dfebe7;padding-bottom:14px}\n#market55 .thread56>.line55{justify-content:space-between}\n#market55 .chat56{max-height:295px;overflow:auto;display:flex;flex-direction:column;gap:12px;margin-bottom:14px;overscroll-behavior:contain}\n#market55 .chat56 div{flex:none;align-self:flex-start;border-radius:16px 16px 16px 4px;padding:10px 13px;background:#eef3f2;max-width:90%;font-size:15px;white-space:pre-wrap}\n#market55 .chat56 .mine56{background:#075a50;color:white;align-self:flex-end;border-radius:16px 16px 4px 16px}\n#market55 .chat56 small{display:block;font-size:11px;color:inherit;opacity:.85;margin-top:4px}\n#market55 .compose56{display:block;width:100%;padding:12px;border-radius:14px;font:inherit;font-size:16px;line-height:1.45;border:1px solid #abcac2;resize:vertical}\n#market55 [data-market=mute]{display:block;margin-top:10px;color:#8f3725;background:transparent;border:0}\n";main.append(style)
  let data,busy=false
  const current=()=>root.isConnected&&owner===draftKey&&location.hash==='#tim-phong'
  const button=(op,title,i='',primary=false)=>'<button type="button" data-market="'+op+'" data-index="'+i+'" class="'+(primary?'primary':'outline')+'">'+title+'</button>'
@@ -338,12 +338,92 @@ function browse55(){
    '<div class="line55">'+(r.own?btn('hostDesk','Quản lý tin này','outline'):!data.logged?btn('login',r.direct?'Đăng nhập để hẹn xem':'Đăng nhập để xem nguồn','primary'):r.direct&&data.hostOnly?'<small>Tài khoản dành cho chủ trọ</small>':r.direct&&end<=timeNow()+1800000?'<small>Tin sắp hết hạn</small>':r.direct?button('ask','Hẹn xem với chủ trọ',i,true):'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Liên hệ qua tin gốc</a>')+'</div>'+
    '<div class="slot55" hidden><label>Ngày xem<input type="date" min="'+day(timeNow())+'" max="'+day(end-1)+'" value="'+day(Math.min(end-1,timeNow()+86400000))+'"></label><label>Giờ Hà Nội<input type="time" min="07:00" max="20:59" value="17:30"></label><label>Số người ở<select>'+options(r.slots>1?[[1,'1 người'],[2,'2 người']]:[[1,'1 người']],roomFilters55.party)+'</select></label><p>Hẹn trước giờ tin hết hạn lúc '+when(end)+'. Chủ trọ nhận giờ hẹn, số người và mã lịch. Theo dõi phản hồi ở Lịch xem.</p>'+button('send','Gửi yêu cầu',i,true)+'</div></article>'
  }
+ let active56=''
+ const drafts56=Object.create(null)
+ root.addEventListener('input',e=>{if(e.target.matches('.compose56'))drafts56[active56]=e.target.value})
+ function remind56(t){
+  const left=t.when-timeNow()
+  if(t.state!=='accepted')return ''
+  if(left<=0)return t.marked?'':'Đã đến giờ · Xác nhận sau khi xem'
+  if(left>86400000)return ''
+  const m=Math.ceil(left/60000)
+  return m<=60?'Còn '+m+' phút':'Trong 24 giờ tới'
+ }
+ function alerts56(){
+  const soon=data.visits.filter(t=>remind56(t)).sort((a,b)=>a.when-b.when)
+  const n=data.visits.reduce((a,t)=>a+(t.unread||0),0)
+  return (n?'<b>'+n+' tin mới trong lịch xem</b>':'')+(soon.length?'<strong>'+remind56(soon[0])+'</strong>'+esc(soon[0].name)+' · '+when(soon[0].when):'')
+ }
+ function tools56(t,i){
+  let html=''
+  if(t.state==='accepted'&&t.when>timeNow())html+='<div class="calendar56">'+(remind56(t)?'<b>'+remind56(t)+'</b>':'')+button('ics','Thêm vào lịch',i)+'<small>Mở tệp để bật nhắc giờ. Nếu hủy hẹn, hãy xóa sự kiện trên máy.</small></div>'
+  if(t.state==='visited'){
+   const label={rented:'Hai bên xác nhận đã thuê',passed:'Có bên không thuê',single:'Một bên xác nhận thuê',unknown:'Bạn đã thuê phòng này chưa?'}
+   html+='<div class="calendar56"><b>'+label[t.outcome||'unknown']+'</b><small>Kết quả của bạn · '+(t.choice==='rent'?'Đã thuê':t.choice==='pass'?'Không thuê':'Chưa trả lời')+'</small><div class="line55">'+button('rent','Đã thuê',i,t.choice==='rent')+button('pass','Không thuê',i,t.choice==='pass')+'</div></div>'
+  }
+  if(!t.chat)return html
+  if(active56!==t.code||!t.messages)return html+'<div class="line55">'+button('read',(t.incoming?'Nhắn người xem':'Nhắn chủ trọ')+(t.unread?' · '+t.unread+' mới':''),i,true)+'</div>'
+  return html+'<section class="thread56"><div class="line55"><b>'+(t.incoming?'Người xem phòng':'Chủ trọ')+'</b>'+button('close','Thu gọn',i)+'</div><div class="chat56" role="log">'+(t.messages.map(m=>'<div class="'+(m.mine?'mine56':'other56')+'">'+esc(m.text)+'<small>'+when(m.at)+'</small></div>').join('')||'<small>Hỏi về chi phí, chỗ để xe hoặc điểm hẹn.</small>')+'</div><label>Tin nhắn<textarea class="compose56" rows="2" maxlength="320" placeholder="Nhập tin nhắn…">'+esc(drafts56[t.code]||'')+'</textarea></label><div class="line55">'+button('message','Gửi',i,true)+button('read','Tải tin mới',i)+'</div><small>Chỉ hai bên xem được. Tránh gửi giấy tờ hoặc chuyển cọc trước khi xem. Nhắn tối đa 60 tin trong mỗi lịch, đến 7 ngày sau giờ hẹn nếu lịch còn hiệu lực.</small>'+button('mute','Đóng và xóa trò chuyện',i)+'</section>'
+ }
+ function handle56(t,op,card){
+  if(op==='ics'){
+   const left=t.when-timeNow()
+   if(left<=0)return note('Đã đến giờ xem.')
+   const stamp=n=>new Date(n).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
+   const alarm=[1440,60,10].filter(m=>left>m*60000)
+   if(!alarm.length)alarm.push(0)
+   const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RoommateMatch//Tour//VI','BEGIN:VEVENT','UID:'+t.code+'@roommatematch-hanoi.vercel.app','DTSTAMP:'+stamp(timeNow()),'DTSTART:'+stamp(t.when),'DURATION:PT1H','SUMMARY:Xem phòng · RoommateMatch','DESCRIPTION:Mở Lịch xem trên RoommateMatch để xem điểm hẹn.',...alarm.flatMap(m=>['BEGIN:VALARM','TRIGGER:-PT'+m+'M','ACTION:DISPLAY','DESCRIPTION:Sắp đến giờ xem phòng','END:VALARM']),'END:VEVENT','END:VCALENDAR','']
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+   a.download='RoommateMatch-'+t.code.slice(-6)+'.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   return
+  }
+  if(op==='close'){active56='';return paint()}
+  if(op==='mute'&&!confirm('Xóa tin nhắn của cả hai và đóng trò chuyện cho lịch này? Lịch xem vẫn được giữ.'))return
+  if(['rent','pass'].includes(op)){
+   if(t.choice===op)return
+   if(!confirm('Xác nhận '+(op==='rent'?'đã thuê':'không thuê')+' phòng '+t.name+'? Hai bên sẽ thấy kết quả.'))return
+  }
+  if(op==='message'&&!drafts56[t.code]?.trim())return card.querySelector('textarea').focus()
+  active56=['message','read'].includes(op)?t.code:''
+  return run({action:'roomVisit',op,code:t.code,rev:t.rev,...(op==='message'?{text:drafts56[t.code],count:t.messages.length}:{})},op==='read'?'':op==='message'?'Đã gửi tin nhắn.':'Đã cập nhật.')
+ }
+ let fetching56=false
+ const watcher56=setInterval(async()=>{
+  if(!current()){clearInterval(watcher56);return}
+  if(document.hidden||!data||busy)return
+  const el=root.querySelector('.alerts56')
+  if(el&&el.innerHTML!==alerts56())el.innerHTML=alerts56()
+  const thread=active56,previous=data,box=root.querySelector('.chat56')
+  if(!thread||!box||fetching56||tab55!=='visits')return
+  fetching56=true
+  try{
+   const response=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'roomMarket',code:thread}),signal:deadline(12000)})
+   if(!response.ok)return
+   const fresh=await response.json()
+   if(!current()||busy||data!==previous||active56!==thread||!box.isConnected)return
+   const updated=fresh.visits.find(v=>v.code===thread),before=data.visits.find(v=>v.code===thread)
+   if(!updated?.chat||updated.rev!==before.rev){
+    data=fresh;data.offset=fresh.now-Date.now();active56='';paint('Trạng thái lịch vừa thay đổi.');return
+   }
+   if(updated.messages?.length>before.messages.length){
+    const follow=box.scrollHeight-box.scrollTop-box.clientHeight<45
+    for(const m of updated.messages.slice(before.messages.length))box.insertAdjacentHTML('beforeend','<div class="'+(m.mine?'mine56':'other56')+'">'+esc(m.text)+'<small>'+when(m.at)+'</small></div>')
+    box.querySelector(':scope > small')?.remove()
+    if(follow)box.scrollTop=box.scrollHeight
+    Object.assign(before,updated)
+    el.innerHTML=alerts56()
+    box.closest('section').querySelector('[data-market=read]').textContent='Đánh dấu đã đọc'
+   }
+  }catch{}finally{fetching56=false}
+ },30000)
+
  function visitCard(t,i){
   const incoming=t.incoming,open=t.state==='waiting',booked=t.state==='accepted',future=t.when>timeNow()
   return '<article><div class="line55"><small>'+ (incoming?'Lịch nhận':'Lịch gửi')+' · '+esc(t.code.slice(-6).toUpperCase())+'</small><small class="badge55">'+label[t.state]+'</small></div><h3>'+esc(t.name)+'</h3><strong>'+when(t.when)+'</strong><p>'+area(t)+' · '+t.party+' người ở</p>'+
    (t.place?'<p>Điểm gặp · <b>'+esc(t.place)+'</b></p>':'')+
    (open&&incoming?'<label>Điểm gặp công cộng<input maxlength="80" placeholder="Ví dụ Cổng chính PTIT Hà Đông"></label><small>Chỉ người gửi lịch thấy điểm hẹn. Không ghi địa chỉ nhà hoặc số điện thoại.</small>':'')+
-   '<div class="line55">'+(open&&incoming?button('accept','Đồng ý',i,true)+button('decline','Từ chối',i):open||booked&&future?button('cancel','Hủy lịch',i):booked?t.marked?'<small>Đã ghi nhận, chờ phía còn lại.</small>':button('seen','Xác nhận đã xem',i,true):'')+'</div></article>'
+   '<div class="line55">'+(open&&incoming?button('accept','Đồng ý',i,true)+button('decline','Từ chối',i):open||booked&&future?button('cancel','Hủy lịch',i):booked?t.marked?'<small>Đã ghi nhận, chờ phía còn lại.</small>':button('seen','Xác nhận đã xem',i,true):'')+'</div>'+tools56(t,i)+'</article>'
  }
  function paint(message=''){
   if(!current())return
@@ -354,10 +434,10 @@ function browse55(){
   const rows=data.list.filter(r=>(!f.area||r.area===Number(f.area))&&(!f.limit||r.price>0&&r.price<=Number(f.limit))&&r.slots>=Number(f.party)&&(!f.direct||r.direct)&&(!f.checked||r.checkedAt))
   const amount=r=>f.order==='total'?cost(r)??Infinity:r.price||Infinity
   rows.sort((a,b)=>(f.order==='area'?area(a).localeCompare(area(b),'vi'):amount(a)-amount(b))||a.name.localeCompare(b.name,'vi'))
-  const waiting=data.visits.filter(t=>t.incoming&&t.state==='waiting').length
-  root.innerHTML='<div class="lead55"><small>ROOMMATEMATCH　 /　 HÀ NỘI</small><h1>'+(visits?'Lịch xem phòng':'Tìm phòng tại Hà Nội')+'</h1><p>'+(visits?'Lịch theo giờ Việt Nam. Làm mới để nhận phản hồi.':'Tìm cho riêng bạn hoặc cho hai người. Bạn có thể hẹn xem trước khi có bạn ở ghép.')+'</p></div>'+
+  const waiting=data.visits.filter(t=>t.unread||t.incoming&&t.state==='waiting'||remind56(t)).length
+  root.innerHTML='<div class="lead55"><small>ROOMMATEMATCH　 /　 HÀ NỘI</small><h1>'+(visits?'Lịch xem phòng':'Tìm phòng tại Hà Nội')+'</h1><p>'+(visits?'Giờ Hà Nội · Mở từng lịch để nhắn tin và xác nhận kết quả.':'Tìm cho riêng bạn hoặc cho hai người. Bạn có thể hẹn xem trước khi có bạn ở ghép.')+'</p></div>'+
    '<div class="line55">'+(!data.hostOnly?button('rooms','Tìm phòng','',!visits):btn('hostDesk','Tin của tôi','outline'))+(data.logged?button('visits','Lịch xem'+(waiting?' ('+waiting+')':''),'',visits):btn('join','Tạo hồ sơ','outline'))+button('refresh','Làm mới')+'</div><p role="status">'+esc(message)+'</p>'+
-   (visits?'<div class="rooms55">'+(data.visits.map(visitCard).join('')||'<p>Bạn chưa có lịch xem phòng.</p>')+'</div><small>Chỉ hiển thị lịch trong 30 ngày kể từ giờ hẹn. Khi tin thay đổi hoặc hết hạn, hãy hẹn lại.</small>':
+   '<div class="alerts56" aria-live="polite">'+alerts56()+'</div>'+(visits?'<div class="rooms55">'+(data.visits.map(visitCard).join('')||'<p>Bạn chưa có lịch xem phòng.</p>')+'</div><small>Chỉ hiển thị lịch trong 30 ngày kể từ giờ hẹn. Khi tin thay đổi hoặc hết hạn, hãy hẹn lại.</small>':
     '<div class="filters55"><label>Khu vực<select name="area">'+options([['','Toàn Hà Nội'],...fields.area[1].map((v,i)=>[i,v])],f.area)+'</select></label><label>Giá thuê tối đa / người<select name="limit">'+options([['','Mọi mức giá'],...[1,1.5,2,2.5,3,4,5,7,10].map(n=>[n*1e6,vnd(n*1e6)])],f.limit)+'</select></label><label>Số chỗ tối thiểu<select name="party">'+options([[1,'1 chỗ'],[2,'2 chỗ']],f.party)+'</select></label><label>Sắp xếp<select name="order">'+options([['area','Khu vực'],['price','Giá thuê thấp nhất'],['total','Tổng chi phí thấp nhất']],f.order)+'</select></label></div>'+
     '<div class="line55"><label><input name="direct" type="checkbox" '+(f.direct?'checked':'')+'> Hẹn trực tiếp</label><label><input name="checked" type="checkbox" '+(f.checked?'checked':'')+'> Đã đối chiếu</label></div><div class="line55">'+button('apply','Áp dụng bộ lọc','',true)+button('reset','Đặt lại')+'</div>'+
     '<h2>'+rows.length+' tin phù hợp</h2><div class="rooms55">'+(rows.slice(0,take55).map(roomCard).join('')||'<p>'+(data.list.length?'Hãy thử mở rộng khu vực hoặc mức giá.':'Hiện chưa có tin còn chỗ. Bạn có thể quay lại sau hoặc tìm bạn cùng thuê.')+'</p>')+'</div>'+(rows.length>take55?button('more','Xem thêm phòng'):''))
@@ -372,10 +452,10 @@ function browse55(){
    const d=await response.json()
    if(!response.ok)throw Error(d.error||'Chưa tải được dữ liệu.')
    if(!current())return
-   data=d;data.offset=d.now-Date.now()
+   if(payload.op==='message')delete drafts56[payload.code];cached56=null;data=d;data.offset=d.now-Date.now()
    if(payload.action==='roomVisit')tab55='visits'
    paint(message)
-   if(payload.action==='roomVisit')scrollTo(0,0)
+   if(payload.code&&active56){const box=root.querySelector('.chat56');if(box){box.scrollTop=box.scrollHeight;box.scrollIntoView({block:'center'})}}else if(payload.action==='roomVisit')scrollTo(0,0)
   }catch(e){
    result.textContent=e.message
    result.scrollIntoView({block:'center'})
@@ -388,8 +468,8 @@ function browse55(){
   e.stopPropagation()
   if(busy)return
   const op=b.dataset.market,i=Number(b.dataset.index),card=b.closest('article')
-  if(op==='refresh')return run({action:'roomMarket'})
-  if(op==='rooms'||op==='visits'){tab55=op;return run({action:'roomMarket'})}
+  if(op==='refresh')return run({action:'roomMarket',code:active56})
+  if(op==='rooms'||op==='visits'){active56='';tab55=op;return run({action:'roomMarket'})}
   if(op==='apply'||op==='reset'){
    for(const el of root.querySelectorAll('[name]'))roomFilters55[el.name]=el.type==='checkbox'?op==='apply'&&el.checked:op==='apply'?el.value:el.options[0].value
    take55=8;return paint('Đã cập nhật kết quả.')
@@ -406,6 +486,7 @@ function browse55(){
    return run({action:'roomVisit',op:'ask',room:r.id,version:r.version,when,party:Number(slot.querySelector('select').value)},'Đã gửi lịch cho chủ trọ.')
   }
   const t=data.visits[i]
+  if(['message','read','ics','close','mute','rent','pass'].includes(op))return handle56(t,op,card)
   if(!confirm('Xác nhận thao tác “'+b.textContent+'” cho '+t.name+' lúc '+when(t.when)+'?'))return
   return run({action:'roomVisit',op,rev:t.rev,code:t.code,place:card.querySelector('input')?.value},'Đã cập nhật lịch xem.')
  }
@@ -2303,9 +2384,27 @@ function respond(text){
  thread.insertAdjacentHTML('beforeend','<p class="mine">'+esc(text)+'</p><div class="reply">'+answer+'</div>')
  thread.scrollTop=thread.scrollHeight
 }
+let cached56
+async function notice56(){
+ if(!me||location.hash==='#tim-phong'||!main||main.querySelector('.reminder56'))return
+ const user=me,owner=draftKey
+ try{
+  if(!cached56||cached56.user!==user||Date.now()-cached56.at>120000)cached56={user,at:Date.now(),p:fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'roomMarket'}),signal:deadline(9000)}).then(r=>r.ok?r.json():null)}
+  const d=await cached56.p
+  if(!d?.logged||me!==user||draftKey!==owner||main.querySelector('.reminder56')||location.hash==='#tim-phong'||!user.hostOnly&&page!=='discover')return
+  const lines=[],n=d.visits.reduce((s,t)=>s+(t.unread||0),0),wait=d.visits.filter(t=>t.state==='waiting'&&t.incoming).length
+  const next=d.visits.filter(t=>t.state==='accepted'&&t.when>d.now&&t.when<=d.now+86400000).sort((a,b)=>a.when-b.when)[0]
+  if(next)lines.push('Xem phòng lúc '+new Date(next.when).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}))
+  if(n)lines.push(n+' tin mới')
+  if(wait)lines.push(wait+' yêu cầu xem phòng')
+  if(lines.length)main.insertAdjacentHTML('afterbegin','<div class="reminder56 wrap" style="padding:12px 18px">'+btn('calendar55',lines.join(' · '),'outline')+'</div>')
+ }catch{}
+}
+
 function render() {
+ if(me&&!me.hostOnly&&page==='discover')queueMicrotask(notice56)
  if(location.hash==='#tim-phong')return browse55()
- if(me?.hostOnly)return hostHome54()
+ if(me?.hostOnly){hostHome54();notice56();return}
  analyticsScreen(me?page:"home")
  siteEnd()
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
