@@ -302,6 +302,14 @@ async function managePartner(path,b,now){
  check(['save','show','pause','remove'].includes(b.op))
  if(b.op==='save'){
   const {name,source,area,price,slots,url}=b
+  const partner=typeof b.partner==='string'?b.partner.trim().toUpperCase():''
+  check(!partner||/^[A-Z][A-Z0-9_-]{1,17}$/.test(partner)&&!/[0-9]{8}/.test(partner),'Mã đối tác từ 2 đến 18 ký tự, bắt đầu bằng chữ cái, không dùng số điện thoại.')
+  const costs={}
+  for(const field of ['utilities','fees','deposit','distance']){
+   const x=b[field]??null
+   check(x===null||Number.isInteger(x)&&x>=0&&x<=(field==='distance'?200000:100000000),'Chi phí hoặc khoảng cách không hợp lệ.')
+   costs[field]=x
+  }
   check(typeof name==='string'&&/^[\p{L}\p{M}\d ._-]{3,55}$/u.test(name.trim())&&!/\d{8}/.test(name),'Dùng tên tin ngắn, không ghi số điện thoại.')
   check(['host','zalo','facebook'].includes(source)&&Number.isInteger(area)&&area>=0&&area<20)
   check(Number.isInteger(price)&&price>=0&&price<=100000000&&Number.isInteger(slots)&&slots>=1&&slots<=6)
@@ -309,7 +317,7 @@ async function managePartner(path,b,now){
   check(!rows.some(r=>r!==old&&r.url===url&&r.name===name.trim()),'Tin này đã có trong danh sách.')
   check(old||rows.length<100,'Đã đủ 100 tin. Hãy xóa tin không còn dùng.')
   const r=old||{id:'partner-'+id(),version:0}
-  Object.assign(r,{name:name.trim(),source,area,price,slots,url,version:r.version+1,at:now,live:false})
+  Object.assign(r,{partner,...costs,name:name.trim(),source,area,price,slots,url,version:r.version+1,at:now,live:false})
   if(!old)rows.unshift(r)
  }else{
   check(old)
@@ -336,7 +344,7 @@ async function roomPool(users,me,peer,path,now){
  for(const u of users)if(u.room&&visible(u,me)&&visible(u,peer)&&!u.p.extra?.hidden)addRoom(u.room,{id:u.id,name:u.p.name})
  let unavailable=false
  try{
-  for(const r of (await partnerStore(path)).rows)if(partnerPublic(r,now))addRoom(r,{id:r.id,name:r.name,source:r.source,url:r.url})
+  for(const r of (await partnerStore(path)).rows)if(partnerPublic(r,now))addRoom(r,{id:r.id,name:r.name,source:r.source,url:r.url,utilities:r.utilities,fees:r.fees,deposit:r.deposit,distance:r.distance})
  }catch{unavailable=true}
  choices.sort((a,b)=>Number(!a.price)-Number(!b.price)||b.areaMatches-a.areaMatches||a.price-b.price||b.slots-a.slots||a.id.localeCompare(b.id))
  return {choices,limit,unavailable}
@@ -344,9 +352,10 @@ async function roomPool(users,me,peer,path,now){
 function boardRows(space,choices,me,peer){
  return (space?.shortlist||[]).map((item,index)=>{
   const r=choices.find(x=>x.id===item.key&&x.version===item.version)
-  if(!r)return {index,unavailable:true}
+  const track={mySteps:item.steps?.[me.id]||[],peerSteps:item.steps?.[peer.id]||[],ref:item.ref}
+  if(!r)return {index,unavailable:true,...track}
   const mine=item.votes[me.id],other=item.votes[peer.id]
-  return {...r,index,mine,other,agreed:mine==='yes'&&other==='yes'}
+  return {...r,...track,index,mine,other,agreed:mine==='yes'&&other==='yes'}
  })
 }
 async function editBoard(space,users,me,peer,path,b,now){
@@ -357,12 +366,39 @@ async function editBoard(space,users,me,peer,path,b,now){
   list.splice(b.index,1)
   return
  }
+ if(b.choice==='mark'){
+  check(Number.isInteger(b.index)&&item&&['planned','visited','residents'].includes(b.stage)&&typeof b.value==='boolean')
+  if(!item.ref){
+   const {choices}=await roomPool(users,me,peer,path,now)
+   const current=choices.find(x=>x.id===item.key&&x.version===item.version)
+   check(current,'Tin đã thay đổi.',409)
+   item.source=current.source||'member'
+   item.ref=id().slice(-8)
+   if(current.source)item.partner=(await partnerStore(path)).rows.find(x=>x.id===item.key&&x.version===item.version)?.partner||''
+  }
+  if(b.value&&b.stage==='residents'){
+   check(space.residents?.includes(me.id),'Hãy xác nhận ở chung trong không gian chung trước.')
+   check(!list.some(x=>x!==item&&x.steps?.[me.id]?.includes('residents')),'Hãy bỏ xác nhận ở phòng cũ trước.')
+  }
+  item.steps??={}
+  const marks=new Set(item.steps[me.id]||[])
+  if(b.value)marks.add(b.stage)
+  else marks.delete(b.stage)
+  item.steps[me.id]=[...marks]
+  return
+ }
  const {choices}=await roomPool(users,me,peer,path,now)
  if(b.choice==='save'){
   const r=choices.find(r=>r.id===b.key&&r.version===b.listingVersion)
   check(r&&!list.some(x=>x.key===r.id&&x.version===r.version),'Tin đã thay đổi hoặc đã lưu. Hãy tải lại.',409)
   check(list.length<8,'Hai bạn có thể lưu tối đa 8 phòng. Hãy gỡ một phòng cũ.')
-  list.push({key:r.id,version:r.version,votes:{},at:now})
+  let partner=''
+  if(r.source){
+   const origin=(await partnerStore(path)).rows.find(x=>x.id===r.id&&x.version===r.version&&partnerPublic(x,now))
+   check(origin,'Tin vừa thay đổi.',409)
+   partner=origin.partner||''
+  }
+  list.push({key:r.id,version:r.version,votes:{},at:now,partner,source:r.source||'member',ref:id().slice(-8)})
   space.firstRoomSaved??=now
  }else{
   check(Number.isInteger(b.index)&&item&&['yes','maybe','no'].includes(b.choice))
@@ -905,6 +941,7 @@ export async function run(req, res, path) {
             }
             if(can("traffic")){
               if(owner){
+                result.roomImpact=full.roomImpact
                 try{result.partnerRooms=(await partnerStore(path)).rows}
                 catch{result.partnerRooms=null}
               }
@@ -1099,6 +1136,7 @@ export async function run(req, res, path) {
                 const wasTogether=space.residents?.length===2;
                 space.residents=(space.residents||[]).filter(id=>id!==me.id);
                 if(b.value)space.residents.push(me.id);
+                else for(const x of space.shortlist||[])if(x.steps?.[me.id])x.steps[me.id]=x.steps[me.id].filter(k=>k!=='residents')
                 if(space.residents.length!==2)delete space.togetherAt;
                 else if(!wasTogether){space.togetherAt=now;delete space.stay;}
               }else if(b.op==="expense"){

@@ -180,6 +180,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
+  const roomImpact=new Map()
   const ops=focus.ops={shared:{any:Array(7).fill(0),chain:Array(7).fill(0)},outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
   const answerers=new Set(),visitReasons=Array(6).fill(0)
   ops.intros=Array.from({length:6},()=>({sent:0,accepted:0,declined:0,closed:0,fast:0,timed:0,ms:0}))
@@ -450,6 +451,23 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         const start=u.activity?.[v.id]?.since||v.activity?.[u.id]?.since||0
         const replied=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=start&&m.at<=now)
         const bothMarked=k=>home?.[k]?.includes(u.id)&&home[k].includes(v.id)
+                // Count a connected pair at most once per channel or partner, requiring agreement on the same item.
+        const local=new Map()
+        for(const room of home?.shortlist||[]){
+          const channel=room.source||'unknown'
+          const keys=[['channel',channel],['total','all']]
+          if(room.partner)keys.push(['partner',room.partner])
+          const same=stage=>[u,v].every(person=>room.steps?.[person.id]?.includes(stage))
+          const flags=[true,room.votes[u.id]==='yes'&&room.votes[v.id]==='yes',same('planned'),same('visited'),same('residents')&&bothMarked('residents')]
+          for(const [type,name] of keys){
+            const key=type+':'+name
+            if(!roomImpact.has(key))roomImpact.set(key,{type,name,counts:[0,0,0,0,0]})
+            const prior=local.get(key)||[]
+            local.set(key,flags.map((hit,i)=>hit||prior[i]))
+          }
+        }
+        for(const [key,hits] of local)hits.forEach((hit,i)=>{if(hit)roomImpact.get(key).counts[i]++})
+
         const steps=[true,replied(u,v)&&replied(v,u),windowTime(home?.firstRoomSaved),windowTime(home?.firstRoomAgreed),bothMarked('planned'),bothMarked('visited'),bothMarked('residents')]
         let continuous=true
         steps.forEach((yes,i)=>{
@@ -617,5 +635,5 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
       group[key].forEach((count,i)=>{funnel[1][key][i]+=count});
     }
   }
-  return {follow:includePath?follow.map(publicStay):[],growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+  return {roomImpact:[...roomImpact.values()],follow:includePath?follow.map(publicStay):[],growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }

@@ -815,20 +815,63 @@ function sharedJourney(f,csv){
  '<p>Thanh màu đếm cặp có đủ bằng chứng từ đầu đến mốc này, không xét thứ tự thời gian. Tỷ lệ so với bước liền trước. Số riêng gồm cả cặp bỏ qua bước hoặc thiếu lịch sử.</p><p>Lưu và cùng chọn tính từ khi có tính năng, kể cả sau khi đổi ý. Tin nhắn dựa trên lịch sử còn lưu. Hẹn, xem và ở chung cần xác nhận hai phía, chưa chứng minh hai người dọn vào chính phòng đã chọn.</p></div>'
 }
 const source51={host:'Chủ trọ',facebook:'Facebook',zalo:'Zalo'}
-function partnerPanel(){
+function sourceReport(rows,csv){
+ const data=D.roomImpact||[]
+ const now=Date.now(),names={...source51,member:'Thành viên',unknown:'Chưa rõ nguồn'}
+ const indicators=['Đã lưu','Cùng chọn','Hẹn xem','Đã xem','Vào ở']
+ const total=data.find(x=>x.type==='total')?.counts||[0,0,0,0,0]
+ const summary=(type,name)=>{
+  const counts=data.find(x=>x.type===type&&x.name===name)?.counts||[0,0,0,0,0]
+  const inventory=rows.filter(r=>type==='partner'?r.partner===name:r.source===name)
+  const active=inventory.filter(r=>r.live&&r.at<=now&&now-r.at<1209600000&&r.slots>=2)
+  const slots=active.reduce((s,r)=>s+r.slots,0)
+  const soon=active.filter(r=>now-r.at>=11*86400000).length
+  const rate=pct(counts[4],counts[0]),title=type==='partner'?name:names[name]
+  const managed=type==='partner'||Object.hasOwn(source51,name)
+  csv.push([type==='partner'?'Đối tác':'Nguồn',title,...counts,rate,...(managed?[active.length,slots,soon]:['','',''])])
+  return '<article><header><strong>'+esc(title)+'</strong><b>'+rate+'</b></header><small>'+(managed?active.length+' tin đủ chỗ · '+slots+' chỗ trống'+(soon?' · '+soon+' tin sắp hết hạn':''):'Tỷ lệ từ lưu đến ở')+'</small><div class="counts52">'+counts.map((n,i)=>'<div><b>'+n+'</b><small>'+indicators[i]+'</small></div>').join('')+'</div>'+
+   (counts[0]&&counts[0]<5?'<small>Ít hơn 5 cặp lưu, chưa nên so sánh tỷ lệ.</small>':'')+'</article>'
+ }
+ csv.push(['Hiệu quả phòng trong danh sách còn lưu'],['Nhóm','Tên',...indicators,'Vào ở / lưu','Tin đủ chỗ','Chỗ trống','Hết hạn trong 3 ngày'],['Chung','Cặp duy nhất',...total,pct(total[4],total[0])])
+ const channels=Object.keys(names).filter(k=>rows.some(r=>r.source===k)||data.some(x=>x.type==='channel'&&x.name===k))
+ const partners=[...new Set([...rows.map(r=>r.partner),...data.filter(x=>x.type==='partner').map(x=>x.name)].filter(Boolean))].sort()
+ return '<section class="impact52"><h3>Hiệu quả nguồn phòng</h3><div class="headline52"><div><strong>'+total[4]+' / '+total[0]+' cặp</strong><br>đã xác nhận vào ở tại phòng đã lưu</div><b>'+pct(total[4],total[0])+'</b></div><p>Mỗi cặp còn kết nối tính một lần trong từng nhóm. Tỷ lệ = cặp vào ở / cặp lưu. Một cặp có thể lưu từ nhiều nguồn.</p>'+
+ '<div class="grid52">'+(channels.map(k=>summary('channel',k)).join('')||'<p>Chưa có tin hoặc lượt lưu.</p>')+'</div>'+
+ '<h4>Đối tác · '+partners.length+'</h4><div class="grid52">'+(partners.map(k=>summary('partner',k)).join('')||'<p>Gắn mã đối tác trong nguồn phòng để theo dõi.</p>')+'</div>'+
+ '<p>Chỉ tính danh sách đang lưu, kể cả tin hết hạn. Gỡ tin khỏi danh sách chung sẽ gỡ số liệu tương ứng. Các mốc sau lưu cần hai người xác nhận cùng tin, độc lập với nhau. Vào ở cần thêm xác nhận ở chung. Số liệu tự khai, không theo bộ lọc ngày. Tin cũ thiếu nguồn được tách riêng.</p><p>Tồn phòng tính theo tin đối tác đang hiện còn ít nhất 2 chỗ. Tin sắp hết hạn còn tối đa 3 ngày.</p></section>'
+}
+
+function partnerPanel(csv){
+ if(D.partnerRooms===null)return '<p>Chưa tải được danh sách đối tác. Hãy làm mới.</p>'
  if(!D.partnerRooms)return ''
  const rows=D.partnerRooms
  const active=r=>r.live&&Date.now()-r.at<1209600000
  const input=(name,label,type='text',props='')=>'<label>'+label+'<input required name="'+name+'" type="'+type+'" '+props+'></label>'
  const options=(name,label,enumeration)=>'<label>'+label+'<select name="'+name+'">'+Object.entries(enumeration).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'
- return '<div class="pairReport49"><details id="partner51"><summary>Nguồn phòng đối tác · '+rows.filter(active).length+' / '+rows.length+' tin đang hiện</summary>'+
+ return sourceReport(rows,csv)+'<div class="pairReport49"><details id="partner51"><summary>Nguồn phòng đối tác · '+rows.filter(active).length+' / '+rows.length+' tin đang hiện</summary>'+
  '<p>Chỉ chủ dự án quản lý. Nhập tin được phép chia sẻ, không ghi địa chỉ cụ thể hoặc số điện thoại. Chỉ tin còn từ hai chỗ mới được gợi ý.</p>'+
- '<form>'+input('name','Tên tin hoặc mã phòng','text','maxlength="55" placeholder="Ví dụ Phòng A · Văn Quán"'.replace('·','-'))+options('source','Nguồn',source51)+options('area','Khu vực',fields.area[1])+input('slots','Chỗ trống','number','min="1" max="6"')+input('price','Đồng/người/tháng · 0 nếu cần hỏi','number','min="0" max="100000000"')+input('url','Link công khai Facebook hoặc Zalo','url','maxlength="350" placeholder="https://…"')+'<button type="submit">Lưu nháp</button><button type="reset">Nhập mới</button></form><output role="status"></output>'+
- rows.map((r,i)=>'<div class="pairRow49"><strong>'+esc(r.name)+' · '+esc(fields.area[1][r.area])+'</strong><small>'+source51[r.source]+' · '+r.slots+' chỗ · '+(r.price?r.price.toLocaleString('vi-VN')+' ₫/người':'Cần hỏi giá')+'</small><small>'+(!r.live?'Chưa hiển thị':active(r)?'Hiện đến '+new Date(r.at+1209600000).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Hết hạn')+'</small><div>'+[['edit','Sửa'],[active(r)?'pause':'show',active(r)?'Tạm ẩn':'Xác nhận đăng'],['remove','Xóa']].map(([a,t])=>'<button type="button" data-index="'+i+'" data-partner="'+a+'">'+t+'</button>').join('')+'</div></div>').join('')+'</details></div>'
+ '<form><label>Mã đối tác nội bộ<input name="partner" placeholder="VD PTIT-01" maxlength="18" list="partnerCodes"></label><datalist id="partnerCodes">'+[...new Set(rows.map(r=>r.partner).filter(Boolean))].map(k=>'<option value="'+esc(k)+'"></option>').join('')+'</datalist>'+input('name','Tên tin hoặc mã phòng','text','maxlength="55" placeholder="Ví dụ Phòng A · Văn Quán"'.replace('·','-'))+options('source','Nguồn',source51)+options('area','Khu vực',fields.area[1])+input('slots','Chỗ trống','number','min="1" max="6"')+input('price','Đồng/người/tháng · 0 nếu cần hỏi','number','min="0" max="100000000"')+input('url','Link công khai Facebook hoặc Zalo','url','maxlength="350" placeholder="https://…"')+[['utilities','Điện nước dự kiến / người / tháng'],['fees','Phí khác / người / tháng'],['deposit','Cọc / người'],['distance','Đến PTIT Hà Đông (m)']].map(([k,t])=>'<label>'+t+'<input type="number" min="0" step="1" name="'+k+'" placeholder="Chưa rõ"></label>').join('')+'<small>Nhập tiền theo đồng, ghi 0 nếu miễn phí. Dùng cùng mã cho các tin của một đối tác.</small><button type="submit">Lưu nháp</button><button type="reset">Nhập mới</button></form><output role="status"></output>'+
+ '<div class="find52"><label>Tìm theo đối tác hoặc phòng<input type="search" placeholder="Mã, tên tin, khu vực"></label><label>Trạng thái<select><option value="">Tất cả</option><option value="live">Đang hiện</option><option value="soon">Còn tối đa 3 ngày</option><option value="expired">Hết hạn</option><option value="off">Nháp hoặc tạm ẩn</option></select></label></div><small role="status" id="count52"></small>'+
+ rows.map((r,i)=>'<div data-room="'+i+'" class="pairRow49"><strong>'+esc(r.name)+' · '+esc(fields.area[1][r.area])+'</strong><small>'+(esc(r.partner||'Chưa gắn mã'))+' · '+source51[r.source]+' · '+r.slots+' chỗ · '+(r.price?r.price.toLocaleString('vi-VN')+' ₫/người':'Cần hỏi giá')+'</small><small>'+(!r.live?'Chưa hiển thị':active(r)?'Hiện đến '+new Date(r.at+1209600000).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Hết hạn')+'</small><div>'+[['edit','Sửa'],[active(r)?'pause':'show',active(r)?'Tạm ẩn':'Xác nhận đăng'],['remove','Xóa']].map(([a,t])=>'<button type="button" data-index="'+i+'" data-partner="'+a+'">'+t+'</button>').join('')+'</div></div>').join('')+'</details></div>'
 }
 function bindPartners(){
  const root=view.querySelector('#partner51')
  if(!root)return
+ const query=root.querySelector('.find52 input'),stateFilter=root.querySelector('.find52 select')
+ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').trim()
+ function narrow(){
+  let n=0
+  for(const row of root.querySelectorAll('[data-room]')){
+   const r=D.partnerRooms[row.dataset.room],age=Date.now()-r.at
+   const statuses={live:r.live&&age<1209600000,soon:r.live&&age>=950400000&&age<1209600000,expired:r.live&&age>=1209600000,off:!r.live}
+   const show=(!stateFilter.value||statuses[stateFilter.value])&&norm([r.partner,r.name,fields.area[1][r.area],source51[r.source]].join(' ')).includes(norm(query.value))
+   row.style.display=show?'':'none'
+   if(show)n++
+  }
+  root.querySelector('#count52').textContent=n+' / '+D.partnerRooms.length+' tin'
+ }
+ query.oninput=stateFilter.onchange=narrow
+ narrow()
  const form=root.querySelector('form'),out=root.querySelector('output'),state=D
  let old=null,busy=false
  form.onreset=()=>{old=null;form.querySelector('button').textContent='Lưu nháp'}
@@ -853,6 +896,7 @@ function bindPartners(){
   e.preventDefault()
   const data=Object.fromEntries(new FormData(form))
   for(const k of ['area','price','slots'])data[k]=Number(data[k])
+  for(const k of ['utilities','fees','deposit','distance'])data[k]=data[k]===''?null:Number(data[k])
   save('save',old,data)
  }
  root.onclick=e=>{
@@ -861,7 +905,7 @@ function bindPartners(){
   const r=D.partnerRooms[b.dataset.index]
   if(b.dataset.partner!=='edit')return save(b.dataset.partner,r)
   old=r
-  for(const el of form.elements)if(el.name)el.value=r[el.name]
+  for(const el of form.elements)if(el.name)el.value=r[el.name]??''
   form.querySelector('button').textContent='Lưu thay đổi vào nháp'
   form.elements.namedItem('name').focus()
  }
@@ -934,7 +978,7 @@ function hnPanel(f,csv){
  const rows=f.districts.map((r,i)=>({...r,i})).sort((a,b)=>b.seeking-a.seeking||b.current-a.current||b.slots-a.slots||b.stale-a.stale)
  const first=rows[0]
  csv.push(['Hà Nội • nhu cầu xác nhận 14 ngày'],['Khu vực','Xác nhận','Cùng tìm','Có phòng','Chỗ đã đăng','Chưa xác nhận gần đây','Ngân sách phổ biến','Đăng ký trong kỳ','Đã ở chung','Tỷ lệ'],...rows.map(r=>[fields.area[1][r.i],r.current,r.seeking,r.hosts,r.slots,r.stale,hnTop(r),r.signups,r.moved,pct(r.moved,r.signups)]))
- return sharedJourney(f,csv)+partnerPanel()+opsPanel(f,csv)+introResults(f,csv)+outcomePanel(f,csv)+marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
+ return sharedJourney(f,csv)+partnerPanel(csv)+opsPanel(f,csv)+introResults(f,csv)+outcomePanel(f,csv)+marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
  hnPoints.map(([x,y],i)=>{const r=f.districts[i],label=esc(fields.area[1][i])+' · '+r.seeking;return '<button type="button" data-hn="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(i===first.i)+'" data-live="'+!!r.seeking+'">'+r.seeking+'</button>'}).join('')+'</div><div><select aria-label="Khu vực Hà Nội">'+rows.map(r=>'<option value="'+r.i+'">'+esc(fields.area[1][r.i])+' · '+r.seeking+' cùng tìm</option>').join('')+'</select><div class="hnInfo" aria-live="polite">'+hnDetail(first,first.i)+'</div></div></div><p>Hồ sơ tính theo khu vực mong muốn, chỗ trống theo nơi đăng phòng. Chỉ xét hồ sơ hiển thị ngoài quản trị. Tỷ lệ ở chung tính riêng theo nhóm đăng ký trong kỳ, dựa trên xác nhận hai phía. Chênh lệch chỉ gợi ý hướng tiếp cận.</p></div>'
 }
 function bindHn(){
