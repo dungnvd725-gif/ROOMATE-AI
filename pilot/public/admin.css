@@ -1202,3 +1202,11 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 @media(max-width:520px){.counts52{grid-template-columns:repeat(3,1fr);gap:10px}.grid52 article{padding:12px}}
 
 .find52{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:20px 0 10px}.impact52 p{margin:14px 0}
+
+#fees53 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:16px 0;align-items:end}
+#fees53 label{display:grid;gap:6px;font-size:14px;min-width:0}
+#fees53 input,#fees53 select{min-width:0;width:100%;font-size:16px;box-sizing:border-box}
+#fees53 summary{cursor:pointer;font-weight:700;padding:16px 0}
+#fees53 button{min-height:44px}
+#fees53 output{font-weight:700;color:#00554c}
+.row53{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #d2e5dc}

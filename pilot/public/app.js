@@ -298,6 +298,63 @@ function roomSummary(p,own){
  (r.amenities||[]).map(i=>'<span class="tag">'+amenityLabels[i]+'</span>').join('')+
  (r.count||r.video?'<div class="gallery" aria-live="polite">'+btn('viewRoom','Xem '+[r.count?r.count+' ảnh':'',r.video?'1 video':''].filter(Boolean).join(' và '),'outline',own?'self':p.id||'self')+'</div>':'')+'</section>'
 }
+async function hostDesk(){
+ if(!me)return
+ const owner=draftKey
+ open('<section class="pkPlan" id="host53"><h2>Cổng chủ trọ</h2><p role="status">Đang tải tin của bạn…</p></section>',false)
+ const root=modal.querySelector('#host53')
+ let entries=[],busy=false
+ const state=r=>r.pending?'Chờ duyệt':r.live?'Đang hiển thị':'Đã ẩn hoặc cần gửi lại'
+ const active=()=>root.isConnected&&modal.open&&owner===draftKey
+ async function send(op,row,data={}){
+  if(!active()||busy)return
+  busy=true
+  try{
+   const res=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},signal:deadline(15000),body:JSON.stringify({action:'hostDesk',op,key:row?.id,version:row?.version||0,...data})})
+   const d=await res.json()
+   if(!res.ok||!Array.isArray(d.rows))throw Error(d.error||'Không tải được tin.')
+   if(active()){entries=d.rows;show(op==='save'?'Đã gửi để chủ dự án duyệt.':'')}
+  }catch(e){if(active()){const status=root.querySelector('[role=status]');status.textContent=e.message;status.scrollIntoView({block:'center'})}}
+  finally{busy=false}
+ }
+ function show(message){
+  root.innerHTML='<h2>Cổng chủ trọ</h2><p role="status">'+esc(message)+'</p><p>Gửi tối đa 3 tin. Mỗi tin được duyệt hiển thị trong 14 ngày nếu còn ít nhất hai chỗ và phù hợp với nhu cầu của cặp.</p>'+
+   (entries.length<3?btn('newHost','Gửi phòng cho thuê','primary'):'')+
+   entries.map((r,i)=>'<article class="fitBox"><small>'+state(r)+' · '+esc(fields.area[1][r.area])+'</small><h3>'+esc(r.name)+'</h3><p>'+r.slots+' chỗ · '+(r.price?vnd(r.price)+'/người':'Hỏi giá')+'</p><div class="rmActions">'+btn('editHost','Cập nhật','outline',i)+(r.live||r.pending?btn('pauseHost','Tạm ẩn','outline',i):'')+btn('delHost','Gỡ tin','',i)+'</div></article>').join('')
+ }
+ function edit(row){
+  const r=row||{}
+  const input=(k,t,type='number',props='')=>'<label style="display:block;margin:12px 0">'+t+'<input name="'+k+'" type="'+type+'" value="'+esc(String(r[k]??''))+'" '+props+' style="width:100%;font-size:16px;box-sizing:border-box"></label>'
+  root.innerHTML='<h2>'+(row?'Cập nhật phòng':'Gửi phòng cho thuê')+'</h2><p role="status"></p><p>Tin mới hoặc vừa sửa cần duyệt lại. Dùng tên ngắn, không ghi số điện thoại hoặc địa chỉ cụ thể.</p><form>'+
+   input('name','Tên phòng','text','required maxlength="55"')+'<label>Khu vực<select name="area">'+fields.area[1].map((v,i)=>'<option value="'+i+'" '+(i===(r.area??me.area)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'+
+   input('slots','Chỗ trống','number','min="1" max="6" required')+input('price','Tiền thuê / người / tháng (đồng)','number','min="0" required')+
+   input('url','Tin công khai trên Facebook hoặc Zalo','url','required maxlength="349"')+
+   '<details><summary>Chi phí bổ sung và khoảng cách</summary><p>Đơn vị đồng mỗi người. Bỏ trống nếu chưa rõ.</p>'+input('utilities','Điện nước mỗi tháng')+input('fees','Phí khác mỗi tháng')+input('deposit','Tiền cọc')+input('distance','Đến PTIT Hà Đông (m)')+'</details>'+
+   '<label style="display:block;margin:16px 0"><input type="checkbox" required style="width:auto"> Tôi có quyền chia sẻ tin công khai và đã kiểm tra chỗ trống.</label><div class="rmActions"><button type="submit" class="primary">Gửi duyệt</button>'+btn('backHost','Quay lại','outline')+'</div></form>'
+  const form=root.querySelector('form')
+  form.onsubmit=e=>{
+   e.preventDefault();e.stopPropagation()
+   const data=Object.fromEntries(new FormData(form))
+   for(const k of ['slots','area','price','utilities','fees','deposit','distance'])data[k]=data[k]===''?null:Number(data[k])
+   send('save',row,{...data,consent:true})
+  }
+  root.querySelector('h2').scrollIntoView({block:'start'})
+ }
+ root.onclick=e=>{
+  const b=e.target.closest('[data-a]')
+  if(!b)return
+  e.stopPropagation()
+  if(busy)return
+  const r=entries[Number(b.dataset.id)]
+  if(b.dataset.a==='newHost')edit()
+  if(b.dataset.a==='editHost')edit(r)
+  if(b.dataset.a==='backHost')show('')
+  if(b.dataset.a==='pauseHost'&&confirm('Tạm ẩn tin này?'))send('pause',r)
+  if(b.dataset.a==='delHost'&&confirm('Gỡ tin khỏi nguồn phòng?'))send('remove',r)
+ }
+ await send('list')
+}
+
 function editor(){
  const r=me.room||{}
  open('<form id="roomForm"><h2>Phòng của tôi</h2><div class="pairs"><label>Khu vực<select name="area">'+fields.area[1].map((v,i)=>'<option value="'+i+'" '+(i===(r.area??me.area)?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Chỗ còn trống<input type="number" name="slots" min="1" max="6" required value="'+(r.slots||1)+'"></label><label>Diện tích (m²)<input name="size" type="number" min="1" max="500" value="'+(r.size||'')+'"></label><label>Đồng / người / tháng<input type="text" name="price" inputmode="numeric" maxlength="11" placeholder="Thỏa thuận" value="'+(r.price?r.price.toLocaleString('vi-VN'):'')+'"></label></div>'+
@@ -1144,6 +1201,7 @@ function accountPanel(){
   sections.push(['Hồ sơ và phòng ở',[
    ['preview','Xem hồ sơ của tôi',icon('M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12'),'xem trước trang cá nhân'],
    ['goto','Chỉnh sửa hồ sơ',glyph.guests,'thông tin cá nhân ảnh đại diện','edit'],
+   ['hostDesk','Cổng chủ trọ',wallet,'gửi tin phòng đối tác'],
    ['editRoom','Phòng của tôi',icon('M3 10L12 3L21 10V21H14V14H10V21H3Z'),'cho thuê đăng phòng trọ']
   ]])
  }else sections.push(['Bắt đầu',[
@@ -3911,7 +3969,7 @@ async function findPairRooms(id,start=0,showSaved=false,focusRoom=null){
   const sources={host:'Chủ trọ',facebook:'Facebook',zalo:'Zalo'}
     const marks=(r,i)=>{
    const mine=r.mySteps||[],theirs=r.peerSteps||[]
-   return '<details><summary style="padding:12px 0;font-weight:700">Xác nhận theo phòng '+esc(r.ref||'')+'</summary><small>Chỉ chọn việc đã xảy ra tại phòng này. Cả hai đều thấy xác nhận. Nếu tin hết hạn, đối chiếu mã phòng trước khi chọn.</small>'+
+   return '<details><summary style="padding:12px 0;font-weight:700">Xác nhận theo phòng '+esc(r.ref||'')+'</summary><small>Chỉ chọn việc đã xảy ra tại phòng này. Các mốc đã đạt được giữ trong thống kê của kết nối kể cả khi gỡ tin. Cả hai đều thấy xác nhận. Nếu tin hết hạn, đối chiếu mã phòng trước khi chọn.</small>'+
     [['planned','Đã hẹn'],['visited','Đã xem'],['residents','Đã vào ở']].map(([k,t])=>{
      const on=mine.includes(k)
      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0;flex-wrap:wrap"><button type="button" data-a="mark" data-id="'+i+'" data-stage="'+k+'" data-set="'+Number(!on)+'" aria-pressed="'+on+'" class="'+(on?'primary':'outline')+'">'+(on?'✓ ':'')+t+'</button><small>'+esc(peer.name)+(theirs.includes(k)?' đã xác nhận':' chưa xác nhận')+'</small></div>'
@@ -4007,7 +4065,7 @@ async function findPairRooms(id,start=0,showSaved=false,focusRoom=null){
    }
 
    if(['save','remove','yes','no','maybe','mark'].includes(a)){
-    if(a==='remove'&&!confirm('Gỡ phòng sẽ xóa lựa chọn và các xác nhận riêng của tin này cho cả hai. Tiếp tục?'))return
+    if(a==='remove'&&!confirm('Gỡ cho cả hai? Mốc đã đạt vẫn được tính trong lịch sử của kết nối.'))return
     if(a==='yes'&&saved.some(x=>x.mine==='yes'&&x.id!==r.id)&&!confirm('Đổi phòng ưu tiên của bạn?'))return
     b.disabled=true
     try{
@@ -4810,6 +4868,7 @@ document.onclick = async (e) => {
   }
   if(['dropFile','swapFile','firstFile','undoFile'].includes(a))return manageFile(a,b)
   if(a==='flash')return gemini(b)
+  if(a==='hostDesk')return hostDesk()
   if(a==='editRoom')return editor()
   if(a==='removeRoom')return saveRoom(b.form,true)
   if(a==='rcOpen')return rcOpen()

@@ -180,7 +180,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
-  const roomImpact=new Map()
+  const roomHistory=new Map(),roomImpact=new Map()
   const ops=focus.ops={shared:{any:Array(7).fill(0),chain:Array(7).fill(0)},outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
   const answerers=new Set(),visitReasons=Array(6).fill(0)
   ops.intros=Array.from({length:6},()=>({sent:0,accepted:0,declined:0,closed:0,fast:0,timed:0,ms:0}))
@@ -452,6 +452,17 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         const replied=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=start&&m.at<=now)
         const bothMarked=k=>home?.[k]?.includes(u.id)&&home[k].includes(v.id)
                 // Count a connected pair at most once per channel or partner, requiring agreement on the same item.
+        const past=new Map()
+        for(const row of home?.roomMilestones||[]){
+          for(const key of ['total','source:'+row.source,...(row.partner?['partner:'+row.partner]:[])]){
+            const flags=past.get(key)||[false,false,false,false,false]
+            past.set(key,flags.map((v,i)=>v||!!row.at[i]))
+          }
+        }
+        for(const [key,flags] of past){
+          const counts=roomHistory.get(key)||[0,0,0,0,0]
+          roomHistory.set(key,counts.map((n,i)=>n+Number(flags[i])))
+        }
         const local=new Map()
         for(const room of home?.shortlist||[]){
           const channel=room.source||'unknown'
@@ -635,5 +646,5 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
       group[key].forEach((count,i)=>{funnel[1][key][i]+=count});
     }
   }
-  return {roomImpact:[...roomImpact.values()],follow:includePath?follow.map(publicStay):[],growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
+  return {roomHistory:Object.fromEntries(roomHistory),roomImpact:[...roomImpact.values()],follow:includePath?follow.map(publicStay):[],growth,usage,s,profiles,links,flags,audit,hours,areas,filters,searches,assistant,active,returning,self:me.id,reasons};
 }

@@ -295,10 +295,52 @@ async function partnerStore(path){
 function partnerPublic(r,now){
  return r.live&&r.at<=now&&now-r.at<partnerTTL
 }
-async function managePartner(path,b,now){
+async function fees53(path,b,now){
+ const name=path+'.partner-fees.json'
+ const file=await getLedger(name)
+ const entries=file?await new Response(file.stream).json():[]
+ if(!Array.isArray(entries)||file&&!file.blob.etag)throw Error('Invalid fee ledger')
+ if(!b)return entries
+ const {ref,partner,expected,received,day,version}=b
+ check(typeof ref==='string'&&/^[A-Z][A-Z0-9_-]{2,23}$/.test(ref)&&!/\d{9}/.test(ref),'Dùng mã riêng từ 3 đến 24 ký tự, bắt đầu bằng chữ, không dùng số điện thoại.')
+ check(typeof day==='string'&&/^20\d\d-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day&&day<=new Date(now+25200000).toISOString().slice(0,10),'Ngày ghi nhận không hợp lệ.')
+ check([expected,received].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9)&&received<=expected,'Tiền đã thu phải nằm trong khoản dự kiến.')
+ const old=entries.find(r=>r.ref===ref)
+ check(old?version===old.version&&old.partner===partner:version===0,'Trùng mã hoặc bản ghi đã thay đổi. Hãy tải lại.',409)
+ if(!old){
+  check(entries.length<1500&&partner&&(await partnerStore(path)).rows.some(r=>r.partner===partner),'Chọn mã đối tác đã có tin.')
+ }
+ const entry={ref,partner,day,expected,received,at:now,version:version+1}
+ if(old)Object.assign(old,entry)
+ else entries.unshift(entry)
+ try{await putLedger(name,JSON.stringify(entries),{ifMatch:file?.blob.etag})}
+ catch(e){if(e instanceof SpendConflict)check(false,'Sổ vừa thay đổi. Hãy tải lại.',409);throw e}
+ return entries
+}
+function remember53(space,a,b,now){
+ for(const r of space.shortlist||[]){
+  const source=r.source||'unknown',partner=r.partner||''
+  const log=space.roomMilestones??=[]
+  let row=log.find(x=>x.source===source&&x.partner===partner)
+  if(!row){row={source,partner,at:[]};log.push(row)}
+  const both=stage=>[a,b].every(k=>r.steps?.[k]?.includes(stage))
+  const flags=[true,r.votes[a]==='yes'&&r.votes[b]==='yes',both('planned'),both('visited'),both('residents')&&[a,b].every(k=>space.residents?.includes(k))]
+  flags.forEach((ok,i)=>{if(ok)row.at[i]??=i===0?r.at||now:now})
+ }
+}
+
+async function managePartner(path,b,now,host){
  const {rows,tag}=await partnerStore(path)
  const old=rows.find(r=>r.id===b.key)
  check(b.key?old&&old.version===b.version:b.version===0,'Tin đã thay đổi. Hãy tải lại.',409)
+ if(host){
+  check(['save','pause','remove'].includes(b.op)&&(!old||old.host===host),'Bạn chỉ được sửa tin của mình.',403)
+  if(b.op==='save'){
+   check(b.consent===true,'Hãy xác nhận quyền đăng tin.')
+   check(old||rows.filter(x=>x.host===host).length<3&&rows.filter(x=>x.host&&!x.live).length<40,'Đã đủ tin chờ duyệt hoặc đủ 3 tin của bạn.')
+   b={...b,partner:old?.partner||'CT-'+host.slice(0,12).toUpperCase().replace(/[0-9]/g,d=>'ABCDEFGHIJ'[d]),source:'host'}
+  }
+ }
  check(['save','show','pause','remove'].includes(b.op))
  if(b.op==='save'){
   const {name,source,area,price,slots,url}=b
@@ -317,6 +359,7 @@ async function managePartner(path,b,now){
   check(!rows.some(r=>r!==old&&r.url===url&&r.name===name.trim()),'Tin này đã có trong danh sách.')
   check(old||rows.length<100,'Đã đủ 100 tin. Hãy xóa tin không còn dùng.')
   const r=old||{id:'partner-'+id(),version:0}
+  if(host){r.host=host;r.pending=true;r.withdrawn=false}
   Object.assign(r,{partner,...costs,name:name.trim(),source,area,price,slots,url,version:r.version+1,at:now,live:false})
   if(!old)rows.unshift(r)
  }else{
@@ -324,7 +367,9 @@ async function managePartner(path,b,now){
   if(b.op==='remove')rows.splice(rows.indexOf(old),1)
   else{
    check(b.op!=='show'||b.confirmed===true,'Cần xác nhận quyền chia sẻ và chỗ trống.')
-   old.at=now;old.live=b.op==='show';old.version++
+   if(host&&b.op==='pause')old.withdrawn=true
+   check(b.op!=='show'||!old.withdrawn,'Chủ trọ đã tạm ẩn. Cần chủ trọ gửi lại tin.',409)
+   old.pending=false;old.at=now;old.live=b.op==='show';old.version++
   }
  }
  try{await putLedger(path+'.partner-rooms.json',JSON.stringify(rows),{ifMatch:tag})}
@@ -445,7 +490,7 @@ export async function run(req, res, path) {
         "linkGoogle",
         "join",
         "recover",
-        "signal","flag","moderate","roles","exportRequest","room",
+        "hostDesk","partnerFees","signal","flag","moderate","roles","exportRequest","room",
         "keyStart",
         "keyLogin",
       ].includes(action)
@@ -511,7 +556,7 @@ export async function run(req, res, path) {
       // The operator session cannot perform member actions or claim an old profile.
       const operatorPath=path+".operator.json";
       const rolePath=path+".roles.json";
-      const management=["partnerRooms","overview","campaignCost","moderate","archives","stats","roles","journal","rightsHistory","exportRequest","logout"].includes(action);
+      const management=["partnerFees","partnerRooms","overview","campaignCost","moderate","archives","stats","roles","journal","rightsHistory","exportRequest","logout"].includes(action);
       const roleFile=(identity||management||me?.delegate)?await get(rolePath):null;
       const roles=roleFile?await new Response(roleFile.stream).json():
         initialRoles(path.startsWith("checks/")?"":process.env.RM_INITIAL_ADMINS);
@@ -803,6 +848,18 @@ export async function run(req, res, path) {
         const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
         const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
+        if(action==='hostDesk'){
+          check(req.headers.origin&&me.p&&!me.adminHidden&&!me.inviteLimited,'Tài khoản chưa thể gửi tin.',403)
+          const host=hash('room-host:'+me.id)
+          const rows=b.op==='list'?(await partnerStore(path)).rows:await managePartner(path,b,now,host)
+          const mine=rows.filter(r=>r.host===host).map(({host,partner,...r})=>({...r,live:!!partnerPublic(r,now)}))
+          return ()=>res.json({rows:mine})
+        }
+        if(action==='partnerFees'){
+          check(owner&&req.headers.origin,'Chỉ chủ dự án được quản lý khoản thu.',403)
+          const entries=await fees53(path,b,now)
+          return ()=>res.json({entries})
+        }
         if(action==='partnerRooms'){
           check(owner&&req.headers.origin,'Chỉ chủ dự án được quản lý nguồn phòng.',403)
           const rows=await managePartner(path,b,now)
@@ -942,6 +999,8 @@ export async function run(req, res, path) {
             if(can("traffic")){
               if(owner){
                 result.roomImpact=full.roomImpact
+                result.roomHistory=full.roomHistory
+                try{result.partnerFees=await fees53(path)}catch{result.partnerFees=null}
                 try{result.partnerRooms=(await partnerStore(path)).rows}
                 catch{result.partnerRooms=null}
               }
@@ -1081,6 +1140,7 @@ export async function run(req, res, path) {
               const today=new Date(now+25200000).toISOString().slice(0,10);
               const validDay=d=>typeof d==="string"&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
               const ledger=space.ledger??=[];
+              if(['shortlist','moveIn'].includes(b.op))remember53(space,me.id,u.id,now)
               if(b.op==="shortlist"){
                 await editBoard(space,users,me,u,path,b,now)
               }else if(b.op==="visitAnswer"){
@@ -1162,6 +1222,7 @@ export async function run(req, res, path) {
                 if(b.op==="remove") tasks.splice(b.index,1);
                 else {check(b.op==="toggle");tasks[b.index].done=!tasks[b.index].done;}
               }
+              if(['shortlist','moveIn'].includes(b.op))remember53(space,me.id,u.id,now)
               owner.notes[peer.id]={...space,tasks,rev:b.rev+1};
             }else{
               check(b.version===(current?.version||0),"Thỏa thuận đã đổi. Hãy tải lại để xem bản mới.",409);
