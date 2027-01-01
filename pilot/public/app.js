@@ -302,10 +302,120 @@ function register54(){
  open('<form id="join" data-host="1"><section class="stage"><h2>Đăng ký chủ trọ</h2><p>Quản lý phòng và theo dõi lượt lưu và số cặp xác nhận đã xem phòng. Tài khoản này không hiển thị trong danh sách tìm bạn ở ghép.</p><label>Tên hiển thị<input name="name" required minlength="2" maxlength="40" placeholder="Tên chủ trọ hoặc cơ sở"></label>'+account+password(true)+
  '<p>'+policyLink('dieu-khoan','Điều khoản sử dụng')+' · '+policyLink('rieng-tu','Quyền riêng tư')+'</p><label><input type="checkbox" name="terms" required> Tôi đồng ý với điều khoản sử dụng.</label><label><input type="checkbox" name="consent" required> Tôi đồng ý lưu thông tin để tạo tài khoản và quản lý tin.</label></section><button class="primary" type="submit">Tạo tài khoản chủ trọ</button>'+btn('login','Đã có tài khoản? Đăng nhập')+'</form>',false)
 }
+let roomFilters55={area:'',limit:'',party:'1',direct:false,checked:false,order:'area'},tab55='rooms',take55=8
+function go55(tab){
+ tab55=tab||'rooms'
+ modal.close()
+ if(location.hash!=='#tim-phong')location.hash='tim-phong'
+ else render()
+ scrollTo(0,0)
+}
+function browse55(){
+ stopAreaMap()
+ pageBusy++
+ header.innerHTML='<nav style="display:flex;align-items:center;justify-content:space-between;width:100%;max-width:1160px;margin:auto;box-sizing:border-box;padding:0 5%;gap:12px;flex-wrap:wrap"><a href="#" style="font-size:17px;color:#08483f;text-decoration:none;font-weight:800">RoommateMatch</a><a href="#" style="font-weight:650;color:#07594d">Trang chủ</a></nav>'
+ $('footer').innerHTML=''
+ const owner=draftKey
+ main.innerHTML='<section id="market55" class="wrap"><p role="status">Đang tìm phòng tại Hà Nội…</p></section>'
+ const root=$('#market55')
+ const style=document.createElement('style')
+ style.textContent="#market55{max-width:1100px;padding:18px 18px 110px;margin:auto;color:#123c37;box-sizing:border-box}\n#market55 *{box-sizing:border-box;min-width:0}\n#market55 .lead55{background:linear-gradient(120deg,#073e37,#106656);padding:clamp(20px,4vw,44px);border-radius:24px;color:white}\n#market55 .lead55 small{color:#a5efcf;font-weight:700;font-size:12px}\n#market55 .lead55 h1{color:white;letter-spacing:-.035em;font-size:clamp(27px,5vw,42px);margin:12px 0}\n#market55 .lead55 p{color:#e6fff7;max-width:560px;margin:0}\n#market55 .line55{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}\n#market55 .filters55,#market55 .rooms55{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}\n#market55 .filters55{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px}\n#market55 label{font-weight:600;font-size:14px;display:block}\n#market55 select,#market55 input:not([type=checkbox]){font:inherit;font-size:16px;font-weight:450;background:white;border:1px solid #c1d7d1;color:#163e38;border-radius:12px;min-height:46px;padding:8px;width:100%;display:block;margin:5px 0}\n#market55 input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#086253;display:inline}\n#market55 article{padding:17px 18px 8px;background:#fff;border-radius:19px;border:1px solid #d2e4df;box-shadow:0 5px 18px #083f3507;overflow-wrap:anywhere}\n#market55 article>.line55:first-child{margin:0 0 10px;justify-content:space-between;color:#07574f}\n#market55 article h3{font-size:21px;line-height:1.3;margin:8px 0}\n#market55 article>strong{font-size:17px;color:#086457}\n#market55 p{font-size:15px;line-height:1.55}\n#market55 button{min-height:44px;font-size:14px;padding:10px 15px}\n#market55 .badge55{background:#e3f6ef;padding:6px 10px;border-radius:10px;color:#075647;font-weight:650}\n#market55 summary{font-size:14px;cursor:pointer;font-weight:650;padding:10px 0}\n#market55 .slot55{padding:10px 0}\n#market55 [hidden]{display:none!important}\n#market55 [role=status]:empty{display:none}\n#market55 [role=status]{background:#fff6e4;padding:12px;border-radius:12px;color:#67420a}\n@media(max-width:720px){#market55 .filters55{grid-template-columns:1fr 1fr;align-items:end}#market55{padding:12px 12px 100px}#market55 .line55{gap:7px}#market55 button{padding:9px 12px}}\n"
+ main.append(style)
+ let data,busy=false
+ const current=()=>root.isConnected&&owner===draftKey&&location.hash==='#tim-phong'
+ const button=(op,title,i='',primary=false)=>'<button type="button" data-market="'+op+'" data-index="'+i+'" class="'+(primary?'primary':'outline')+'">'+title+'</button>'
+ const day=n=>new Date(n+25200000).toISOString().slice(0,10)
+ const when=n=>new Date(n).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'})
+ const options=(rows,v)=>rows.map(([k,t])=>'<option value="'+k+'" '+(String(v)===String(k)?'selected':'')+'>'+esc(t)+'</option>').join('')
+ const area=r=>esc(fields.area[1][r.area]||'Hà Nội')
+ const cost=r=>r.price&&Number.isInteger(r.fees)&&Number.isInteger(r.utilities)?r.price+r.fees+r.utilities:null
+ const label={waiting:'Chờ phản hồi',accepted:'Đã đồng ý',cancelled:'Đã hủy',declined:'Đã từ chối',expired:'Quá giờ phản hồi',past:'Đã qua',stale:'Tin đã đổi hoặc hết hạn',visited:'Hai bên xác nhận đã xem'}
+ const timeNow=()=>Date.now()+(data.offset||0)
+ function roomCard(r){
+  const i=data.list.indexOf(r),total=cost(r),end=r.expiresAt||timeNow()+14*86400000
+  return '<article><div class="line55"><small>'+area(r)+' · '+r.slots+' chỗ</small>'+(r.checkedAt?'<small class="badge55">Đã đối chiếu</small>':'')+'</div><h3>'+esc(r.name)+'</h3><strong>'+(r.price?vnd(r.price)+' / người / tháng':'Cần hỏi giá thuê')+'</strong><p>'+(total?'Gồm phí và điện nước ước tính '+vnd(total):'Chưa đủ thông tin về tổng chi phí')+'</p>'+
+   '<details><summary>Chi phí và chi tiết</summary><p>'+[['Tiền cọc',r.deposit],['Điện nước',r.utilities],['Phí khác',r.fees]].map(([k,n])=>k+' · '+(n==null?'Chưa rõ':vnd(n))).join('<br>')+'</p><p>'+(r.checkedAt?'Chủ dự án đối chiếu giá, khu vực và chỗ trống với chủ trọ ngày '+day(r.checkedAt).split('-').reverse().join('/')+'. ':'')+'Hãy xem phòng trước khi chuyển tiền.</p></details>'+
+   '<div class="line55">'+(r.own?btn('hostDesk','Quản lý tin này','outline'):!data.logged?btn('login',r.direct?'Đăng nhập để hẹn xem':'Đăng nhập để xem nguồn','primary'):r.direct&&data.hostOnly?'<small>Tài khoản dành cho chủ trọ</small>':r.direct&&end<=timeNow()+1800000?'<small>Tin sắp hết hạn</small>':r.direct?button('ask','Hẹn xem với chủ trọ',i,true):'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Liên hệ qua tin gốc</a>')+'</div>'+
+   '<div class="slot55" hidden><label>Ngày xem<input type="date" min="'+day(timeNow())+'" max="'+day(end-1)+'" value="'+day(Math.min(end-1,timeNow()+86400000))+'"></label><label>Giờ Hà Nội<input type="time" min="07:00" max="20:59" value="17:30"></label><label>Số người ở<select>'+options(r.slots>1?[[1,'1 người'],[2,'2 người']]:[[1,'1 người']],roomFilters55.party)+'</select></label><p>Hẹn trước giờ tin hết hạn lúc '+when(end)+'. Chủ trọ nhận giờ hẹn, số người và mã lịch. Theo dõi phản hồi ở Lịch xem.</p>'+button('send','Gửi yêu cầu',i,true)+'</div></article>'
+ }
+ function visitCard(t,i){
+  const incoming=t.incoming,open=t.state==='waiting',booked=t.state==='accepted',future=t.when>timeNow()
+  return '<article><div class="line55"><small>'+ (incoming?'Lịch nhận':'Lịch gửi')+' · '+esc(t.code.slice(-6).toUpperCase())+'</small><small class="badge55">'+label[t.state]+'</small></div><h3>'+esc(t.name)+'</h3><strong>'+when(t.when)+'</strong><p>'+area(t)+' · '+t.party+' người ở</p>'+
+   (t.place?'<p>Điểm gặp · <b>'+esc(t.place)+'</b></p>':'')+
+   (open&&incoming?'<label>Điểm gặp công cộng<input maxlength="80" placeholder="Ví dụ Cổng chính PTIT Hà Đông"></label><small>Chỉ người gửi lịch thấy điểm hẹn. Không ghi địa chỉ nhà hoặc số điện thoại.</small>':'')+
+   '<div class="line55">'+(open&&incoming?button('accept','Đồng ý',i,true)+button('decline','Từ chối',i):open||booked&&future?button('cancel','Hủy lịch',i):booked?t.marked?'<small>Đã ghi nhận, chờ phía còn lại.</small>':button('seen','Xác nhận đã xem',i,true):'')+'</div></article>'
+ }
+ function paint(message=''){
+  if(!current())return
+  const f=roomFilters55
+  if(data.hostOnly)tab55='visits'
+  if(!data.logged)tab55='rooms'
+  const visits=tab55==='visits'
+  const rows=data.list.filter(r=>(!f.area||r.area===Number(f.area))&&(!f.limit||r.price>0&&r.price<=Number(f.limit))&&r.slots>=Number(f.party)&&(!f.direct||r.direct)&&(!f.checked||r.checkedAt))
+  const amount=r=>f.order==='total'?cost(r)??Infinity:r.price||Infinity
+  rows.sort((a,b)=>(f.order==='area'?area(a).localeCompare(area(b),'vi'):amount(a)-amount(b))||a.name.localeCompare(b.name,'vi'))
+  const waiting=data.visits.filter(t=>t.incoming&&t.state==='waiting').length
+  root.innerHTML='<div class="lead55"><small>ROOMMATEMATCH　 /　 HÀ NỘI</small><h1>'+(visits?'Lịch xem phòng':'Tìm phòng tại Hà Nội')+'</h1><p>'+(visits?'Lịch theo giờ Việt Nam. Làm mới để nhận phản hồi.':'Tìm cho riêng bạn hoặc cho hai người. Bạn có thể hẹn xem trước khi có bạn ở ghép.')+'</p></div>'+
+   '<div class="line55">'+(!data.hostOnly?button('rooms','Tìm phòng','',!visits):btn('hostDesk','Tin của tôi','outline'))+(data.logged?button('visits','Lịch xem'+(waiting?' ('+waiting+')':''),'',visits):btn('join','Tạo hồ sơ','outline'))+button('refresh','Làm mới')+'</div><p role="status">'+esc(message)+'</p>'+
+   (visits?'<div class="rooms55">'+(data.visits.map(visitCard).join('')||'<p>Bạn chưa có lịch xem phòng.</p>')+'</div><small>Chỉ hiển thị lịch trong 30 ngày kể từ giờ hẹn. Khi tin thay đổi hoặc hết hạn, hãy hẹn lại.</small>':
+    '<div class="filters55"><label>Khu vực<select name="area">'+options([['','Toàn Hà Nội'],...fields.area[1].map((v,i)=>[i,v])],f.area)+'</select></label><label>Giá thuê tối đa / người<select name="limit">'+options([['','Mọi mức giá'],...[1,1.5,2,2.5,3,4,5,7,10].map(n=>[n*1e6,vnd(n*1e6)])],f.limit)+'</select></label><label>Số chỗ tối thiểu<select name="party">'+options([[1,'1 chỗ'],[2,'2 chỗ']],f.party)+'</select></label><label>Sắp xếp<select name="order">'+options([['area','Khu vực'],['price','Giá thuê thấp nhất'],['total','Tổng chi phí thấp nhất']],f.order)+'</select></label></div>'+
+    '<div class="line55"><label><input name="direct" type="checkbox" '+(f.direct?'checked':'')+'> Hẹn trực tiếp</label><label><input name="checked" type="checkbox" '+(f.checked?'checked':'')+'> Đã đối chiếu</label></div><div class="line55">'+button('apply','Áp dụng bộ lọc','',true)+button('reset','Đặt lại')+'</div>'+
+    '<h2>'+rows.length+' tin phù hợp</h2><div class="rooms55">'+(rows.slice(0,take55).map(roomCard).join('')||'<p>'+(data.list.length?'Hãy thử mở rộng khu vực hoặc mức giá.':'Hiện chưa có tin còn chỗ. Bạn có thể quay lại sau hoặc tìm bạn cùng thuê.')+'</p>')+'</div>'+(rows.length>take55?button('more','Xem thêm phòng'):''))
+ }
+ async function run(payload,message){
+  if(busy)return
+  busy=true
+  const result=root.querySelector('[role=status]')
+  result.textContent='Đang cập nhật…'
+  try{
+   const response=await fetch('/api/pilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:deadline(16000)})
+   const d=await response.json()
+   if(!response.ok)throw Error(d.error||'Chưa tải được dữ liệu.')
+   if(!current())return
+   data=d;data.offset=d.now-Date.now()
+   if(payload.action==='roomVisit')tab55='visits'
+   paint(message)
+   if(payload.action==='roomVisit')scrollTo(0,0)
+  }catch(e){
+   result.textContent=e.message
+   result.scrollIntoView({block:'center'})
+   if(!data)root.insertAdjacentHTML('beforeend',button('refresh','Thử lại'))
+  }finally{busy=false}
+ }
+ root.onclick=e=>{
+  const b=e.target.closest('[data-market]')
+  if(!b)return
+  e.stopPropagation()
+  if(busy)return
+  const op=b.dataset.market,i=Number(b.dataset.index),card=b.closest('article')
+  if(op==='refresh')return run({action:'roomMarket'})
+  if(op==='rooms'||op==='visits'){tab55=op;return run({action:'roomMarket'})}
+  if(op==='apply'||op==='reset'){
+   for(const el of root.querySelectorAll('[name]'))roomFilters55[el.name]=el.type==='checkbox'?op==='apply'&&el.checked:op==='apply'?el.value:el.options[0].value
+   take55=8;return paint('Đã cập nhật kết quả.')
+  }
+  if(op==='more'){take55+=8;return paint()}
+  if(op==='ask'){
+   const slot=card.querySelector('.slot55');slot.hidden=!slot.hidden
+   if(!slot.hidden)slot.scrollIntoView({block:'nearest'});return
+  }
+  if(op==='send'){
+   const slot=card.querySelector('.slot55'),[date,time]=slot.querySelectorAll('input'),r=data.list[i]
+   const when=Date.parse(date.value+'T'+time.value+':00+07:00')
+   if(!Number.isFinite(when))return note('Chọn ngày và giờ xem.')
+   return run({action:'roomVisit',op:'ask',room:r.id,version:r.version,when,party:Number(slot.querySelector('select').value)},'Đã gửi lịch cho chủ trọ.')
+  }
+  const t=data.visits[i]
+  if(!confirm('Xác nhận thao tác “'+b.textContent+'” cho '+t.name+' lúc '+when(t.when)+'?'))return
+  return run({action:'roomVisit',op,rev:t.rev,code:t.code,place:card.querySelector('input')?.value},'Đã cập nhật lịch xem.')
+ }
+ run({action:'roomMarket'})
+}
+
 function hostHome54(){
  header.innerHTML='<nav><strong>RoommateMatch</strong>'+btn('logout','Đăng xuất','outline')+'</nav>'
  $('footer').innerHTML='<div class="wrap">'+btn('help','Trợ giúp')+policyLink('rieng-tu','Quyền riêng tư')+'</div>'
- main.innerHTML='<div class="wrap" style="max-width:780px;padding:22px 16px 90px"><section style="padding:26px 22px;background:#074c42;color:white;border-radius:24px"><small style="color:#bcf1d9">TÀI KHOẢN CHỦ TRỌ</small><h1 style="font-size:28px;color:white;overflow-wrap:anywhere;margin:12px 0">'+esc(me.name)+'</h1><p style="color:#ecfff8">Theo dõi tin đăng, cập nhật chỗ trống và xem phản hồi của người tìm phòng.</p><div class="rmActions">'+btn('hostDesk','Quản lý tin phòng','outline')+'</div></section>'+
+ main.innerHTML='<div class="wrap" style="max-width:780px;padding:22px 16px 90px"><section style="padding:26px 22px;background:#074c42;color:white;border-radius:24px"><small style="color:#bcf1d9">TÀI KHOẢN CHỦ TRỌ</small><h1 style="font-size:28px;color:white;overflow-wrap:anywhere;margin:12px 0">'+esc(me.name)+'</h1><p style="color:#ecfff8">Theo dõi tin đăng, cập nhật chỗ trống và xem phản hồi của người tìm phòng.</p><div class="rmActions">'+btn('hostDesk','Quản lý tin phòng','outline')+btn('calendar55','Lịch xem phòng','outline')+'</div></section>'+
  '<section class="panel"><h2>Trước khi đăng</h2><p>Chuẩn bị liên kết tin công khai và chi phí mỗi người. Chỉ những tin đã duyệt còn ít nhất hai chỗ mới có thể được gợi ý.</p><p>Tin có hiệu lực 14 ngày. Khi thay đổi giá hoặc số chỗ, bạn cần gửi duyệt lại.</p></section>'+settings()+'</div>'
 }
 
@@ -1212,6 +1322,7 @@ function accountPanel(){
   sections.push(['Hồ sơ và phòng ở',[
    ['preview','Xem hồ sơ của tôi',icon('M2 12Q12 -3 22 12Q12 27 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12'),'xem trước trang cá nhân'],
    ['goto','Chỉnh sửa hồ sơ',glyph.guests,'thông tin cá nhân ảnh đại diện','edit'],
+   ['market55','Tìm phòng',pin,'phòng trọ cho thuê'],['calendar55','Lịch xem phòng',glyph.calendar,'hẹn chủ trọ'],
    ['hostDesk','Cổng chủ trọ',wallet,'gửi tin phòng đối tác'],
    ['editRoom','Phòng của tôi',icon('M3 10L12 3L21 10V21H14V14H10V21H3Z'),'cho thuê đăng phòng trọ']
   ]])
@@ -1955,7 +2066,7 @@ function mast(){
  <h1 id="rmHeadline">Tìm bạn ở ghép<br><em>hợp nếp sống<svg viewBox="0 0 310 20" aria-hidden="true" preserveAspectRatio="none"><path d="M4 15 Q142 -4 304 10 Q228 10 196 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></em></h1>
  <p>${me?'Tìm người cùng khu vực, vừa ngân sách và hợp với giờ giấc sinh hoạt của bạn.':campaignIntro|| (inviteKind?inviteLine[inviteKind]:'Cùng tầm giá, liệu có hợp giờ giấc? So sánh khu vực, ngân sách và thói quen trước khi hẹn xem phòng.')}</p>
  <div class="rmActions">${me?btn('exploreNow','Tìm bạn ngay '+icon('M4 12H20M13 5L20 12L13 19'),'primary')+btn('share',glyph.share+' Mời bạn bè','rmAlt'):campaignTag==='vietnext'?btn('previewFit','Thử độ hợp gu','primary')+btn('join','Tạo hồ sơ','rmAlt'):inviteKind||campaignIntro?btn('join','Tạo hồ sơ miễn phí','primary')+btn('previewFit','Thử độ hợp gu','rmAlt'):btn('exploreNow',lens+' Tìm nhanh','primary')+btn('previewFit','Thử độ hợp gu','rmAlt')}</div>
- ${me?'':'<div class="previewHint">Thử 4 tình huống, không cần đăng nhập.</div>'}
+ <button type="button" data-a="market55" style="display:inline-flex;align-items:center;min-height:44px;gap:8px;color:#e1fff4;background:transparent;border:0;font-weight:650;padding:8px 0;font-size:15px">${pin} Tìm phòng tại Hà Nội</button>
  </div>
  <div class="rmDeck" role="group" aria-label="Những góc ở ghép minh họa">
  <div class="rmPicture">${sceneImage(sceneIndex)}</div>
@@ -2193,6 +2304,7 @@ function respond(text){
  thread.scrollTop=thread.scrollHeight
 }
 function render() {
+ if(location.hash==='#tim-phong')return browse55()
  if(me?.hostOnly)return hostHome54()
  analyticsScreen(me?page:"home")
  siteEnd()
@@ -2293,6 +2405,7 @@ function connectionsPage(){
 }
 
 function dashboard() {
+ if(location.hash==='#tim-phong')return
  stopAreaMap()
  if(hiddenByAdmin&&page!=='edit'){
  main.innerHTML='<div class="wrap panel"><h2>Hồ sơ đang được quản trị viên ẩn</h2><p>Tạm dừng kết nối và trò chuyện. Bạn vẫn có thể sửa hồ sơ hoặc yêu cầu xem xét.</p>'+btn('edit','Sửa hồ sơ','primary')+policyLink('an-toan','Yêu cầu xem xét')+'</div>'
@@ -4292,6 +4405,7 @@ function messages(p){
 modal.addEventListener('close',()=>$('#msgs')?.onscroll?.())
 let syncTag,quietPolls=0,mailErrors=0
 async function pollMail(force=false,full=false){
+ if(location.hash==='#tim-phong')return
  if(!me||document.hidden||pollBusy||checking||paused)return
  pollBusy=true
  if(main.hasAttribute('aria-busy')){pollBusy=false;return}
@@ -4906,6 +5020,7 @@ document.onclick = async (e) => {
   }
   if(['dropFile','swapFile','firstFile','undoFile'].includes(a))return manageFile(a,b)
   if(a==='flash')return gemini(b)
+  if(a==='market55'||a==='calendar55')return go55(a==='calendar55'?'visits':'rooms')
   if(a==='hostJoin')return register54()
   if(a==='hostDesk')return hostDesk()
   if(a==='editRoom')return editor()
@@ -5276,6 +5391,11 @@ async function posterStudio(){
  }catch{if(root.isConnected)root.innerHTML=btn('poster','Tải lại mẫu','primary')}
 }
 function checkPreview(){
+ if(location.hash==='#tim-phong'||$('#market55')){
+  if(location.hash==='#tim-phong'&&$('#market55'))return
+  if(modal.open)modal.close()
+  render();scrollTo(0,0);return
+ }
  if(location.hash==='#poster'&&!modal.open)return posterStudio()
  if(location.hash==='#7ngay'&&!modal.open)return weekGame()
  if(location.hash==='#hop-gu'&&!modal.open)previewFit()

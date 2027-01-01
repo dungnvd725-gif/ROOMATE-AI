@@ -329,6 +329,99 @@ async function clearHost54(path,me){
  if(rows.length!==next.length)await putLedger(path+'.partner-rooms.json',JSON.stringify(next),{ifMatch:tag})
 }
 
+const tourDay55=86400000
+const hostKey55=u=>hash('room-host:'+u.id)
+const guestKey55=u=>hash('room-visit:'+u.id)
+async function visitStore55(path,now){
+ const name=path+'.room-visits.json',file=await getLedger(name)
+ const rows=file?await new Response(file.stream).json():[]
+ if(!Array.isArray(rows)||file&&!file.blob.etag)throw Error('Invalid viewing ledger')
+ return {rows:rows.filter(t=>t.when>now-30*tourDay55),async save(list){
+  try{await putLedger(name,JSON.stringify(list),{ifMatch:file?.blob.etag})}
+  catch(e){if(e instanceof SpendConflict)check(false,'Lịch vừa thay đổi. Hãy làm mới.',409);throw e}
+ }}
+}
+function liveRooms55(rows,users,now){
+ const hosts=new Map(users.map(u=>[hostKey55(u),u]))
+ return rows.filter(r=>{
+  const u=hosts.get(r.host)
+  return partnerPublic(r,now)&&r.slots>0&&(!r.host||u&&!u.locked&&!u.adminHidden&&!u.inviteLimited)
+ })
+}
+function state55(t,rooms,now){
+ if(t.state==='cancelled'||t.state==='declined'||t.state==='visited')return t.state
+ if(!rooms.some(r=>r.id===t.room&&r.version===t.version&&r.host===t.host))return 'stale'
+ if(t.state==='waiting'&&t.when<=now)return 'expired'
+ if(t.state==='accepted'&&t.when+7*tourDay55<now)return 'past'
+ return t.state
+}
+async function market55(path,me,users,now){
+ const rooms=liveRooms55((await partnerStore(path)).rows,users,now)
+ const host=me&&hostKey55(me),guest=me&&guestKey55(me)
+ const list=rooms.map(r=>({
+  id:r.id,version:r.version,name:r.name,area:r.area,slots:r.slots,price:r.price,utilities:r.utilities,fees:r.fees,
+  deposit:r.deposit,distance:r.distance,expiresAt:r.at+partnerTTL,checkedAt:r.checkedAt,direct:!!r.host,own:!!host&&host===r.host,
+  url:!r.host&&me?r.url:undefined
+ }))
+ const visits=me?(await visitStore55(path,now)).rows.filter(t=>t.host===host||t.guest===guest).map(t=>{
+  const state=state55(t,rooms,now),incoming=t.host===host
+  return {code:t.code,name:t.name,area:t.area,when:t.when,party:t.party,incoming,state,rev:t.rev,
+   place:['accepted','visited'].includes(state)?t.place:undefined,marked:!!(incoming?t.hostSeen:t.guestSeen)}
+ }):[]
+ return {list,visits,logged:!!me,hostOnly:!!me?.hostOnly,now}
+}
+async function changeVisit55(path,me,users,b,now){
+ const rooms=liveRooms55((await partnerStore(path)).rows,users,now)
+ const store=await visitStore55(path,now),list=store.rows
+ const host=hostKey55(me),guest=guestKey55(me)
+ if(b.op==='ask'){
+  check(!me.hostOnly&&!me.inviteLimited&&!me.adminHidden,'Tài khoản này chưa thể gửi lịch.',403)
+  const r=rooms.find(r=>r.id===b.room&&r.version===b.version)
+  check(r?.host&&host!==r.host,'Tin đã đổi hoặc không hỗ trợ đặt lịch trực tiếp.',409)
+  const landlord=users.find(u=>hostKey55(u)===r.host)
+  check(landlord&&!landlord.blocked.includes(me.id)&&!me.blocked.includes(landlord.id),'Không thể liên hệ.',403)
+  check([1,2].includes(b.party)&&b.party<=r.slots,'Không đủ chỗ.')
+  check(Number.isSafeInteger(b.when)&&b.when>=now+1800000&&b.when<Math.min(now+14*tourDay55,r.at+partnerTTL)&&b.when%60000===0,'Chọn giờ cách hiện tại ít nhất 30 phút và trước khi tin hết hạn.')
+  const hour=new Date(b.when+25200000).getUTCHours()
+  check(hour>=7&&hour<21,'Giờ xem từ 7h đến trước 21h.')
+  const open=list.filter(t=>t.guest===guest&&['waiting','accepted'].includes(state55(t,rooms,now))&&t.when>now)
+  check(!open.some(t=>t.room===r.id),'Bạn đã có lịch chờ hoặc được nhận cho phòng này.',409)
+  check(open.length<5&&list.filter(t=>t.guest===guest&&now-t.at<tourDay55).length<8&&list.length<3000,'Đã đạt giới hạn yêu cầu. Hãy thử lại sau.',429)
+  list.unshift({code:id().slice(0,18),host:r.host,guest,room:r.id,version:r.version,name:r.name,area:r.area,party:b.party,when:b.when,at:now,state:'waiting',rev:1})
+ }else{
+  const t=list.find(t=>t.code===b.code)
+  check(t&&(t.guest===guest||t.host===host),'Không có quyền xử lý lịch.',403)
+  const incoming=t.host===host,state=state55(t,rooms,now)
+  check(t.rev===b.rev,'Lịch đã cập nhật, hãy làm mới.',409)
+  if(b.op==='seen'){
+   check(state==='accepted'&&now>=t.when,'Chỉ xác nhận sau giờ hẹn.',409)
+   t[incoming?'hostSeen':'guestSeen']=true
+   if(t.hostSeen&&t.guestSeen)t.state='visited'
+  }else{
+   check(state==='waiting'||state==='accepted'&&t.when>now,'Lịch không còn hiệu lực.',409)
+   if(b.op==='cancel'){t.state='cancelled';delete t.place}
+   else{
+    check(incoming&&state==='waiting'&&['accept','decline'].includes(b.op),'Chỉ chủ tin được phản hồi.',403)
+    if(b.op==='accept'){
+     check(!me.adminHidden&&!me.inviteLimited&&typeof b.place==='string'&&/^[\p{L}\p{M}0-9 ,.-]{5,80}$/u.test(b.place.trim())&&b.place.replace(/\D/g,'').length<8,'Nhập điểm gặp công cộng, không kèm số điện thoại.')
+     check(!list.some(x=>(x.host===t.host||x.guest===t.guest)&&Math.abs(x.when-t.when)<1800000&&state55(x,rooms,now)==='accepted'),'Một bên đã có lịch trong vòng 30 phút.',409)
+     t.state='accepted';t.place=b.place.trim()
+    }else t.state='declined'
+   }
+  }
+  t.rev++
+ }
+ await store.save(list)
+}
+async function control55(path,users,now,rows){
+ const rooms=liveRooms55(rows,users,now),stats={live:rooms.length,direct:rooms.filter(x=>x.host).length,slots:rooms.reduce((s,x)=>s+x.slots,0),pending:rows.filter(x=>x.pending).length,waiting:0,accepted:0,visited:0,total:0,declined:0,cancelled:0,past:0,stale:0,expired:0}
+ for(const t of (await visitStore55(path,now)).rows){
+  if(t.at<now-30*tourDay55)continue
+  stats.total++;stats[state55(t,rooms,now)]++
+ }
+ return stats
+}
+
 async function fees53(path,b,now){
  const name=path+'.partner-fees.json'
  const file=await getLedger(name)
@@ -554,7 +647,7 @@ export async function run(req, res, path) {
         "linkGoogle",
         "join",
         "recover",
-        "hostDesk","partnerFees","signal","flag","moderate","roles","exportRequest","room",
+        "roomVisit","hostDesk","partnerFees","signal","flag","moderate","roles","exportRequest","room",
         "keyStart",
         "keyLogin",
       ].includes(action)
@@ -591,6 +684,12 @@ export async function run(req, res, path) {
     const token = hash(
       req.headers.cookie?.match(/(?:^|; )rm=([a-f0-9]{48})(?:;|$)/)?.[1] || "",
     );
+    if(action==='roomMarket'){
+      const roster=await readRoster(path)
+      const member=roster.find(x=>x.session===token&&x.expire>now)
+      check(!member?.locked,'Tài khoản đã bị khóa.',403)
+      return res.json(await market55(path,member,roster,now))
+    }
     if(action==="avatarPage"){
       check(typeof b.viewer==="string"&&b.viewer.length<=128&&
         Array.isArray(b.ids)&&b.ids.length>0&&b.ids.length<=12&&
@@ -914,6 +1013,12 @@ export async function run(req, res, path) {
         const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
         const requireRight=k=>check(can(k),"Quyền đã thay đổi. Hãy làm mới trang quản trị.",403);
+        if(action==='roomVisit'){
+          check(me.p&&req.headers.origin,'Vui lòng đăng nhập.',403)
+          await changeVisit55(path,me,users,b,now)
+          const data=await market55(path,me,users,now)
+          return ()=>res.json(data)
+        }
         if(action==='hostDesk'){
           check(req.headers.origin&&me.p&&!me.adminHidden&&!me.inviteLimited,'Tài khoản chưa thể gửi tin.',403)
           const host=hash('room-host:'+me.id)
@@ -1073,6 +1178,7 @@ export async function run(req, res, path) {
                 try{result.partnerFees=await fees53(path)}catch{result.partnerFees=null}
                 try{const stats=roomStats54(users);result.partnerRooms=(await partnerStore(path)).rows.map(r=>({...r,metrics:stats(r)}))}
                 catch{result.partnerRooms=null}
+                try{result.roomControl=await control55(path,users,now,result.partnerRooms)}catch{result.roomControl=null}
               }
               try{result.traffic=trafficReport(await trafficStore(trafficFile),full.s)}
               catch{result.traffic=null}
@@ -1168,6 +1274,9 @@ export async function run(req, res, path) {
               ),
               "Sai mật khẩu.",
             );
+            const calendar=await visitStore55(path,now)
+            const remaining=calendar.rows.filter(t=>t.host!==hostKey55(me)&&t.guest!==guestKey55(me))
+            if(remaining.length!==calendar.rows.length)await calendar.save(remaining)
             await clearHost54(path,me)
             users.splice(users.indexOf(me), 1);
             for (const u of users) {

@@ -2259,6 +2259,26 @@ function renderReports(){
  reset.onclick=()=>{queue=freshQueue();sync();input.focus()}
  sync()
 }
+function overview55(d){
+ const x=d.roomControl
+ if(!x)return d.roomControl===null?'<p>Chưa tải được lịch xem phòng. Hãy làm mới.</p>':''
+ const j=d.usage.journey,flow=d.usage.sourceTotal?.focus?.ops?.shared?.any
+ const money=n=>n.toLocaleString('vi-VN')+' ₫'
+ const fees=d.partnerFees,month=adminDate(d.s.now).slice(0,7)
+ const net=fees?.reduce((n,r)=>n+(r.payments||[]).filter(p=>p.day.slice(0,7)===month).reduce((s,p)=>s+p.amount,0),0)
+ const due=fees?.reduce((n,r)=>n+r.expected-r.received,0)
+ const flagged=d.partnerRooms.filter(r=>r.metrics?.flags.some(Boolean)).length
+ const rate=x.total?pct(x.visited,x.total):'—'
+ const stats=[
+  ['Tài khoản',j.registered+' / '+j.limit,j.hostAccounts+' tài khoản chủ trọ'],
+  ['Tin còn chỗ',x.live,x.direct+' tin hẹn trực tiếp · '+x.slots+' chỗ'],
+  ['Cặp đã kết nối',flow?.[0]??'—',(flow?.[6]??'—')+' cặp xác nhận ở chung'],
+  ['Thu ròng tháng này',fees?money(net):'—',fees?'Còn thu '+money(due):'Chưa tải sổ phí']
+ ]
+ const stages=[['Đã gửi',x.total],['Chờ phản hồi',x.waiting],['Đã nhận lịch',x.accepted],['Hai bên đã xem',x.visited],['Từ chối',x.declined],['Đã hủy',x.cancelled],['Hết hạn hoặc tin đổi',x.stale+x.expired+x.past]]
+ return '<section class="center55"><div class="head55"><h2>Điều hành RoommateMatch</h2><button data-tab="7">Quản lý nguồn phòng</button></div><div class="kpi55">'+stats.map(([k,n,t])=>'<article><small>'+k+'</small><b>'+n+'</b><span>'+t+'</span></article>').join('')+'</div><div class="head55"><h3>Lịch xem trực tiếp · 30 ngày</h3><b>'+rate+' xác nhận đã xem</b></div><div class="stages55">'+stages.map(([k,n])=>'<div><b>'+n+'</b><span>'+k+'</span></div>').join('')+'</div><p>Hiện có '+x.pending+' tin chờ duyệt và '+flagged+' tin có phản hồi cần kiểm tra.</p><small>Ảnh chụp hiện tại, độc lập với bộ lọc ngày. Tỷ lệ tính trên tất cả yêu cầu gửi trong 30 ngày, gồm cả lịch chưa đến hạn. Lịch đã xem cần cả hai bên xác nhận, không tính là ở chung. Chỉ tính các cặp còn kết nối.</small></section>'
+}
+
 function render(){
  const available=[0,8,1,2,3,4,9,5,6,7].filter(i=>i===9?!!D.admins:can(views[i]))
  if(!available.includes(tab))tab=available[0]??-1
@@ -2309,10 +2329,10 @@ function render(){
  '<p>Người mời và cặp được đếm duy nhất trong kỳ. Tỷ lệ tính theo ngày gửi, cặp tính theo ngày chấp nhận. Có tính tài khoản quản trị, không gồm hồ sơ mẫu và tài khoản đã xóa.</p>';
  if(can('traffic'))view.insertAdjacentHTML('beforeend',trafficPanel(true))
  const brief=executive()
- view.innerHTML=printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
+ view.innerHTML=overview55(D)+printOverview(brief)+brief.html+'<details class="qbDetails" '+(wasOpen?'open':'')+'><summary>Xem báo cáo chi tiết</summary>'+view.innerHTML+'</details>'
  view.querySelector('.qbFour')?.insertAdjacentHTML('afterend',actionPanel())
  view.querySelectorAll('[data-tab]').forEach(btn=>{if(!available.includes(+btn.dataset.tab))btn.remove()})
- exportRows=[...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
+ exportRows=[...(D.roomControl?[['Lịch trực tiếp trong 30 ngày','Tổng gửi','Chờ','Đã nhận','Đã xem'],['Yêu cầu',D.roomControl.total,D.roomControl.waiting,D.roomControl.accepted,D.roomControl.visited]]:[]),...brief.rows,...comparePeriods(s).rows,...days,['Tổng kỳ',...Object.keys(dayLabels).map(k=>c[k])],['Tổng thành viên',a.members],['Cặp hiện tại',a.active],['Tỷ lệ trong kỳ',rate],...inventory,['Khu vực','Số phòng'],...byArea];
  }else if(tab===1){
  view.innerHTML='<section><div class="controlsA"><input id="search" placeholder="Tìm tên, khu vực hoặc mã" aria-label="Tìm thành viên"><select id="state" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option>Hiển thị</option><option>Tạm ẩn</option><option>Quản trị đã ẩn</option><option>Giới hạn lời mời</option><option>Tạm dừng</option><option>Đã khóa</option><option>Cần xem xét</option></select></div><div id="people"></div><p>Chọn tên để xem chi tiết. Cờ cần xem xét xuất hiện từ 10 lượt mời trong ngày, không tự động khóa.</p></section>';
  $('#search').value=search;$('#state').value=state;
