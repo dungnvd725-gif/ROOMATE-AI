@@ -180,7 +180,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
-  const ops=focus.ops={hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
+  const ops=focus.ops={outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
   const answerers=new Set(),visitReasons=Array(6).fill(0)
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
   const seven=date(now-7*86400000),fourteen=date(now-14*86400000)
@@ -412,6 +412,19 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         const home=u.notes?.[v.id],slot=home?.appointment
         const done=home?.residents?.length===2
         const visited=home?.visited||[]
+        // Classify each current pair once on each dimension. No location inference.
+        const area=u.p.area===v.p.area?fields.area[1][u.p.area]||'Chưa rõ':'Khác khu vực'
+        const cost=Math.min(u.p.budget,v.p.budget)
+        const band=!Number.isInteger(cost)?'Chưa rõ':cost<3?'Dưới 2 triệu':cost<6?'2 đến 3 triệu':'Trên 3 triệu'
+        const score=fullScore(u.p,v.p,true).score
+        const fit=!Number.isFinite(score)?'Chưa rõ':score>=90?'90% trở lên':score>=80?'80 đến dưới 90%':score>=70?'70 đến dưới 80%':'Dưới 70%'
+        for(const [group,label] of [['area',area],['budget',band],['fit',fit]]){
+          const row=ops.outcomes[group][label]??={pairs:0,visited:0,living:0}
+          row.pairs++
+          if(visited.includes(u.id)&&visited.includes(v.id))row.visited++
+          if(done)row.living++
+        }
+
         for(const member of [u,v]){
           const answer=home?.visitAnswers?.[member.id]
           if(visited.includes(member.id)&&answer&&answer.at<=now&&now-answer.at<30*86400000&&Number.isInteger(answer.choice)&&answer.choice>=0&&answer.choice<6){

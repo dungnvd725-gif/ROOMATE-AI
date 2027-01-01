@@ -1161,3 +1161,15 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .opsReason progress{width:100%;accent-color:#08766b;height:12px}
 .opsReason b{text-align:right}
 @media(max-width:700px){.opsGrid{grid-template-columns:repeat(2,1fr)}.opsGrid div{padding:10px;font-size:13px}.opsReason{grid-template-columns:105px 1fr 2em}}
+
+.pairReport49{border:1px solid #d6e5df;border-radius:20px;background:#fff;padding:clamp(14px,2vw,26px);margin:22px 0;color:#183f39}
+.pairReport49 details{margin:12px 0;border:1px solid #daeae5;border-radius:14px;overflow:hidden}
+.pairReport49 summary{cursor:pointer;background:#edf7f3;font-weight:700;padding:14px;color:#095749}
+.pairReport49 .pairRow49{display:grid;gap:6px;margin:0 15px;padding:14px 0}
+.pairRow49+.pairRow49{border-top:1px solid #e4efeb}
+.pairRow49>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
+.pairRow49 span{color:#086659;font-weight:650;font-variant-numeric:tabular-nums}
+.pairRow49 progress{width:100%;accent-color:#06776a;height:12px;border:none;border-radius:9px;overflow:hidden}
+.pairRow49 progress::-webkit-progress-bar{background:#e8f0ed}
+.pairRow49 progress::-webkit-progress-value{background:#08786c;border-radius:9px}
+.pairRow49 small{font-size:13px;color:#50665f}

@@ -248,7 +248,7 @@ function rosterTag(rows,me,token,now){
  const parts=[token,me.id,!!me.paused,!!me.adminHidden,!!me.inviteLimited,me.profileVersion];
  for(const u of rows){
   const outgoing=sent.has(u.id),incoming=u.sent.includes(me.id);
-  parts.push(u.id,!!u.inviteLimited,u.profileVersion,u.profileEditedAt,u.room?.version,
+  parts.push(u.id,outgoing!==incoming?(outgoing?me.activity?.[u.id]:u.activity?.[me.id])?.started:null,!!u.inviteLimited,u.profileVersion,u.profileEditedAt,u.room?.version,
     Number(outgoing)+2*Number(incoming)+4*Number(saved.has(u.id)));
   if(!outgoing||!incoming)continue;
   const n=me.id<u.id?me.notes?.[u.id]:u.notes?.[me.id];
@@ -1028,8 +1028,19 @@ export async function run(req, res, path) {
               fullScore(me.p, u.p).canInvite,
               "Hai hồ sơ chưa đáp ứng điều kiện ghép đôi.",
             );
+            const accepting=u.sent.includes(me.id)
+            if(b.acceptOnly===true)check(accepting,"Lời mời đã được rút.",409)
+            if(Object.hasOwn(b,'opening')){
+              check(!accepting&&!me.sent.includes(u.id),"Lời mời đã thay đổi. Hãy mở lại hồ sơ.",409)
+              check(b.opening===null||Number.isInteger(b.opening)&&b.opening>=0&&b.opening<5,"Chọn chủ đề hợp lệ.")
+            }
+            const first=!accepting&&!me.sent.includes(u.id)
             invite(me,u,now);
+            if(first)me.activity[u.id].opening=b.opening??null
+            if(accepting&&u.activity?.[me.id])delete u.activity[me.id].opening
           } else if (action === "withdraw") {
+            if(me.activity?.[u.id])delete me.activity[u.id].opening
+            if(u.activity?.[me.id])delete u.activity[me.id].opening
             if(me.sent.includes(u.id)) track(me,u,u.sent.includes(me.id)?"ended":"withdrawals",now);
             me.sent = me.sent.filter((x) => x !== u.id);
             u.sent = u.sent.filter((x) => x !== me.id);
@@ -1037,6 +1048,7 @@ export async function run(req, res, path) {
             if(owner.duos)delete owner.duos[peer.id];
           } else if (action === "decline") {
             check(!me.sent.includes(u.id));
+            if(u.activity?.[me.id])delete u.activity[me.id].opening
             if(u.sent.includes(me.id)) track(u,me,"declines",now);
             u.sent = u.sent.filter((x) => x !== me.id);
           } else if (action === "message") {
@@ -1134,6 +1146,7 @@ export async function run(req, res, path) {
         const people=pageRows.map((u) => {
             const sent = me.sent.includes(u.id),
               received = u.sent.includes(me.id);
+            const pending=sent!==received?(sent?me.activity?.[u.id]:u.activity?.[me.id]):null
             const messages =
               sent && received
                 ? [
@@ -1161,7 +1174,7 @@ export async function run(req, res, path) {
             return {
               ...u.p,
               ...(b.pagedPhotos===true&&u.p.photo?{photo:true}:{}),
-              mutualFit:paired.get(u),room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
+              opening:pending?.opening,invitedAt:pending?.started,mutualFit:paired.get(u),room:u.room, postedAt:u.joinedAt||null,editedAt:u.profileEditedAt||null,
               note, duo:sent&&received?duoView(me,u,now):undefined,
               saved: !!me.saved?.includes(u.id),
               id: u.id,
