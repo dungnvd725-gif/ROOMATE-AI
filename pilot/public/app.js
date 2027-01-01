@@ -298,6 +298,17 @@ function roomSummary(p,own){
  (r.amenities||[]).map(i=>'<span class="tag">'+amenityLabels[i]+'</span>').join('')+
  (r.count||r.video?'<div class="gallery" aria-live="polite">'+btn('viewRoom','Xem '+[r.count?r.count+' ảnh':'',r.video?'1 video':''].filter(Boolean).join(' và '),'outline',own?'self':p.id||'self')+'</div>':'')+'</section>'
 }
+function register54(){
+ open('<form id="join" data-host="1"><section class="stage"><h2>Đăng ký chủ trọ</h2><p>Quản lý phòng và theo dõi lượt lưu và số cặp xác nhận đã xem phòng. Tài khoản này không hiển thị trong danh sách tìm bạn ở ghép.</p><label>Tên hiển thị<input name="name" required minlength="2" maxlength="40" placeholder="Tên chủ trọ hoặc cơ sở"></label>'+account+password(true)+
+ '<p>'+policyLink('dieu-khoan','Điều khoản sử dụng')+' · '+policyLink('rieng-tu','Quyền riêng tư')+'</p><label><input type="checkbox" name="terms" required> Tôi đồng ý với điều khoản sử dụng.</label><label><input type="checkbox" name="consent" required> Tôi đồng ý lưu thông tin để tạo tài khoản và quản lý tin.</label></section><button class="primary" type="submit">Tạo tài khoản chủ trọ</button>'+btn('login','Đã có tài khoản? Đăng nhập')+'</form>',false)
+}
+function hostHome54(){
+ header.innerHTML='<nav><strong>RoommateMatch</strong>'+btn('logout','Đăng xuất','outline')+'</nav>'
+ $('footer').innerHTML='<div class="wrap">'+btn('help','Trợ giúp')+policyLink('rieng-tu','Quyền riêng tư')+'</div>'
+ main.innerHTML='<div class="wrap" style="max-width:780px;padding:22px 16px 90px"><section style="padding:26px 22px;background:#074c42;color:white;border-radius:24px"><small style="color:#bcf1d9">TÀI KHOẢN CHỦ TRỌ</small><h1 style="font-size:28px;color:white;overflow-wrap:anywhere;margin:12px 0">'+esc(me.name)+'</h1><p style="color:#ecfff8">Theo dõi tin đăng, cập nhật chỗ trống và xem phản hồi của người tìm phòng.</p><div class="rmActions">'+btn('hostDesk','Quản lý tin phòng','outline')+'</div></section>'+
+ '<section class="panel"><h2>Trước khi đăng</h2><p>Chuẩn bị liên kết tin công khai và chi phí mỗi người. Chỉ những tin đã duyệt còn ít nhất hai chỗ mới có thể được gợi ý.</p><p>Tin có hiệu lực 14 ngày. Khi thay đổi giá hoặc số chỗ, bạn cần gửi duyệt lại.</p></section>'+settings()+'</div>'
+}
+
 async function hostDesk(){
  if(!me)return
  const owner=draftKey
@@ -320,7 +331,7 @@ async function hostDesk(){
  function show(message){
   root.innerHTML='<h2>Cổng chủ trọ</h2><p role="status">'+esc(message)+'</p><p>Gửi tối đa 3 tin. Mỗi tin được duyệt hiển thị trong 14 ngày nếu còn ít nhất hai chỗ và phù hợp với nhu cầu của cặp.</p>'+
    (entries.length<3?btn('newHost','Gửi phòng cho thuê','primary'):'')+
-   entries.map((r,i)=>'<article class="fitBox"><small>'+state(r)+' · '+esc(fields.area[1][r.area])+'</small><h3>'+esc(r.name)+'</h3><p>'+r.slots+' chỗ · '+(r.price?vnd(r.price)+'/người':'Hỏi giá')+'</p><div class="rmActions">'+btn('editHost','Cập nhật','outline',i)+(r.live||r.pending?btn('pauseHost','Tạm ẩn','outline',i):'')+btn('delHost','Gỡ tin','',i)+'</div></article>').join('')
+   entries.map((r,i)=>'<article class="fitBox"><small>'+state(r)+' · '+esc(fields.area[1][r.area])+'</small><h3>'+esc(r.name)+'</h3><p>'+r.slots+' chỗ · '+(r.price?vnd(r.price)+'/người':'Hỏi giá')+'</p><p><b>'+(r.saved||0)+' cặp lưu · '+(r.seen||0)+' cặp xác nhận đã xem</b><br><small>'+(r.count?r.stars+' / 5 · '+r.count+' đánh giá':'Hiện điểm từ 3 người đánh giá')+'</small></p><div class="rmActions">'+btn('editHost','Cập nhật','outline',i)+(r.live||r.pending?btn('pauseHost','Tạm ẩn','outline',i):'')+btn('delHost','Gỡ tin','',i)+'</div></article>').join('')
  }
  function edit(row){
   const r=row||{}
@@ -2182,6 +2193,7 @@ function respond(text){
  thread.scrollTop=thread.scrollHeight
 }
 function render() {
+ if(me?.hostOnly)return hostHome54()
  analyticsScreen(me?page:"home")
  siteEnd()
   header.innerHTML = `<nav><button data-a="home" class="brand"><img src="/logo.svg" alt="">Roommate<span>Match</span></button>
@@ -2937,10 +2949,10 @@ modal.addEventListener('close',fitLogin)
 function loginForm() {
   return `<form id="login"><div class="welcome"><div><h2>Đăng nhập</h2><p>Chào mừng bạn trở lại!</p></div>${memberDrawing("profile")}</div>${googleArea()}${account}${password()}<button type="submit" class="primary">Đăng nhập</button>
 ${supportKey() ? btn("keyLogin", "Đăng nhập bằng khóa truy cập", "alt") : ""}
-<div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div></form>`;
+<div class="spread">${btn("recover", "Quên mật khẩu?")}${btn("join", "Tạo tài khoản")}</div>${btn("hostJoin","Đăng ký dành cho chủ trọ","outline")}</form>`;
 }
 function settings() {
-  return `<section class="settings"><h3>Đăng nhập & bảo mật</h3><p>${googleLinked?'Đã liên kết Google':'Chưa liên kết Google'}. Liên kết Google không xác minh danh tính.</p>${btn("privacy","Quyền riêng tư","outline")}<p>Khóa truy cập cho phép dùng mã PIN, vân tay hoặc nhận diện khuôn mặt của thiết bị. Mỗi tài khoản có một khóa.</p>
+  return `<section class="settings"><h3>Đăng nhập & bảo mật</h3><p>${googleLinked?'Đã liên kết Google':'Chưa liên kết Google'}. Liên kết Google không xác minh danh tính.</p>${me?.hostOnly?"":btn("privacy","Quyền riêng tư","outline")}<p>Khóa truy cập cho phép dùng mã PIN, vân tay hoặc nhận diện khuôn mặt của thiết bị. Mỗi tài khoản có một khóa.</p>
 ${googleLinked ? btn("unlinkGoogle", "Gỡ liên kết Google") : googleReady ? btn("linkGoogle", "Liên kết Google") : ""}${hasKey ? btn("removeKey", "Gỡ khóa truy cập") : supportKey() ? btn("enroll", "Thêm khóa truy cập") : ""}${btn("rotate", "Tạo lại mã khôi phục")}${btn("delete", "Xóa tài khoản", "danger")}</section>`;
 }
 function backup(code) {
@@ -3131,7 +3143,7 @@ function form(type,seed) {
     ],
   ];
   return `<form class="wizard" novalidate id="${type}" data-step="0"><div class="progress">${steps.map(([t], i) => join ? `<button type="button" data-a="step" data-id="${i}" aria-label="Bước ${i+1}, ${esc(t)}" ${i?'disabled':'class="current" aria-current="step"'}>${i+1}</button>` : btn("step", String(i + 1), i ? "" : "current", i)).join("")}</div>
- ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small><h2>${title}</h2><div class="pkTips"><span>${['','Chọn mức chi cho một người mỗi tháng.','Phân biệt thói quen của bạn và điều bạn chấp nhận.','Bạn có thể bổ sung các chủ đề khác sau.','Kiểm tra lại trước khi lưu hồ sơ.'][i]}</span>${i===3?'<strong class="pkCount"></strong>':''}</div>${html}</section>`).join("")}
+ ${steps.map(([title, html], i) => `<section class="stage" ${i ? "hidden" : ""}><small>Bước ${i + 1} / 5</small>${join&&!i?btn("hostJoin","Bạn là chủ trọ? Đăng ký tại đây","outline"):""}<h2>${title}</h2><div class="pkTips"><span>${['','Chọn mức chi cho một người mỗi tháng.','Phân biệt thói quen của bạn và điều bạn chấp nhận.','Bạn có thể bổ sung các chủ đề khác sau.','Kiểm tra lại trước khi lưu hồ sơ.'][i]}</span>${i===3?'<strong class="pkCount"></strong>':''}</div>${html}</section>`).join("")}
  <div class="controls">${btn("prev", "Quay lại")}<button type="submit" class="primary">Tiếp tục</button></div>${join ? btn("login", "Đã có tài khoản? Đăng nhập") : ""}</form>`;
 }
 // Preserve native selection, validation, keyboard and form serialization.
@@ -3369,7 +3381,8 @@ function open(html, withGoogle = true) {
   if(auth?.id==="login")guestStep(7)
   if(auth||modal.classList.contains("shortLogin"))fitLogin()
   stashInputs();
-  if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
+  if ($("#join")?.dataset.host)mountChallenge($("#join"))
+  else if ($("#join")) {registrationOpened();bindDraft($("#join"),"join",changePhoto);setupPocket($("#join"))}
   if (withGoogle) mountGoogle();
   if(modal.querySelector('[data-a=keyLogin],#enroll'))prepareKeys().catch(()=>{})
   if ($("#recover")) mountChallenge($("#recover"));
@@ -3967,7 +3980,17 @@ async function findPairRooms(id,start=0,showSaved=false,focusRoom=null){
   const saved=d.board||[],rows=[...d.choices,...saved]
   const labels={yes:'Ưu tiên',maybe:'Cân nhắc',no:'Bỏ qua'}
   const sources={host:'Chủ trọ',facebook:'Facebook',zalo:'Zalo'}
-    const marks=(r,i)=>{
+    const review54=(r,i)=>{
+   if(!r.source)return ''
+   const prior=r.feedback||{},seen=r.mySteps?.includes('visited')
+   return '<details style="padding:10px 0"><summary style="font-weight:700;cursor:pointer">Đánh giá và báo tin'+(prior.rating?' · '+prior.rating+'/5':'')+'</summary>'+
+    '<p>Việc đối chiếu tin dựa trên thông tin chủ trọ cung cấp. Hãy xem phòng trước khi đặt cọc.</p>'+
+    (seen?'<label>Trải nghiệm xem phòng<select data-rating><option value="0">Chưa chấm điểm</option>'+[5,4,3,2,1].map(n=>'<option value="'+n+'" '+(prior.rating===n?'selected':'')+'>'+n+' sao</option>').join('')+'</select></label>':'<p>Xác nhận đã xem phòng để chấm sao.</p>')+
+    '<label>Báo cho quản trị viên<select data-issue>'+[['','Không báo lỗi'],['price','Giá thực tế khác tin'],['full','Đã hết chỗ'],['wrong','Sai mô tả']].map(([k,t])=>'<option value="'+k+'" '+(prior.issue===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    '<small>Điểm tổng hợp hiện cho chủ trọ từ 3 người. Phản hồi gắn với phiên bản tin đang lưu. Gỡ phòng sẽ xóa phản hồi của cả hai.</small><div class="rmActions">'+btn('review54',r.feedback?'Cập nhật':'Gửi phản hồi','primary',i)+(r.feedback?btn('clear54','Rút phản hồi','outline',i):'')+'</div></details>'
+  }
+
+  const marks=(r,i)=>{
    const mine=r.mySteps||[],theirs=r.peerSteps||[]
    return '<details><summary style="padding:12px 0;font-weight:700">Xác nhận theo phòng '+esc(r.ref||'')+'</summary><small>Chỉ chọn việc đã xảy ra tại phòng này. Các mốc đã đạt được giữ trong thống kê của kết nối kể cả khi gỡ tin. Cả hai đều thấy xác nhận. Nếu tin hết hạn, đối chiếu mã phòng trước khi chọn.</small>'+
     [['planned','Đã hẹn'],['visited','Đã xem'],['residents','Đã vào ở']].map(([k,t])=>{
@@ -3999,11 +4022,11 @@ async function findPairRooms(id,start=0,showSaved=false,focusRoom=null){
    const known=saved.some(x=>x.id===r.id&&x.version===r.version)
    const link=r.source?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Xem tin gốc</a>':btn('pairListing','Xem phòng','outline',i)
    return '<article class="fitBox">'+(r.agreed?'<b>Hai bạn cùng chọn</b><br>':'')+
-    '<small>'+esc(fields.area[1][r.area])+' · '+r.slots+' chỗ'+(r.size?' · '+Number(r.size)+' m²':'')+'</small><h3>'+(r.price?vnd(r.price)+' / người':'Cần hỏi giá')+'</h3><p>'+esc(r.name)+(r.source?' · '+sources[r.source]:'')+' · '+(r.areaMatches===2?'Đúng khu cả hai chọn':'Đúng khu một người chọn')+'</p>'+
+    '<small>'+esc(fields.area[1][r.area])+' · '+r.slots+' chỗ'+(r.size?' · '+Number(r.size)+' m²':'')+'</small><h3>'+(r.price?vnd(r.price)+' / người':'Cần hỏi giá')+'</h3><p>'+esc(r.name)+(r.source?' · '+sources[r.source]+(r.checkedAt?' · Đã đối chiếu giá, khu vực và chỗ trống với chủ trọ ngày '+new Date(r.checkedAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):r.approvedAt?' · Duyệt tin '+new Date(r.approvedAt).toLocaleDateString('vi-VN'):''):'')+' · '+(r.areaMatches===2?'Đúng khu cả hai chọn':'Đúng khu một người chọn')+'</p>'+
     (r.price?'<p>Hai người <b>'+vnd(r.price*2)+'/tháng</b></p>':'')+
     (shared?'<small>Bạn · '+(labels[r.mine]||'Chưa chọn')+'<br>'+esc(peer.name)+' · '+(labels[r.other]||'Chưa chọn')+'</small><div class="rmActions">'+Object.entries(labels).map(([k,v])=>btn(k,v,k===r.mine?'primary':'outline',i)).join('')+'</div>':'')+
     '<div class="rmActions">'+link+btn('pairDate','Soạn lời hẹn','primary',i)+'</div>'+
-    (shared?marks(r,i)+btn('remove','Gỡ khỏi danh sách','',i):known?'<small>Đã lưu chung</small>':btn('pairKeep','Lưu cho cả hai','outline',i))+'</article>'
+    (shared?marks(r,i)+review54(r,i)+btn('remove','Gỡ khỏi danh sách','',i):known?'<small>Đã lưu chung</small>':btn('pairKeep','Lưu cho cả hai','outline',i))+'</article>'
   }
   const sharedTab=showSaved&&saved.length>0
   root.innerHTML='<h2>Bạn và '+esc(peer.name)+'</h2><p>Tối đa '+vnd(d.limit)+'/người mỗi tháng · Chưa tính phí và cọc.</p>'+
@@ -4060,12 +4083,26 @@ async function findPairRooms(id,start=0,showSaved=false,focusRoom=null){
    }
    const r=rows[Number(b.dataset.id)]
    if(!r||owner!==draftKey||!threads().some(x=>x.id===id))return
-      if(a==='mark'){
+         if(a==='review54'||a==='clear54'){
+    const box=b.closest('details'),rating=Number(box.querySelector('[data-rating]')?.value||0),issue=box.querySelector('[data-issue]').value
+    if(a==='review54'&&!rating&&!issue)return note('Chọn số sao hoặc vấn đề cần báo.')
+    b.disabled=true
+    try{
+     await request('house',{op:'shortlist',choice:'feedback',to:id,rev:d.rev,key:r.id,listingVersion:r.version,index:r.index,rating,issue,clear:a==='clear54'})
+     if(root.isConnected&&modal.open&&owner===draftKey){
+      await findPairRooms(id,0,true,r.index)
+      note(a==='clear54'?'Đã rút phản hồi.':'Đã lưu phản hồi của bạn.')
+     }
+    }catch(err){if(root.isConnected){b.disabled=false;note(err.message)}}
+    return
+   }
+
+   if(a==='mark'){
     if(b.dataset.set==='1'&&!confirm('Xác nhận “'+b.textContent.trim()+'” cho '+(r.unavailable?'mã '+r.ref:r.name)+'? Hai bạn sẽ thấy kết quả.'))return
    }
 
    if(['save','remove','yes','no','maybe','mark'].includes(a)){
-    if(a==='remove'&&!confirm('Gỡ cho cả hai? Mốc đã đạt vẫn được tính trong lịch sử của kết nối.'))return
+    if(a==='remove'&&!confirm('Gỡ cho cả hai sẽ xóa phản hồi của cả hai về tin này. Mốc đã đạt vẫn được tính trong lịch sử của kết nối.'))return
     if(a==='yes'&&saved.some(x=>x.mine==='yes'&&x.id!==r.id)&&!confirm('Đổi phòng ưu tiên của bạn?'))return
     b.disabled=true
     try{
@@ -4572,6 +4609,7 @@ document.addEventListener("submit", async (e) => {
       for (const k of [...Object.keys(fields), "age", "gender"]) b[k] = +b[k];
       b.consent = !!b.consent; b.terms=!!b.terms; b.matchConsent=!!b.matchConsent; b.revision=revision;
     }
+    if(f.dataset.host)Object.assign(b,{role:'host',terms:!!b.terms,consent:!!b.consent,revision})
     b.turnstileToken = challengeToken(f);
     if(b.turnstileToken){
       const status=f.querySelector(".spamCheck [role=status]");
@@ -4868,6 +4906,7 @@ document.onclick = async (e) => {
   }
   if(['dropFile','swapFile','firstFile','undoFile'].includes(a))return manageFile(a,b)
   if(a==='flash')return gemini(b)
+  if(a==='hostJoin')return register54()
   if(a==='hostDesk')return hostDesk()
   if(a==='editRoom')return editor()
   if(a==='removeRoom')return saveRoom(b.form,true)

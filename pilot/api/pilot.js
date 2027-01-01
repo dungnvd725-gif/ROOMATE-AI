@@ -295,6 +295,40 @@ async function partnerStore(path){
 function partnerPublic(r,now){
  return r.live&&r.at<=now&&now-r.at<partnerTTL
 }
+function roomStats54(users){
+ const result=new Map(),members=new Map(users.map(u=>[u.id,u]))
+ for(const u of users){
+  if(u.locked||u.paused||u.adminHidden)continue
+  for(const [peer,home] of Object.entries(u.notes||{})){
+   const v=members.get(peer)
+   if(!v||v.locked||v.paused||v.adminHidden||!u.sent.includes(peer)||!v.sent.includes(u.id)||u.blocked.includes(peer)||v.blocked.includes(u.id))continue
+   for(const r of home.shortlist||[]){
+    const k=r.key+'@'+r.version
+    if(!result.has(k))result.set(k,{saved:0,seen:0,reviews:new Map()})
+    const row=result.get(k)
+    row.saved++
+    if([peer,u.id].every(id=>r.steps?.[id]?.includes('visited')))row.seen++
+    for(const id of [peer,u.id]){
+     const entry=r.feedback?.[id]
+     if(entry&&(!row.reviews.has(id)||row.reviews.get(id).at<entry.at))row.reviews.set(id,entry)
+    }
+   }
+  }
+ }
+ return r=>{
+  const x=result.get(r.id+'@'+r.version)
+  if(!x)return {saved:0,seen:0,count:0,flags:[0,0,0]}
+  const reviews=[...x.reviews.values()],rated=reviews.filter(a=>a.rating)
+  return {saved:x.saved,seen:x.seen,count:rated.length,stars:rated.length?Math.round(10*rated.reduce((n,a)=>n+a.rating,0)/rated.length)/10:null,flags:['price','full','wrong'].map(k=>reviews.filter(a=>a.issue===k).length)}
+ }
+}
+async function clearHost54(path,me){
+ const host=hash('room-host:'+me.id)
+ const {rows,tag}=await partnerStore(path)
+ const next=rows.filter(x=>x.host!==host)
+ if(rows.length!==next.length)await putLedger(path+'.partner-rooms.json',JSON.stringify(next),{ifMatch:tag})
+}
+
 async function fees53(path,b,now){
  const name=path+'.partner-fees.json'
  const file=await getLedger(name)
@@ -310,7 +344,16 @@ async function fees53(path,b,now){
  if(!old){
   check(entries.length<1500&&partner&&(await partnerStore(path)).rows.some(r=>r.partner===partner),'Chọn mã đối tác đã có tin.')
  }
- const entry={ref,partner,day,expected,received,at:now,version:version+1}
+ const payments=old?.payments||[]
+ const opening=old?.opening??old?.received??0
+ const delta=received-(old?.received||0)
+ if(delta){
+  const date=b.paymentDay||day
+  check(typeof date==='string'&&/^20\d\d-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date&&date<=new Date(now+25200000).toISOString().slice(0,10),'Ngày thu hoặc điều chỉnh không hợp lệ.')
+  check(payments.length<150,'Đã đạt giới hạn 150 lần cập nhật khoản thu.')
+  payments.push({day:date,amount:delta,at:now})
+ }
+ const entry={ref,partner,day,expected,received,opening,payments,at:now,version:version+1}
  if(old)Object.assign(old,entry)
  else entries.unshift(entry)
  try{await putLedger(name,JSON.stringify(entries),{ifMatch:file?.blob.etag})}
@@ -341,7 +384,7 @@ async function managePartner(path,b,now,host){
    b={...b,partner:old?.partner||'CT-'+host.slice(0,12).toUpperCase().replace(/[0-9]/g,d=>'ABCDEFGHIJ'[d]),source:'host'}
   }
  }
- check(['save','show','pause','remove'].includes(b.op))
+ check(['save','show','pause','remove','verify','unverify'].includes(b.op))
  if(b.op==='save'){
   const {name,source,area,price,slots,url}=b
   const partner=typeof b.partner==='string'?b.partner.trim().toUpperCase():''
@@ -360,16 +403,25 @@ async function managePartner(path,b,now,host){
   check(old||rows.length<100,'Đã đủ 100 tin. Hãy xóa tin không còn dùng.')
   const r=old||{id:'partner-'+id(),version:0}
   if(host){r.host=host;r.pending=true;r.withdrawn=false}
+  delete r.checkedAt
   Object.assign(r,{partner,...costs,name:name.trim(),source,area,price,slots,url,version:r.version+1,at:now,live:false})
   if(!old)rows.unshift(r)
  }else{
   check(old)
-  if(b.op==='remove')rows.splice(rows.indexOf(old),1)
+  if(b.op==='verify'||b.op==='unverify'){
+   check(!host&&partnerPublic(old,now),'Chỉ đối chiếu tin đang hiển thị.',409)
+   check((old.checkedAt||0)===(b.previousCheck||0),'Trạng thái kiểm tra đã thay đổi.',409)
+   if(b.op==='verify'){
+    check(old.price>0&&b.priceChecked===true&&b.slotsChecked===true&&b.locationChecked===true,'Cần đối chiếu giá, khu vực và chỗ trống với chủ trọ.')
+    old.checkedAt=now
+   }else delete old.checkedAt
+  }
+  else if(b.op==='remove')rows.splice(rows.indexOf(old),1)
   else{
    check(b.op!=='show'||b.confirmed===true,'Cần xác nhận quyền chia sẻ và chỗ trống.')
    if(host&&b.op==='pause')old.withdrawn=true
    check(b.op!=='show'||!old.withdrawn,'Chủ trọ đã tạm ẩn. Cần chủ trọ gửi lại tin.',409)
-   old.pending=false;old.at=now;old.live=b.op==='show';old.version++
+   delete old.checkedAt;old.pending=false;old.at=now;old.live=b.op==='show';old.version++
   }
  }
  try{await putLedger(path+'.partner-rooms.json',JSON.stringify(rows),{ifMatch:tag})}
@@ -389,7 +441,7 @@ async function roomPool(users,me,peer,path,now){
  for(const u of users)if(u.room&&visible(u,me)&&visible(u,peer)&&!u.p.extra?.hidden)addRoom(u.room,{id:u.id,name:u.p.name})
  let unavailable=false
  try{
-  for(const r of (await partnerStore(path)).rows)if(partnerPublic(r,now))addRoom(r,{id:r.id,name:r.name,source:r.source,url:r.url,utilities:r.utilities,fees:r.fees,deposit:r.deposit,distance:r.distance})
+  for(const r of (await partnerStore(path)).rows)if(partnerPublic(r,now))addRoom(r,{id:r.id,name:r.name,checkedAt:r.checkedAt,approvedAt:r.at,source:r.source,url:r.url,utilities:r.utilities,fees:r.fees,deposit:r.deposit,distance:r.distance})
  }catch{unavailable=true}
  choices.sort((a,b)=>Number(!a.price)-Number(!b.price)||b.areaMatches-a.areaMatches||a.price-b.price||b.slots-a.slots||a.id.localeCompare(b.id))
  return {choices,limit,unavailable}
@@ -397,7 +449,7 @@ async function roomPool(users,me,peer,path,now){
 function boardRows(space,choices,me,peer){
  return (space?.shortlist||[]).map((item,index)=>{
   const r=choices.find(x=>x.id===item.key&&x.version===item.version)
-  const track={mySteps:item.steps?.[me.id]||[],peerSteps:item.steps?.[peer.id]||[],ref:item.ref}
+  const track={feedback:item.feedback?.[me.id],mySteps:item.steps?.[me.id]||[],peerSteps:item.steps?.[peer.id]||[],ref:item.ref}
   if(!r)return {index,unavailable:true,...track}
   const mine=item.votes[me.id],other=item.votes[peer.id]
   return {...r,...track,index,mine,other,agreed:mine==='yes'&&other==='yes'}
@@ -409,6 +461,17 @@ async function editBoard(space,users,me,peer,path,b,now){
  if(b.choice==='remove'){
   check(Number.isInteger(b.index)&&item,'Phòng đã bị gỡ.',409)
   list.splice(b.index,1)
+  return
+ }
+ if(b.choice==='feedback'){
+  check(Number.isInteger(b.index)&&item&&item.key===b.key&&item.version===b.listingVersion,'Tin đã thay đổi.',409)
+  if(b.clear===true){if(item.feedback)delete item.feedback[me.id];return}
+  const room=(await partnerStore(path)).rows.find(r=>r.id===item.key&&r.version===item.version&&partnerPublic(r,now))
+  check(room&&room.host!==hash('room-host:'+me.id),'Tin không thể nhận phản hồi.',409)
+  check(['','price','full','wrong'].includes(b.issue)&&Number.isInteger(b.rating)&&b.rating>=0&&b.rating<=5&&(b.issue||b.rating),'Chọn lý do báo tin hoặc số sao.')
+  check(!b.rating||item.steps?.[me.id]?.includes('visited'),'Hãy xác nhận đã xem phòng trước.')
+  item.feedback??={}
+  item.feedback[me.id]={rating:b.rating,issue:b.issue,at:now}
   return
  }
  if(b.choice==='mark'){
@@ -430,6 +493,7 @@ async function editBoard(space,users,me,peer,path,b,now){
   if(b.value)marks.add(b.stage)
   else marks.delete(b.stage)
   item.steps[me.id]=[...marks]
+  if(b.stage==='visited'&&!b.value&&item.feedback?.[me.id])item.feedback[me.id].rating=0
   return
  }
  const {choices}=await roomPool(users,me,peer,path,now)
@@ -795,7 +859,8 @@ export async function run(req, res, path) {
               "Tài khoản Google đã được dùng hoặc email không khớp.",
             );
           check(users.length < memberLimit(), "Đợt thử nghiệm đã đủ "+memberLimit()+" thành viên.");
-          check(b.consent === true && b.terms===true && b.matchConsent===true && b.revision===revision,"Hãy tải lại trang và xem lại các lựa chọn đồng ý.");
+          const isHost=b.role==='host'
+          check(b.consent === true && b.terms===true && (isHost||b.matchConsent===true) && b.revision===revision,"Hãy tải lại trang và xem lại các lựa chọn đồng ý.");
 
           me = {
             joinedAt:now,
@@ -804,7 +869,7 @@ export async function run(req, res, path) {
               inviteVia:b.inviteVia,
               ...(['facebook','zalo','messenger'].includes(b.inviteChannel)?{inviteChannel:b.inviteChannel}:{})
             }:{}),
-            permissions:{revision,acceptedAt:now,account:true,matching:true},
+            permissions:{revision,acceptedAt:now,account:true,matching:!isHost},...(isHost?{hostOnly:true,paused:true}:{}),
             login,
             salt,
             key: key.toString("hex"),
@@ -812,10 +877,10 @@ export async function run(req, res, path) {
             sent: [],
             blocked: [],
             messages: [],
-            p: profile(b),
+            p: isHost?{name:str(b.name,40,2),extra:{hidden:true}}:profile(b),
           };
-          check(['ready','seeking'].includes(me.p.extra?.housing),'Chọn tình trạng phòng ở bước Kế hoạch ở ghép trước khi đăng ký.');
-          if(b.profileForm===2)check(['quiet','chores','expenses'].every(k=>me.p.extra?.answers?.[k]),'Vui lòng trả lời 3 câu về sống chung.');
+          if(!isHost)check(['ready','seeking'].includes(me.p.extra?.housing),'Chọn tình trạng phòng ở bước Kế hoạch ở ghép trước khi đăng ký.');
+          if(!isHost&&b.profileForm===2)check(['quiet','chores','expenses'].every(k=>me.p.extra?.answers?.[k]),'Vui lòng trả lời 3 câu về sống chung.');
           if (identity) me.googleSub = identity.sub;
           users.push(me);
           recovery = rotate(me);
@@ -844,6 +909,7 @@ export async function run(req, res, path) {
         if(preview)check(allowed(me),"Chỉ chủ sở hữu được xem trước.",403);
         const subject=preview?roles.members.find(m=>m.email===b.previewAdmin):null;
         if(preview)check(subject,"Quản trị viên này không còn trong danh sách.",409);
+        if(me.hostOnly)check(!['privacy','update','room','needStatus','invite','message','house','duo','agreement','agree','save','saveSearch'].includes(action),'Tài khoản chủ trọ không tham gia ghép đôi.',403)
         const owner=!preview&&allowed(me);
         const rights=preview?effective(subject):owner?rules.map(([k])=>k):hasAccess(me,roles)?effective(roles.members.find(m=>m.key===me.delegate?.key)):[];
         const can=k=>owner||rights.includes(k);
@@ -852,7 +918,11 @@ export async function run(req, res, path) {
           check(req.headers.origin&&me.p&&!me.adminHidden&&!me.inviteLimited,'Tài khoản chưa thể gửi tin.',403)
           const host=hash('room-host:'+me.id)
           const rows=b.op==='list'?(await partnerStore(path)).rows:await managePartner(path,b,now,host)
-          const mine=rows.filter(r=>r.host===host).map(({host,partner,...r})=>({...r,live:!!partnerPublic(r,now)}))
+          const stats=roomStats54(users)
+          const mine=rows.filter(r=>r.host===host).map(({host,partner,...r})=>{
+            const {saved,seen,count,stars}=stats(r)
+            return {...r,live:!!partnerPublic(r,now),saved,seen,...(count>=3?{count,stars}:{})}
+          })
           return ()=>res.json({rows:mine})
         }
         if(action==='partnerFees'){
@@ -863,7 +933,7 @@ export async function run(req, res, path) {
         if(action==='partnerRooms'){
           check(owner&&req.headers.origin,'Chỉ chủ dự án được quản lý nguồn phòng.',403)
           const rows=await managePartner(path,b,now)
-          return ()=>res.json({rows})
+          const stats=roomStats54(users);return ()=>res.json({rows:rows.map(r=>({...r,metrics:stats(r)}))})
         }
         if(action==="campaignCost"){
           check(owner&&req.headers.origin,"Chỉ chủ sở hữu được cập nhật chi phí.",403)
@@ -978,7 +1048,7 @@ export async function run(req, res, path) {
               if(can("behavior")){
                 Object.assign(result,{usage:full.usage,hours:full.hours,filters:full.filters});
                 result.usage.journey.limit=memberLimit();
-                result.usage.journey.registered=users.length;
+                result.usage.journey.registered=users.length;result.usage.journey.hostAccounts=users.filter(u=>u.hostOnly).length;
                 if(!can("traffic")){delete result.usage.campaigns;delete result.usage.sources;delete result.usage.platforms;delete result.usage.sourceTotal;}
               }
             }
@@ -1001,7 +1071,7 @@ export async function run(req, res, path) {
                 result.roomImpact=full.roomImpact
                 result.roomHistory=full.roomHistory
                 try{result.partnerFees=await fees53(path)}catch{result.partnerFees=null}
-                try{result.partnerRooms=(await partnerStore(path)).rows}
+                try{const stats=roomStats54(users);result.partnerRooms=(await partnerStore(path)).rows.map(r=>({...r,metrics:stats(r)}))}
                 catch{result.partnerRooms=null}
               }
               try{result.traffic=trafficReport(await trafficStore(trafficFile),full.s)}
@@ -1098,6 +1168,7 @@ export async function run(req, res, path) {
               ),
               "Sai mật khẩu.",
             );
+            await clearHost54(path,me)
             users.splice(users.indexOf(me), 1);
             for (const u of users) {
               if(u.flags)u.flags=u.flags.filter(f=>f.by!==me.id);
@@ -1442,7 +1513,7 @@ export async function run(req, res, path) {
           paused: !!me.paused,hiddenByAdmin:!!me.adminHidden,limited:!!me.inviteLimited,
           permissions: me.permissions,
           searches: me.searches||[],
-          me: {...me.p,demand:me.demand,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
+          me: {...me.p,hostOnly:!!me.hostOnly,demand:me.demand,room:me.room,postedAt:me.joinedAt||null,editedAt:me.profileEditedAt||null},serverTime:now,
           hasKey: !!me.device,
           recovery,
           people,

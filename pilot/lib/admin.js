@@ -626,7 +626,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
 
     profiles.push({id:u.id,name:u.p.name,area:u.p.area,joined:u.joinedAt||null,seen:u.lastSeen||null,sent,received,connected,
       adminHidden:!!u.adminHidden,inviteLimited:!!u.inviteLimited,
-      state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',
+      state:u.locked?'Đã khóa':u.adminHidden?'Quản trị đã ẩn':u.hostOnly?'Chủ trọ':u.paused?'Tạm dừng':u.p.extra?.hidden?'Tạm ẩn':'Hiển thị',
       history:history.map(([day,d])=>[day,d.actions||0,d.search||0,d.assistant||0]),
       alert:Object.values(u.activity||{}).reduce((n,e)=>n+(e.days?.[date(now)]?.sent||0),0)>=10});
     for(const f of u.flags||[])if(ids.has(f.by))flags.push({...f,to:u.id});
