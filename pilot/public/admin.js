@@ -799,12 +799,25 @@ function hnDetail(r,i){
  [['Cùng tìm phòng',r.seeking],['Đã có phòng',r.hosts],['Chỗ đã đăng',r.slots],['Chưa xác nhận gần đây',r.stale],['Ngân sách phổ biến',hnTop(r)],['Đã ở chung / đăng ký trong kỳ',r.moved+' / '+r.signups+' · '+pct(r.moved,r.signups)]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+
  '</dl><p>'+(gap>0?'Có thể thử mời thêm chủ phòng. Số người cùng tìm cao hơn số chỗ đăng '+gap+'.':r.slots?'Có thể giới thiệu các chỗ còn trống cho người cùng khu vực.':'Chưa đủ dữ liệu để gợi ý.')+'</p>'
 }
+function marketPanel(rows,csv){
+ const totals=rows.reduce((a,r)=>[a[0]+r.seeking,a[1]+r.slots,a[2]+r.stale],[0,0,0])
+ const ranked=rows.map(r=>({...r,gap:r.seeking-r.slots})).filter(r=>r.slots||r.seeking).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap)||b.seeking-a.seeking)
+ const action=r=>r.gap>0?'Mời thêm chủ phòng':r.gap<0?'Tiếp cận người tìm phòng':'Theo dõi'
+ csv.push(['Đối chiếu cung cầu • 14 ngày'],['Khu vực','Người tìm','Chỗ đăng','Người tìm trừ chỗ đăng','Hướng thử nghiệm'],...ranked.map(r=>[fields.area[1][r.i],r.seeking,r.slots,r.gap,action(r)]))
+ const scale=Math.max(1,...ranked.flatMap(r=>[r.seeking,r.slots]))
+ const group=(title,items)=>!items.length?'':'<h4>'+title+'</h4>'+items.map(r=>'<button type="button" data-market="'+r.i+'"><span><b>'+esc(fields.area[1][r.i])+'</b><small>'+r.seeking+' người tìm · '+r.slots+' chỗ đăng</small></span><span class="mkBars" aria-hidden="true"><i style="width:'+100*r.seeking/scale+'%"></i><i style="width:'+100*r.slots/scale+'%"></i></span><strong>'+(r.gap>0?'+':'')+r.gap+'</strong></button>').join('')
+ return '<section class="mkBalance"><h3>Nên tìm thêm phòng ở đâu?</h3><p>Trong 14 ngày gần nhất · Xếp theo chênh lệch giữa người cùng tìm phòng và số chỗ đã đăng.</p><div class="mkTotals">'+['Người tìm','Chỗ đăng','Cần xác nhận'].map((s,i)=>'<span><b>'+totals[i]+'</b>'+s+'</span>').join('')+'</div>'+
+ (ranked.length?group('Mời thêm chủ phòng',ranked.filter(r=>r.gap>0).slice(0,3))+group('Tiếp cận người tìm phòng',ranked.filter(r=>r.gap<0).slice(0,3))+(!ranked.some(r=>r.gap)?'<p>Số người tìm và số chỗ đăng bằng nhau ở các khu vực có dữ liệu.</p>':''):'<p>Chưa có người tìm hoặc chỗ đăng đã xác nhận.</p>')+
+ '<p>Tối đa 3 khu vực mỗi nhóm. Chọn một dòng để xem bản đồ. Chênh lệch chưa xét giá, thời điểm dọn vào hay độ phù hợp. Hồ sơ cần xác nhận được tính riêng.</p></section>'
+}
+
+
 function hnPanel(f,csv){
  if(!f.districts)return ''
  const rows=f.districts.map((r,i)=>({...r,i})).sort((a,b)=>b.seeking-a.seeking||b.current-a.current||b.slots-a.slots||b.stale-a.stale)
  const first=rows[0]
  csv.push(['Hà Nội • nhu cầu xác nhận 14 ngày'],['Khu vực','Xác nhận','Cùng tìm','Có phòng','Chỗ đã đăng','Chưa xác nhận gần đây','Ngân sách phổ biến','Đăng ký trong kỳ','Đã ở chung','Tỷ lệ'],...rows.map(r=>[fields.area[1][r.i],r.current,r.seeking,r.hosts,r.slots,r.stale,hnTop(r),r.signups,r.moved,pct(r.moved,r.signups)]))
- return '<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
+ return marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
  hnPoints.map(([x,y],i)=>{const r=f.districts[i],label=esc(fields.area[1][i])+' · '+r.seeking;return '<button type="button" data-hn="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(i===first.i)+'" data-live="'+!!r.seeking+'">'+r.seeking+'</button>'}).join('')+'</div><div><select aria-label="Khu vực Hà Nội">'+rows.map(r=>'<option value="'+r.i+'">'+esc(fields.area[1][r.i])+' · '+r.seeking+' cùng tìm</option>').join('')+'</select><div class="hnInfo" aria-live="polite">'+hnDetail(first,first.i)+'</div></div></div><p>Hồ sơ tính theo khu vực mong muốn, chỗ trống theo nơi đăng phòng. Chỉ xét hồ sơ hiển thị ngoài quản trị. Tỷ lệ ở chung tính riêng theo nhóm đăng ký trong kỳ, dựa trên xác nhận hai phía. Chênh lệch chỉ gợi ý hướng tiếp cận.</p></div>'
 }
 function bindHn(){
@@ -817,6 +830,11 @@ function bindHn(){
   root.querySelector('.hnInfo').innerHTML=hnDetail(D.usage.sourceTotal.focus.districts[i],i)
  }
  pick.onchange=()=>show(pick.value)
+ view.querySelectorAll('[data-market]').forEach(b=>b.onclick=()=>{
+  show(b.dataset.market)
+  pick.focus({preventScroll:true})
+  pick.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+ })
  root.querySelectorAll('[data-hn]').forEach(b=>b.onclick=()=>show(b.dataset.hn))
 }
 

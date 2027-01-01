@@ -1133,3 +1133,19 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .hnMap::before{content:"HÀ NỘI";position:absolute;top:5%;left:6%;font-size:12px;letter-spacing:.12em;color:#376653;font-weight:700}
 .hnMap::after{content:"Sông Hồng";position:absolute;bottom:12%;right:3%;font-size:11px;color:#32647a;transform:rotate(65deg);pointer-events:none}
 @container(max-width:430px){#view .hnMap button[data-hn]{height:28px;width:28px}}
+
+.mkBalance{margin:24px 0;padding:clamp(14px,2vw,26px);border:1px solid #d5e5de;border-radius:20px;background:#f8fbf9;color:#113831}
+.mkTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0}
+.mkTotals span{display:grid;align-content:start;gap:4px;font-size:13px;line-height:1.4}
+.mkTotals b{color:#00675c;font-size:26px}
+.mkTotals span:nth-child(2) b{color:#3f64a3}
+.mkTotals span:last-child b{color:#876039}
+.mkBalance h4{margin:18px 0 8px}
+.mkBalance button[data-market]{display:grid;width:100%;grid-template-columns:minmax(0,1.6fr) 1fr 40px;align-items:center;text-align:left;gap:10px;padding:13px 12px;background:white;color:#153e38;border:1px solid #dae7e4;border-radius:12px;margin:6px 0;white-space:normal;height:auto}
+.mkBalance button[data-market]:hover,.mkBalance button[data-market]:focus-visible{border-color:#008572;background:#effbf6}
+.mkBalance small{display:block;font-size:13px;color:#50665f;font-weight:500}
+.mkBalance strong{text-align:right}
+.mkBars{display:grid;gap:5px;background:linear-gradient(#edf2f4 7px,transparent 7px 12px,#edf2f4 12px);border-radius:4px}
+.mkBars i{height:7px;border-radius:4px;background:#00796b}
+.mkBars i+i{background:#5379b9}
+@media(max-width:600px){.mkBalance button[data-market]{grid-template-columns:1fr auto;gap:6px}.mkBars{grid-area:2/1/3/3}.mkTotals span{font-size:12px}}

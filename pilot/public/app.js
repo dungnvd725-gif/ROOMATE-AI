@@ -3554,15 +3554,68 @@ const tabPaths={
 }
 const needLabels={looking:'Vẫn đang tìm bạn',found:'Đã tìm được bạn',rest:'Tạm ngừng tìm'}
 const meetingPlaces=['Quán cà phê gần phòng','Sảnh tòa nhà','Cổng trường']
+function freshPicks(){
+ if(!me||me.extra?.hidden||me.demand?.state!=='looking'||needDue()||paused||hiddenByAdmin)return ''
+ const now=Date.now()+clockOffset,week=604800000
+ const picks=[]
+ for(const p of people){
+  if(p.id===me.id||p.sent||p.received||p.blocked||p.extra?.hidden||limitedFor(p))continue
+  const stamp=Math.max(p.postedAt||0,p.editedAt||0)
+  if(!stamp||stamp>now||now-stamp>=week)continue
+  const m=match(p)
+  if(!m.eligible||!m.canInvite||!Number.isFinite(m.score)||m.score<80)continue
+  const same=(p.room?.area??p.area)===me.area
+  const room=same&&me.extra?.housing==='seeking'&&!!p.room
+  const reasons=[room?'Có phòng trong khu bạn tìm':same?'Cùng khu vực':'',p.sleep!=null&&p.sleep===me.sleep?'Cùng giờ ngủ':'',p.noise!=null&&p.noise===me.noise?'Cùng mức ồn mong muốn':''].filter(Boolean)
+  picks.push({p,stamp,score:m.score,rank:m.score+(room?6:same?3:0),why:reasons.slice(0,2).join(' · ')||'Khớp tiêu chí hai bên'})
+ }
+ if(!picks.length)return ''
+ return '<details open><summary>Gợi ý cho bạn</summary><p>Hồ sơ trong danh sách đã tải, đăng hoặc cập nhật trong 7 ngày qua.</p>'+
+ picks.sort((a,b)=>b.rank-a.rank||b.stamp-a.stamp).slice(0,3).map(({p,score,why})=>btn('detail','<span><strong>'+esc(p.name)+' · '+score+'%</strong><br><small>'+(p.postedAt&&now-p.postedAt<week?'Mới đăng':'Vừa cập nhật')+' · '+esc(why)+'</small></span>','',p.id)).join('')+'</details>'
+}
+function viewingAlarm(when){
+ const left=when-Date.now()-clockOffset
+ return left>3660000?60:left>660000?10:0
+}
+function calendarSlot(id,rev){
+ const p=threads().find(p=>p.id===id),s=p?.note?.appointment
+ if(!s?.accepted||p.note.rev!==rev||s.when<=Date.now()+clockOffset)return note('Lịch đã thay đổi. Hãy mở lại Thông báo.')
+ const stamp=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z')
+ const uid=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16)).join('')
+ const alarm=viewingAlarm(s.when)
+ const data=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RoommateMatch//Viewing//VI','BEGIN:VEVENT','UID:'+uid+'@roommatematch-hanoi.vercel.app','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(s.when),'DURATION:PT1H','SUMMARY:Xem phòng cùng bạn ở ghép','LOCATION:'+meetingPlaces[s.place],'BEGIN:VALARM','TRIGGER:-PT'+alarm+'M','ACTION:DISPLAY','DESCRIPTION:Sắp đến giờ xem phòng','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}))
+ a.download='Hen-xem-phong.ics';document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ note('Mở tệp để thêm vào lịch. Nếu đổi hẹn, hãy sửa lịch đã lưu.')
+}
+function followViewing(b){
+ if(!me||paused||hiddenByAdmin||b.disabled)return
+ if(page==='edit')return note('Hãy lưu hồ sơ và quay lại Khám phá trước khi cập nhật.')
+ const {a,id,rev}=b.dataset
+ if(a==='saveViewing')return calendarSlot(id,Number(rev))
+ const seen=a==='seenViewing'
+ if(!confirm(seen?'Xác nhận bạn đã xem phòng với người này?':'Gỡ lịch cũ cho cả hai để có thể hẹn lại?'))return
+ b.disabled=true
+ request('house',{to:id,rev:Number(rev),...(seen?{op:'viewing',stage:'visited',value:true}:{op:'appointment',choice:'cancel'})}).then(()=>{
+  if(page!=='edit')render()
+  if(modal.open&&b.isConnected)showNotices()
+  note(seen?'Đã ghi nhận bạn xem phòng.':'Đã gỡ lịch. Bạn có thể trao đổi giờ mới trong tin nhắn.')
+ }).catch(e=>note(e.message)).finally(()=>{b.disabled=false})
+}
+
+
 function noticeItems(){
  const items=[],now=Date.now()+clockOffset
  for(const p of threads()){
   const slot=p.note?.appointment
-  if(slot&&slot.when>now&&!p.note.visited&&!p.note.bothVisited&&!p.note.livingTogether){
-    const title=slot.accepted?(slot.when-now<=86400000?'Trong 24 giờ tới':'Đã thống nhất'):slot.mine?'Chờ phản hồi':'Mời bạn xem phòng'
+  const past=slot?.accepted&&slot.when+3600000<=now&&now-slot.when<7*86400000
+  if(slot&&(slot.when>now||past)&&!p.note.moved&&!p.note.visited&&!p.note.bothVisited&&!p.note.livingTogether){
+    const title=past?'Bạn đã xem phòng chưa?':slot.accepted&&slot.when-now<=3600000?'Trong giờ tới':slot.accepted?(slot.when-now<=86400000?'Trong 24 giờ tới':'Đã thống nhất'):slot.mine?'Chờ phản hồi':'Mời bạn xem phòng'
     const date=new Date(slot.when).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})
     const count=unread(p)
-   items.push({at:slot.when,name:p.name,label:title+' · '+date+' · '+meetingPlaces[slot.place],slot,id:p.id,rev:p.note.rev,chat:count?count+' tin chưa đọc':needsAnswer(p)?'Trả lời tin nhắn':'Nhắn tin'})
+   items.push({past,at:past?now+86400001:slot.when,name:p.name,label:title+' · '+date+' · '+meetingPlaces[slot.place],slot,id:p.id,rev:p.note.rev,chat:count?count+' tin chưa đọc':needsAnswer(p)?'Trả lời tin nhắn':'Nhắn tin'})
    continue
   }
   const n=unread(p)
@@ -3577,18 +3630,19 @@ function needDue(){
 }
 function showNotices(){
  if(!me||paused||hiddenByAdmin)return
- const items=noticeItems(),d=me.demand
+ const items=noticeItems(),d=me.demand,picks=freshPicks()
  const list=items.map(x=>x.slot?'<details open><summary>'+esc(x.name)+'</summary><p>'+esc(x.label)+'</p>'+
  (!x.slot.mine&&!x.slot.accepted?btn('slotAccept','Đồng ý lịch hẹn','primary',x.id):'')+
- btn('slotCancel',x.slot.mine||x.slot.accepted?'Hủy lịch':'Từ chối','',x.id)+btn('talk',x.chat,'',x.id)+'</details>':
+ (x.past?btn('seenViewing','Mình đã xem phòng','',x.id)+btn('missedViewing','Chưa gặp · Gỡ lịch cũ','',x.id):
+ (x.slot.accepted?btn('saveViewing','Lưu vào lịch','',x.id)+'<small>Nhập tệp để lưu lịch 1 giờ, nhắc '+(viewingAlarm(x.slot.when)?'trước '+viewingAlarm(x.slot.when)+' phút':'đúng giờ')+'. Nếu đổi hẹn, hãy sửa lịch đã lưu.</small>':'')+btn('slotCancel',x.slot.mine||x.slot.accepted?'Hủy lịch':'Từ chối','',x.id))+btn('talk',x.chat,'',x.id)+'</details>':
  btn(x.action,esc(x.name)+' · '+esc(x.label),'',x.id)).join('')
  open('<section class="homieIdeas rmAlerts"><h2>Thông báo</h2>'+
- (list||'<p>Bạn đã xem hết thông báo.</p>')+
+ (list||(picks?'':'<p>Bạn đã xem hết thông báo.</p>'))+picks+
  '<details '+(needDue()||!items.length?'open':'')+'><summary>'+(needDue()?'Bạn còn tìm người ở ghép?':'Nhu cầu ở ghép')+'</summary>'+
  '<p>'+(d?needLabels[d.state]+' · '+new Date(d.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa xác nhận')+'</p>'+
  '<p>Nhắc lại sau 14 ngày khi bạn đang tìm. Chọn đã tìm được hoặc tạm ngừng sẽ ẩn hồ sơ khỏi người mới và giữ các kết nối hiện có.</p>'+
  btn('setNeed',me.extra?.hidden?'Hiển thị lại và tìm bạn':'Mình vẫn đang tìm','','looking')+btn('setNeed','Đã tìm được bạn','','found')+btn('setNeed','Tạm ngừng tìm','','rest')+'</details></section>',false)
- for(const el of modal.querySelectorAll('[data-a=slotAccept],[data-a=slotCancel]'))el.dataset.rev=items.find(x=>x.slot&&x.id===el.dataset.id).rev
+ for(const el of modal.querySelectorAll('[data-a=slotAccept],[data-a=slotCancel],[data-a=seenViewing],[data-a=missedViewing],[data-a=saveViewing]'))el.dataset.rev=items.find(x=>x.slot&&x.id===el.dataset.id).rev
 }
 async function changeNotice(b){
  const {a,id}=b.dataset
@@ -3608,11 +3662,12 @@ async function changeNotice(b){
   note(a==='setNeed'?'Đã cập nhật nhu cầu.':a==='slotAccept'?'Đã xác nhận lịch hẹn.':'Đã rút lịch hẹn.')
  }catch(e){note(e.message)}finally{b.disabled=false}
 }
+setInterval(()=>{if(!document.hidden&&me&&page==='discover')updateReturnPanel()},60000)
 function updateReturnPanel(){
  const el=$('.rmReturn')
  if(!el||!me||paused||hiddenByAdmin)return
  const items=noticeItems(),due=needDue(),saved=people.filter(p=>p.saved).length
- const label=items.length?'Thông báo ('+items.length+') · '+(items[0].slot?items[0].label.split(' · ').slice(0,2).join(' · '):items[0].label):due?'Xác nhận nhu cầu ở ghép':'Thông báo'
+ const label=items.length?'Thông báo ('+items.length+') · '+(items[0].slot?items[0].label.split(' · ').slice(0,2).join(' · '):items[0].label):due?'Xác nhận nhu cầu ở ghép':'Thông báo và gợi ý'
  const state=JSON.stringify([label,saved,due])
  if(el.dataset.state===state)return
  el.dataset.state=state;el.hidden=false
@@ -4256,6 +4311,7 @@ document.onclick = async (e) => {
   if (!b) return;
   const a = b.dataset.a;
   if(a==='notices')return showNotices()
+  if(['seenViewing','missedViewing','saveViewing'].includes(a))return followViewing(b)
   if(['slotCancel','slotAccept','setNeed'].includes(a))return changeNotice(b)
   if(a==='findAfterQuiz'){
     modal.close()
