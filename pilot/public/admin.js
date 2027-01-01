@@ -799,6 +799,74 @@ function hnDetail(r,i){
  [['Cùng tìm phòng',r.seeking],['Đã có phòng',r.hosts],['Chỗ đã đăng',r.slots],['Chưa xác nhận gần đây',r.stale],['Ngân sách phổ biến',hnTop(r)],['Đã ở chung / đăng ký trong kỳ',r.moved+' / '+r.signups+' · '+pct(r.moved,r.signups)]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+
  '</dl><p>'+(gap>0?'Có thể thử mời thêm chủ phòng. Số người cùng tìm cao hơn số chỗ đăng '+gap+'.':r.slots?'Có thể giới thiệu các chỗ còn trống cho người cùng khu vực.':'Chưa đủ dữ liệu để gợi ý.')+'</p>'
 }
+function sharedJourney(f,csv){
+ const flow=f.ops?.shared
+ if(!flow)return ''
+ const labels=['Đã kết nối','Nhắn tin hai chiều','Đã lưu phòng','Cùng chọn một phòng','Đã hẹn xem','Đã xem phòng','Cùng xác nhận ở chung']
+ const rows=labels.map((label,i)=>{
+  const previous=flow.chain[i-1],n=flow.chain[i]
+  return {label,n,all:flow.any[i],rate:previous?pct(n,previous):'—',lost:i?previous-n:0}
+ })
+ const worst=rows.slice(1).filter(r=>r.lost).sort((a,b)=>b.lost-a.lost)[0]
+ csv.push(['Hành trình cặp hiện còn kết nối'],['Mốc','Đạt riêng','Đủ các bước','Tỷ lệ từ bước trước','Chưa ghi nhận tiếp'],...rows.map(r=>[r.label,r.all,r.n,r.rate,r.lost]))
+ return '<div class="pairReport49 flow51"><h3>Từ kết nối đến dọn vào</h3><p>Cặp còn kết nối, không gồm quản trị viên · Không áp dụng bộ lọc ngày.</p>'+
+ (worst?'<div class="flowHint">Mốc có chênh lệch lớn nhất <b>'+worst.label+' · '+worst.lost+' cặp</b></div>':'')+
+ rows.map((r,i)=>'<div class="pairRow49"><div><strong>'+(i+1)+'. '+r.label+'</strong><span>'+r.n+' cặp'+(i?' · '+r.rate:'')+'</span></div><progress value="'+r.n+'" max="'+(rows[0].n||1)+'"></progress><small>Đạt riêng mốc này · '+r.all+' cặp</small></div>').join('')+
+ '<p>Thanh màu đếm cặp có đủ bằng chứng từ đầu đến mốc này, không xét thứ tự thời gian. Tỷ lệ so với bước liền trước. Số riêng gồm cả cặp bỏ qua bước hoặc thiếu lịch sử.</p><p>Lưu và cùng chọn tính từ khi có tính năng, kể cả sau khi đổi ý. Tin nhắn dựa trên lịch sử còn lưu. Hẹn, xem và ở chung cần xác nhận hai phía, chưa chứng minh hai người dọn vào chính phòng đã chọn.</p></div>'
+}
+const source51={host:'Chủ trọ',facebook:'Facebook',zalo:'Zalo'}
+function partnerPanel(){
+ if(!D.partnerRooms)return ''
+ const rows=D.partnerRooms
+ const active=r=>r.live&&Date.now()-r.at<1209600000
+ const input=(name,label,type='text',props='')=>'<label>'+label+'<input required name="'+name+'" type="'+type+'" '+props+'></label>'
+ const options=(name,label,enumeration)=>'<label>'+label+'<select name="'+name+'">'+Object.entries(enumeration).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'
+ return '<div class="pairReport49"><details id="partner51"><summary>Nguồn phòng đối tác · '+rows.filter(active).length+' / '+rows.length+' tin đang hiện</summary>'+
+ '<p>Chỉ chủ dự án quản lý. Nhập tin được phép chia sẻ, không ghi địa chỉ cụ thể hoặc số điện thoại. Chỉ tin còn từ hai chỗ mới được gợi ý.</p>'+
+ '<form>'+input('name','Tên tin hoặc mã phòng','text','maxlength="55" placeholder="Ví dụ Phòng A · Văn Quán"'.replace('·','-'))+options('source','Nguồn',source51)+options('area','Khu vực',fields.area[1])+input('slots','Chỗ trống','number','min="1" max="6"')+input('price','Đồng/người/tháng · 0 nếu cần hỏi','number','min="0" max="100000000"')+input('url','Link công khai Facebook hoặc Zalo','url','maxlength="350" placeholder="https://…"')+'<button type="submit">Lưu nháp</button><button type="reset">Nhập mới</button></form><output role="status"></output>'+
+ rows.map((r,i)=>'<div class="pairRow49"><strong>'+esc(r.name)+' · '+esc(fields.area[1][r.area])+'</strong><small>'+source51[r.source]+' · '+r.slots+' chỗ · '+(r.price?r.price.toLocaleString('vi-VN')+' ₫/người':'Cần hỏi giá')+'</small><small>'+(!r.live?'Chưa hiển thị':active(r)?'Hiện đến '+new Date(r.at+1209600000).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Hết hạn')+'</small><div>'+[['edit','Sửa'],[active(r)?'pause':'show',active(r)?'Tạm ẩn':'Xác nhận đăng'],['remove','Xóa']].map(([a,t])=>'<button type="button" data-index="'+i+'" data-partner="'+a+'">'+t+'</button>').join('')+'</div></div>').join('')+'</details></div>'
+}
+function bindPartners(){
+ const root=view.querySelector('#partner51')
+ if(!root)return
+ const form=root.querySelector('form'),out=root.querySelector('output'),state=D
+ let old=null,busy=false
+ form.onreset=()=>{old=null;form.querySelector('button').textContent='Lưu nháp'}
+ async function save(op,r,fields={}){
+  if(busy)return
+  if(op==='show'&&!confirm('Bạn đã được phép chia sẻ công khai, đã kiểm tra liên kết, giá và chỗ trống? Tin sẽ hiển thị trong 14 ngày.'))return
+  if(op==='remove'&&!confirm('Xóa tin này khỏi nguồn phòng?'))return
+  if(op==='save'&&r?.live&&!confirm('Sửa tin sẽ chuyển về nháp và cần xác nhận đăng lại.'))return
+  if(op!=='save'&&(old||form.elements.namedItem('name').value)&&!confirm('Thao tác này sẽ bỏ nội dung đang nhập. Tiếp tục?'))return
+  busy=true;out.textContent='Đang lưu…'
+  try{
+   const data=await api('partnerRooms',{op,key:r?.id,version:r?.version||0,confirmed:op==='show',...fields})
+   if(state!==D)return
+   D.partnerRooms=data.rows
+   render()
+   const next=view.querySelector('#partner51')
+   next.open=true;next.querySelector('output').textContent='Đã cập nhật nguồn phòng.'
+   next.scrollIntoView({block:'start'})
+  }catch(e){out.textContent=e.message;out.scrollIntoView({block:'center'})}finally{busy=false}
+ }
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData(form))
+  for(const k of ['area','price','slots'])data[k]=Number(data[k])
+  save('save',old,data)
+ }
+ root.onclick=e=>{
+  const b=e.target.closest('[data-partner]')
+  if(!b||busy)return
+  const r=D.partnerRooms[b.dataset.index]
+  if(b.dataset.partner!=='edit')return save(b.dataset.partner,r)
+  old=r
+  for(const el of form.elements)if(el.name)el.value=r[el.name]
+  form.querySelector('button').textContent='Lưu thay đổi vào nháp'
+  form.elements.namedItem('name').focus()
+ }
+}
+
 function introResults(f,csv){
  const results=f.ops?.intros
  if(!results)return ''
@@ -866,7 +934,7 @@ function hnPanel(f,csv){
  const rows=f.districts.map((r,i)=>({...r,i})).sort((a,b)=>b.seeking-a.seeking||b.current-a.current||b.slots-a.slots||b.stale-a.stale)
  const first=rows[0]
  csv.push(['Hà Nội • nhu cầu xác nhận 14 ngày'],['Khu vực','Xác nhận','Cùng tìm','Có phòng','Chỗ đã đăng','Chưa xác nhận gần đây','Ngân sách phổ biến','Đăng ký trong kỳ','Đã ở chung','Tỷ lệ'],...rows.map(r=>[fields.area[1][r.i],r.current,r.seeking,r.hosts,r.slots,r.stale,hnTop(r),r.signups,r.moved,pct(r.moved,r.signups)]))
- return opsPanel(f,csv)+introResults(f,csv)+outcomePanel(f,csv)+marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
+ return sharedJourney(f,csv)+partnerPanel()+opsPanel(f,csv)+introResults(f,csv)+outcomePanel(f,csv)+marketPanel(rows,csv)+'<div class="hnDemand"><h3>Nhu cầu ở ghép tại Hà Nội</h3><p>Vị trí tương đối · Mỗi số là số hồ sơ cùng tìm phòng đã xác nhận trong 14 ngày. Chọn một điểm để xem khu vực.</p><div class="hnLayout"><div class="hnMap"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 -5 Q28 24 55 34 T80 105" stroke="#a5d9e8" stroke-width="5" fill="none"/><ellipse cx="44" cy="36" rx="7" ry="6" fill="#a5d9e8"/></svg>'+
  hnPoints.map(([x,y],i)=>{const r=f.districts[i],label=esc(fields.area[1][i])+' · '+r.seeking;return '<button type="button" data-hn="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+label+'" title="'+label+'" aria-pressed="'+(i===first.i)+'" data-live="'+!!r.seeking+'">'+r.seeking+'</button>'}).join('')+'</div><div><select aria-label="Khu vực Hà Nội">'+rows.map(r=>'<option value="'+r.i+'">'+esc(fields.area[1][r.i])+' · '+r.seeking+' cùng tìm</option>').join('')+'</select><div class="hnInfo" aria-live="polite">'+hnDetail(first,first.i)+'</div></div></div><p>Hồ sơ tính theo khu vực mong muốn, chỗ trống theo nơi đăng phòng. Chỉ xét hồ sơ hiển thị ngoài quản trị. Tỷ lệ ở chung tính riêng theo nhóm đăng ký trong kỳ, dựa trên xác nhận hai phía. Chênh lệch chỉ gợi ý hướng tiếp cận.</p></div>'
 }
 function bindHn(){
@@ -888,6 +956,7 @@ function bindHn(){
 }
 
 function bindHundred(){
+ bindPartners()
  bindHn()
  const timing=view.querySelector('.rmDur select')
  if(timing)timing.onchange=()=>{
@@ -2261,7 +2330,7 @@ function download(rows,title){
 window.addEventListener('pagehide',deny);
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 function idleReport(){
- return D&&!document.hidden&&!dlg.open&&!view.querySelector(".gxEditor[open]")&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
+ return D&&!document.hidden&&!dlg.open&&!view.querySelector(".gxEditor[open],#partner51[open]")&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&
   !getSelection()?.toString()&&(+period.value!==0||(start.value===D.s.from&&end.value===D.s.today))
 }
 function refreshDue(){

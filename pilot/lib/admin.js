@@ -180,7 +180,7 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
   total.days={}
   const pool=()=>({timing:Array.from({length:5},()=>({values:[],missing:0})),path:[0,0,0,0,0],moved:0,n:0,ready:0,paired:0,waiting:0,steps:[0,0,0,0,0,0],missing:[0,0,0]})
   const focus=total.focus={districts:fields.area[1].map(()=>({current:0,stale:0,seeking:0,hosts:0,slots:0,budgets:{},signups:0,moved:0})),active:0,staff:0,recent:0,previous:0,all:pool(),by:Object.fromEntries(Object.keys(campaigns).map(c=>[c,pool()]))}
-  const ops=focus.ops={outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
+  const ops=focus.ops={shared:{any:Array(7).fill(0),chain:Array(7).fill(0)},outcomes:{area:{},budget:{},fit:{}},hello:0,ready:0,pending:0,soon:0,checkIn:0,deciding:0,living:0}
   const answerers=new Set(),visitReasons=Array(6).fill(0)
   ops.intros=Array.from({length:6},()=>({sent:0,accepted:0,declined:0,closed:0,fast:0,timed:0,ms:0}))
   const staff=u=>!!(u.delegate||u.adminSession||ownerSub&&u.googleSub===ownerSub)
@@ -449,6 +449,14 @@ export function overview(users,me,b,now,check,includePath=false,ownerSub=null){
         }
         const start=u.activity?.[v.id]?.since||v.activity?.[u.id]?.since||0
         const replied=(a,b)=>a.messages.some(m=>m.to===b.id&&m.at>=start&&m.at<=now)
+        const bothMarked=k=>home?.[k]?.includes(u.id)&&home[k].includes(v.id)
+        const steps=[true,replied(u,v)&&replied(v,u),windowTime(home?.firstRoomSaved),windowTime(home?.firstRoomAgreed),bothMarked('planned'),bothMarked('visited'),bothMarked('residents')]
+        let continuous=true
+        steps.forEach((yes,i)=>{
+          if(yes)ops.shared.any[i]++
+          else continuous=false
+          if(continuous)ops.shared.chain[i]++
+        })
         if(done)ops.living++
         else if(visited.length===2)ops.deciding++
         else if(visited.length||slot?.accepted&&slot.when+3600000<=now)ops.checkIn++

@@ -3895,7 +3895,7 @@ window.addEventListener('resize',queueComposerCheck)
 function pairSearchButton(p,compact=false){
  return p.note?.livingTogether||p.note?.moved?'':btn('findPairRooms',compact?'Tìm phòng':'Tìm phòng cho hai người','outline',p.id)
 }
-async function findPairRooms(id,start=0){
+async function findPairRooms(id,start=0,showSaved=false){
  const peer=threads().find(x=>x.id===id)
  if(!peer||!me||paused||hiddenByAdmin)return
  const owner=draftKey
@@ -3906,22 +3906,54 @@ async function findPairRooms(id,start=0){
   const d=await res.json()
   if(!root.isConnected||!modal.open||owner!==draftKey)return
   if(!res.ok||!Array.isArray(d.choices))throw Error(d.error||'Không tải được danh sách phòng.')
-  const rows=d.choices
-  const card=(r,i)=>'<article class="fitBox"><small>'+esc(fields.area[1][r.area])+' · '+r.slots+' chỗ'+(r.size?' · '+Number(r.size)+' m²':'')+'</small><h3>'+(r.price?vnd(r.price)+' / người':'Cần hỏi giá')+'</h3><p>'+esc(r.name)+' · '+(r.areaMatches===2?'Đúng khu cả hai chọn':'Đúng khu một người chọn')+'</p>'+
+  const saved=d.board||[],rows=[...d.choices,...saved]
+  const labels={yes:'Ưu tiên',maybe:'Cân nhắc',no:'Bỏ qua'}
+  const sources={host:'Chủ trọ',facebook:'Facebook',zalo:'Zalo'}
+  const card=(r,i)=>{
+   if(r.unavailable)return '<article class="fitBox"><p>Tin đã thay đổi hoặc không còn phù hợp.</p>'+btn('remove','Gỡ khỏi danh sách','',i)+'</article>'
+   const shared=Number.isInteger(r.index)
+   const known=saved.some(x=>x.id===r.id&&x.version===r.version)
+   const link=r.source?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Xem tin gốc</a>':btn('pairListing','Xem phòng','outline',i)
+   return '<article class="fitBox">'+(r.agreed?'<b>Hai bạn cùng chọn</b><br>':'')+
+    '<small>'+esc(fields.area[1][r.area])+' · '+r.slots+' chỗ'+(r.size?' · '+Number(r.size)+' m²':'')+'</small><h3>'+(r.price?vnd(r.price)+' / người':'Cần hỏi giá')+'</h3><p>'+esc(r.name)+(r.source?' · '+sources[r.source]:'')+' · '+(r.areaMatches===2?'Đúng khu cả hai chọn':'Đúng khu một người chọn')+'</p>'+
     (r.price?'<p>Hai người <b>'+vnd(r.price*2)+'/tháng</b></p>':'')+
-    '<div class="rmActions">'+btn('pairListing','Xem phòng','outline',i)+btn('pairDate','Soạn lời hẹn','primary',i)+'</div></article>'
-  root.innerHTML='<h2>Bạn và '+esc(peer.name)+'</h2><p>Tối đa '+vnd(d.limit)+'/người mỗi tháng · Chưa tính phí và cọc.</p><small>Ưu tiên khu vực hai bạn chọn. Hỏi lại giá và chỗ trống trước khi hẹn.</small>'+
-   (rows.length?'<h3>'+d.total+' tin còn từ hai chỗ</h3>'+rows.map(card).join(''):'<p>'+(start?'Danh sách đã thay đổi.':'Chưa có tin phù hợp. Hãy cùng xem lại khu vực và ngân sách.')+'</p>')+
-   '<div class="rmActions">'+(start?btn('pairPrev','Trang trước'):'')+(start+rows.length<d.total?btn('pairNext','Trang sau'):'')+btn('movePlan49','Tính chi phí','outline',id)+'</div>'
+    (shared?'<small>Bạn · '+(labels[r.mine]||'Chưa chọn')+'<br>'+esc(peer.name)+' · '+(labels[r.other]||'Chưa chọn')+'</small><div class="rmActions">'+Object.entries(labels).map(([k,v])=>btn(k,v,k===r.mine?'primary':'outline',i)).join('')+'</div>':'')+
+    '<div class="rmActions">'+link+btn('pairDate','Soạn lời hẹn','primary',i)+'</div>'+
+    (shared?btn('remove','Gỡ khỏi danh sách','',i):known?'<small>Đã lưu chung</small>':btn('pairKeep','Lưu cho cả hai','outline',i))+'</article>'
+  }
+  const sharedTab=showSaved&&saved.length>0
+  root.innerHTML='<h2>Bạn và '+esc(peer.name)+'</h2><p>Tối đa '+vnd(d.limit)+'/người mỗi tháng · Chưa tính phí và cọc.</p>'+
+    '<div class="rmActions">'+btn('pool','Tìm phòng',sharedTab?'outline':'primary')+btn('shortlist','Đã lưu ('+saved.length+')',sharedTab?'primary':'outline')+'</div>'+
+    (d.unavailable?'<p>Chưa tải được nguồn đối tác. Hãy kiểm tra lại sau.</p>':'')+
+    (sharedTab?'<small>Mỗi người ưu tiên một phòng. Cả hai đều thấy lựa chọn của nhau. Chọn phòng không đồng nghĩa với đặt chỗ.</small>'+saved.map((r,i)=>card(r,i+d.choices.length)).join(''):
+     '<small>Kiểm tra lại giá và chỗ trống với người đăng. Tin đối tác mở ngoài website.</small>'+
+     (d.choices.length?'<h3>'+d.total+' tin còn từ hai chỗ</h3>'+d.choices.map(card).join(''):'<p>'+(start?'Danh sách đã thay đổi.':'Chưa có tin phù hợp. Hãy cùng xem lại khu vực và ngân sách.')+'</p>'))+
+    '<div class="rmActions">'+(!sharedTab&&start?btn('pairPrev','Trang trước'):'')+(!sharedTab&&start+d.choices.length<d.total?btn('pairNext','Trang sau'):'')+btn('movePlan49','Tính chi phí','outline',id)+'</div>'
+
   root.querySelectorAll('article.fitBox').forEach(el=>{el.style.margin='4px 0';el.style.padding='16px'})
   root.onclick=async e=>{
    const b=e.target.closest('[data-a]')
    if(!b||b.dataset.a==='movePlan49')return
    e.stopPropagation()
-   const a=b.dataset.a
+   const a=b.dataset.a==='pairKeep'?'save':b.dataset.a
    if(a==='pairPrev'||a==='pairNext')return findPairRooms(id,Math.max(0,start+(a==='pairPrev'?-5:5)))
+   if(a==='pool'||a==='shortlist'){
+    if(a==='shortlist'&&!saved.length)return note('Chọn Lưu cho cả hai trên một tin phòng.')
+    return findPairRooms(id,0,a==='shortlist')
+   }
    const r=rows[Number(b.dataset.id)]
    if(!r||owner!==draftKey||!threads().some(x=>x.id===id))return
+   if(['save','remove','yes','no','maybe'].includes(a)){
+    if(a==='remove'&&!confirm('Gỡ phòng và lựa chọn của cả hai khỏi danh sách chung?'))return
+    if(a==='yes'&&saved.some(x=>x.mine==='yes'&&x.id!==r.id)&&!confirm('Đổi phòng ưu tiên của bạn?'))return
+    b.disabled=true
+    try{
+     await request('house',{op:'shortlist',to:id,rev:d.rev,choice:a,index:r.index,key:r.id,listingVersion:r.version})
+     if(root.isConnected&&modal.open&&owner===draftKey)return findPairRooms(id,0,true)
+    }catch(err){if(root.isConnected){note(err.message);b.disabled=false}}
+    return
+   }
+
    if(a==='pairListing'){
     b.disabled=true
     try{

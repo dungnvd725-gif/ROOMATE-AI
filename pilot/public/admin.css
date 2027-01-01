@@ -1175,3 +1175,13 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .pairRow49 small{font-size:13px;color:#50665f}
 
 .introReport50 .pairRow49{margin:0;padding:16px 0}.introReport50 .pairRow49 small{line-height:1.55}.introReport50 .pairRow49 progress::-webkit-progress-value{background:#24689c}
+
+.flow51 .flowHint{background:#084f47;color:white;padding:16px;border-radius:14px;margin:12px 0}
+.flow51 .flowHint b{display:block;font-size:18px;margin-top:4px}
+#partner51 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+#partner51 label{display:grid;gap:6px;min-width:0;font-size:14px;color:#214d44}
+#partner51 input,#partner51 select{min-width:0;width:100%;box-sizing:border-box;font-size:16px}
+#partner51 button{min-height:44px;padding:8px 14px}
+#partner51 output{color:#055c50;font-weight:700}
+#partner51 .pairRow49>div{justify-content:flex-start;gap:8px}
+@media(max-width:640px){#partner51 form{grid-template-columns:1fr}#partner51{padding:6px}}
