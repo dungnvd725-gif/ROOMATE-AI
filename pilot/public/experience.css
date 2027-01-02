@@ -877,3 +877,58 @@ body .mailGrid article p time{display:block;margin-top:5px;line-height:1.4}
 @media (max-width:700px){
  body footer .footLead{padding-inline-end:48px;flex-wrap:wrap;row-gap:12px}
 }
+
+/* Connect 62: keep the 59 layout, including the five existing steps. */
+@media screen and (max-width:700px){
+ /* Keep field outlines and validation text clear of sticky actions. */
+ body:has(#edit) .miuDock .miuNote{display:none}
+ body dialog:has(#join,.profileSheet){scroll-padding-block:72px 84px}
+ body .wizard[data-pocket] .progress button small{
+  font-size:clamp(11px,3.05vw,12px);line-height:1.35;max-width:100%;text-wrap:balance
+ }
+ body .wizard[data-pocket] .progress button{gap:3px;padding-block:6px}
+ body .wizard .stage :is(legend,summary,.avatarInfo small){line-height:1.5;overflow-wrap:anywhere}
+ body .wizard .stage :is(input,textarea)::placeholder{ text-overflow:ellipsis }
+ body :is(#join,#login) input[name=login],body #phrase,body .lookupField input{text-overflow:ellipsis}
+ body .wizard .stage .pairs>label{min-width:0}
+ body .wizard .stage .pairs>label>:is(input,select){margin-top:6px}
+ body header nav .tabs button .counter{font-size:11px;line-height:1;min-width:17px;height:17px;padding-inline:4px}
+ body .rmProfile .passport .identityDetails h3{padding-inline-end:24px}
+ body .passport .identityMeta .identityGender{padding-left:0;border-left:0}
+ body .passport .identityMeta{column-gap:14px;row-gap:6px}
+ body .passport .traits :is(small,strong){line-height:1.45;overflow-wrap:anywhere}
+ body .passport .traits strong{display:block;margin-top:3px}
+ body .rmMenuIntro>div:last-child,body .rmMenuItem>span,body .entry .card h3,
+ body .hubPick>span,body .compare58 :is(h3,dt,dd),body .livingTools button{min-width:0;overflow-wrap:anywhere}
+ body .rmMenuIntro h2,body .entry .card h3,body .compare58 h3{line-height:1.38;text-wrap:pretty}
+ body .compare58 dl>div{gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+ body .compare58 dd{margin-inline-start:auto;text-align:end}
+ body .mailbox #mailList button>span>small{line-height:1.5}
+ body .mailbox .mailGrid.reading .mailTools{row-gap:5px;padding-block:5px}
+ body .mailbox .mailGrid.reading .mailTools #mailStatus{line-height:1.45;text-align:end;margin-inline-start:auto}
+ body .mailbox .mailGrid.reading #msgs p{line-height:1.52;overflow-wrap:anywhere;word-break:normal}
+ body .mailbox .mailGrid.reading #chat textarea{line-height:1.45;overflow-wrap:anywhere}
+}
+@media screen and (max-width:360px){
+ body .wizard[data-pocket] .progress,body dialog #join.wizard .progress{padding-inline:0;gap:4px}
+ body .wizard[data-pocket] .progress button small{letter-spacing:-.1px}
+ body .passport .identityMeta{row-gap:5px}
+ body .mailbox .mailGrid.reading .mailTop .peerName span{font-size:13px;line-height:1.38}
+ body .mailbox .mailGrid.reading .mailTop .peerName .pic{width:30px;height:30px;flex:none}
+}
+@media screen and (max-height:500px) and (max-width:700px){
+ body .mailbox .mailGrid.reading .mailTools{padding-block:2px;row-gap:2px}
+ body .mailbox .mailGrid.reading #chat textarea{max-height:calc(3lh + 24px);overflow-y:auto}
+ body .mailbox .mailGrid.reading #msgs{scroll-padding-block:8px}
+}
+@media screen and (max-height:500px) and (max-width:700px){
+ /* Keep scrollable lines inside the rounded edge instead of painting over the padding. */
+ body .mailbox .mailGrid.reading #chat textarea[name=text]{
+  padding-block:0;border:11px solid transparent;padding-inline:3px;line-height:24px;max-height:94px;
+  box-shadow:0 0 0 1px #b6d1ca
+ }
+ body .mailbox .mailGrid.reading #chat textarea[name=text]:focus{
+  box-shadow:0 0 0 1px #007363;outline-offset:1px
+ }
+}
+

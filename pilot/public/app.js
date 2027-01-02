@@ -4283,6 +4283,32 @@ function inbox(){
  }
  counters()
 }
+// Nudge only an obscured wizard field when a mobile keyboard changes the visible area.
+let wizardFrame=0
+function checkWizardField(){
+ if(wizardFrame)return
+ wizardFrame=requestAnimationFrame(()=>{
+  wizardFrame=0
+  const field=document.activeElement, viewport=window.visualViewport
+  if(!field?.matches('.wizard .stage :is(input,select,textarea)')||field.matches('[aria-expanded=true]')||viewport?.scale>1.01)return
+  const form=field.closest('.wizard'), panel=field.closest('dialog')
+  const box=panel?.getBoundingClientRect(), bar=panel?.querySelector('.dialogBar')
+  const actions=form.querySelector(':scope > .controls')
+  const y=viewport?.offsetTop||0
+  let top=Math.max(y,box?.top||0)+12
+  let bottom=Math.min(y+(viewport?.height||innerHeight),box?.bottom??Infinity)-14
+  if(bar&&getComputedStyle(bar).position==='sticky')top=Math.max(top,bar.getBoundingClientRect().bottom+10)
+  if(actions&&getComputedStyle(actions).position==='sticky')bottom=Math.min(bottom,actions.getBoundingClientRect().top-12)
+  const rect=field.getBoundingClientRect()
+  if(!rect.height||bottom-top<rect.height)return
+  const delta=rect.bottom>bottom?Math.ceil(rect.bottom-bottom):rect.top<top?Math.floor(rect.top-top):0
+  if(delta)(panel||window).scrollBy({top:delta,behavior:'instant'})
+ })
+}
+document.addEventListener('focusin',e=>{if(e.target.closest('.wizard'))checkWizardField()})
+window.visualViewport?.addEventListener('resize',checkWizardField)
+window.addEventListener('resize',checkWizardField)
+
 // Keep the composer visible on short webviews, including the iOS keyboard resize.
 let composerFrame=0
 function queueComposerCheck(){
@@ -4303,6 +4329,10 @@ function queueComposerCheck(){
        const atBottom=log&&log.scrollHeight-log.scrollTop-log.clientHeight<72
        grid.style.height=pane+'px'
        grid.style.minHeight='0'
+       // Keep the last typed line visible after the keyboard changes height.
+       const input=form.querySelector('textarea')
+       if(input&&input===document.activeElement&&input.selectionStart===input.value.length&&input.scrollHeight>input.clientHeight)
+         input.scrollTop=input.scrollHeight
        if(atBottom)log.scrollTop=log.scrollHeight
      }else{
        grid.style.removeProperty('height')
