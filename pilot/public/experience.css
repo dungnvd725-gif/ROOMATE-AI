@@ -828,3 +828,52 @@ body:has(#market55) .miuDock .launcher img{width:40px}
  body #market55 .budget58+.line55,body #market55 .budget58+.line55+.line55{display:inline-flex;width:50%;margin:14px 0 4px;vertical-align:middle}
  body #market55 .budget58+.line55+.line55{justify-content:flex-end}
 }
+
+/* Connect 61 — retain the 59 layout and typefaces. */
+body :is(.identityDetails,.hubInfo,.mailTop .peerName,#mailList button>span,.rmTitle>div:first-child){min-width:0}
+body :is(.identityDetails h3,.hubInfo h3,.passport .about,.rmTitle p,.mailGrid article p){overflow-wrap:anywhere}
+body .mailGrid article p time{display:block;margin-top:5px;line-height:1.4}
+@media (max-width:700px){
+ body:not(:has(#market55)) .miuDock:not([style*="--lift"]){margin-bottom:var(--avoid,0px)}
+ body header nav:has(.tabs) .tabs button:not([data-a=edit]){
+  font-size:clamp(12px,3.1vw,14px);line-height:1.3;letter-spacing:0;min-width:0
+ }
+ body .rmTitle h1{line-height:1.25}
+ body .rmTitle p{margin-top:6px;line-height:1.5}
+ body :is(.identityDetails,.hubInfo) h3{line-height:1.36;margin-bottom:6px}
+ body .hubFoot{flex-wrap:wrap;gap:10px}
+ body .hubNav button{line-height:1.35;gap:5px}
+ body .mailbox :is(#mailList button>span>strong,.mailTop .peerName span){
+  display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.35
+ }
+ body #mailList button>span>strong{margin-bottom:4px}
+ body .mailbox .mailGrid.reading .mailTop{gap:4px;padding-inline:6px}
+ body .mailbox .mailGrid.reading .mailTop .peerName span{font-size:14px}
+ body :is(#edit,#join) .stage label{line-height:1.45}
+ body :is(#edit,#join) .stage .pairs>label{margin-block:6px}
+ body :is(#edit,#join) :is(input,select,textarea,button){scroll-margin-block:20px 100px}
+ body .wizard .progress button{line-height:1.3;padding-inline:2px;min-width:0}
+ body .wizard .progress button small{font-size:11px;line-height:1.3}
+ body .finder .qField label{line-height:1.4}
+ body :is(.pkFit,.mailNotice,.hubPick) span{min-width:0;overflow-wrap:anywhere}
+}
+@media (max-width:365px){
+ body>header nav:has(>button[data-a=login]){gap:3px;padding-inline:6px;width:100%}
+ body>header nav:has(.brand) button:is([data-a=login],[data-a=join]){padding-inline:5px;font-size:clamp(13px,.8125rem,14px)}
+ body .mailbox .mailGrid.reading .mailTop .peerName{gap:4px;padding-inline:0}
+ body .mailbox .mailGrid.reading .mailTop button[data-a=nest]{padding-inline:5px}
+}
+@media (max-width:700px){
+ body #edit.wizard>.controls{padding-right:52px}
+ body .wizard .stage :is(input,textarea,select){scroll-margin-bottom:110px}
+}
+@media (max-width:350px){
+ body header nav:has(.tabs) .tabs button:not([data-a=edit]){font-size:11.5px;letter-spacing:-.15px}
+}
+@media (min-width:701px){
+ body:not(:has(#market55)) .miuDock:not([style*="--lift"]){margin-bottom:var(--avoid,0px)}
+}
+@media (max-width:700px){
+ body footer .footLead{padding-inline-end:48px;flex-wrap:wrap;row-gap:12px}
+}

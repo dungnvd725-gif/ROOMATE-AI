@@ -1234,3 +1234,14 @@ section.hundred{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;background
 .lease56 strong{font-size:30px;color:#04695b}
 .lease56 progress{display:block;width:100%;height:9px;margin:4px 0 10px;accent-color:#097869}
 .lease56 progress:not(:first-of-type){accent-color:#75928b}
+
+/* Connect 61 — allow long metrics and labels to wrap on narrow screens. */
+@media screen and (max-width:700px){
+ #workspace .lease56>div{flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+ #workspace .lease56>div span{min-width:0;line-height:1.45;overflow-wrap:anywhere}
+ #workspace .lease56>div strong{white-space:nowrap}
+ #workspace .kpis section{min-width:0}
+ #workspace .kpis section :is(span,small){line-height:1.45;overflow-wrap:anywhere}
+ #workspace .kpis section strong{line-height:1.3;font-size:clamp(20px,6vw,26px);overflow-wrap:anywhere}
+ #workspace .top #stamp{line-height:1.5}
+}

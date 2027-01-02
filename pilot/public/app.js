@@ -2408,24 +2408,29 @@ function mountHomie(){
   if(!rest)dock.classList.add('moving')
   clearTimeout(rest);rest=setTimeout(()=>{dock.classList.remove('moving');rest=0;placeHomie()},220)
  },{passive:true})
- // Keep the floating control clear of landing-page actions at rest.
- const phone=matchMedia('(max-width:700px)')
+ // Keep the floating control clear of page actions at rest.
+ 
  function placeHomie(){
   if(drag||dock.style.getPropertyValue('--lift'))return
-  const page=phone.matches&&$('.landing')
+  const page=!$('#market55')&&$('main')
   if(!page){dock.style.removeProperty('--avoid');return}
   if(modal.open||!dock.offsetWidth)return
   const rect=dock.getBoundingClientRect()
   const bottom=rect.bottom+(parseFloat(dock.style.getPropertyValue('--avoid'))||0)
-  const targets=Array.from(page.querySelectorAll('button,a[href],input,summary,select'),el=>el.getBoundingClientRect())
+  const targets=Array.from(document.querySelectorAll('main :is(button,a[href],input,summary,select,textarea),footer :is(button,a[href])'),el=>{
+   const box=el.getBoundingClientRect()
+   // Permit overlap with district artwork only, keeping every caption clear.
+   const label=el.matches('[data-a=district]')&&el.querySelector('strong')
+   return label?{width:box.width,left:box.left,right:box.right,top:label.getBoundingClientRect().top,bottom:box.bottom}:box
+  })
    .filter(r=>r.width&&r.right>rect.left-6&&r.left<rect.right+6&&r.top<bottom+6)
    .sort((a,b)=>b.bottom-a.bottom)
   let y=bottom
   for(const r of targets){
    if(r.bottom<=y-rect.height-6)break
-   if(r.top<y+6)y=r.top-8
+   if(r.top<y+6)y=r.top-16
   }
-  dock.style.setProperty('--avoid',bottom-y<=Math.min(185,innerHeight/3)?(bottom-y)+'px':'0px')
+  dock.style.setProperty('--avoid',bottom-y<=Math.min(360,innerHeight*.48)?(bottom-y)+'px':'0px')
  }
  placeHomie()
  window.addEventListener('resize',placeHomie,{passive:true})
@@ -4259,7 +4264,7 @@ function inbox(){
  const p=threads().find(x=>x.id===activePeer)
  if(!p)activePeer=''
  main.innerHTML='<section class="wrap mailbox">'+memberTitle('chat','Tin nhắn',threads().length?threads().length+' cuộc trò chuyện':'Nhắn tin sau khi cả hai cùng kết nối.',btn("checkMail","Làm mới","outline"))+'<div class="mailGrid '+(p?'reading':'')+'"><aside><h3>Cuộc trò chuyện</h3>'+(threads().length?'<label class="rmThreadSearch">'+lens+'<input type="search" maxlength="60" id="rmThreadFind" autocomplete="off" placeholder="Tìm theo tên" aria-label="Tìm cuộc trò chuyện theo tên"></label>':'')+'<div id="mailList">'+threadList('')+'</div></aside>'+
- (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Hành trình','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><textarea rows="1" autocomplete="off" name="text" aria-label="Tin nhắn" enterkeyhint="enter" placeholder="Nhắn cho '+esc(p.name)+'…" maxlength="350" required></textarea><button class="primary">Gửi</button></form></article>':
+ (p?'<article><div class="mailTop">'+'<button type="button" data-a="talk" class="backList" aria-label="Danh sách cuộc trò chuyện">'+icon('M15 5L8 12L15 19')+'</button>'+btn('detail',portrait(p)+'<span>'+esc(p.name)+'</span>','peerName',p.id)+btn('nest',p.note?.livingTogether?'Sống chung':'Hẹn xem','',p.id)+'</div><div id="msgs" role="log" aria-label="Tin nhắn với '+esc(p.name)+'"></div><div class="mailTools">'+btn("suggest","Homie gợi ý")+btn('nextTogether','Hành trình','routeBtn',p.id)+'<div class="quickFaces">'+['👋','😊','👍'].map(face=>btn('addEmoji',face,'',face)).join('')+'</div><small id="mailStatus">Tự cập nhật khi mở trang</small></div><form id="chat" data-peer="'+p.id+'"><textarea rows="1" autocomplete="off" name="text" aria-label="Nhắn cho '+esc(p.name)+'" enterkeyhint="enter" placeholder="Nhập tin nhắn…" maxlength="350" required></textarea><button class="primary">Gửi</button></form></article>':
  '<article class="mailEmpty">'+memberDrawing('chat')+'<h2>'+(threads().length?'Chọn một cuộc trò chuyện':'Chưa có cuộc trò chuyện')+'</h2><p>Chỉ hai người đã kết nối mới có thể nhắn tin cho nhau.</p>'+btn('connections','Xem kết nối','primary')+'</article>')+'</div></section>'
  if(p){
    messages(p)
