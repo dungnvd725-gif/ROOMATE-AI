@@ -932,3 +932,71 @@ body .mailGrid article p time{display:block;margin-top:5px;line-height:1.4}
  }
 }
 
+
+/* Connect 63 — spacing in secondary views, using the existing typefaces and colours. */
+body .nest article>button[data-a=findPairRooms]+button[data-a=movePlan49]{margin:8px 0 0 8px}
+body .nest :is(.visitStep,.bookTotal,.nestPeer,.nestPick)>*{min-width:0;overflow-wrap:anywhere}
+body .pkPlan .rmMeetExtras>small{display:block;margin:8px 0 14px;line-height:1.5}
+body .pkPlan .rmMeetExtras>summary{line-height:1.5;padding-block:10px}
+body .pkPlan .rmMeetExtras>p:has(#pkBudget:empty){margin:0}
+body .nest .bookTotal strong,body .ledger .estimate strong,body .duetPath time{font-variant-numeric:tabular-nums}
+@media screen and (max-width:700px){
+ body dialog :is(.nest,.rmRoute,.ledger,.pkPlan,.hnIndex,#conversation,#roomForm,.rmAlerts){min-width:0;overflow-wrap:anywhere}
+ body dialog :is(.nest article h3,.ledger h2,.rmRoute h2,#conversation h3,.pkPlan h2,#roomForm h2,.hnIndex h2){
+  font-size:clamp(20px,5.7vw,24px);line-height:1.33;letter-spacing:-.015em;text-wrap:pretty
+ }
+ body .nest article h3{margin:4px 0 10px}
+ body .nest :is(#agreement,#expense){margin:20px 0;gap:12px}
+ body .nest :is(#agreement,#expense)>h3{margin:0}
+ body .nest #agreement>p{margin:0;line-height:1.55}
+ body .nest .nestCover b{display:block;line-height:1.5;text-wrap:pretty}
+ body .nest .nestTabs button{min-height:46px;line-height:1.35;padding-inline:5px}
+ body .nest .nestTopics{gap:8px}
+ body .nest .nestTopics button{min-height:44px;line-height:1.4}
+ body .nest .visitStep{row-gap:8px}
+ body .nest .visitStep small{margin:3px 0 0;line-height:1.45}
+ body dialog :is(#roomForm,.pkPlan,#expense,#movePlan49,#costs) label{line-height:1.45;min-width:0}
+ body dialog :is(#roomForm,.pkPlan,#expense,#movePlan49,#costs) :is(input:not([type=checkbox],[type=radio],[type=file]),textarea,select){
+  max-width:100%;min-width:0;scroll-margin-block:76px 24px;font-size:16px;text-overflow:ellipsis
+ }
+ body .ledger #costs{gap:12px 10px}
+ body .ledger #costs label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;margin:0;font-size:14px}
+ body .ledger #costs input{margin:0;padding-inline:8px;font-variant-numeric:tabular-nums}
+ body dialog #roomForm .pairs{row-gap:14px}
+ body dialog #roomForm .pairs>label{margin-block:0}
+ body .pkPlan :is(label,summary){font-size:15px}
+ body .pkPlan label{gap:6px}
+ body .pkPlan .rmMeetExtras>summary{min-height:44px}
+ body .mailbox .mailTop .findMessages{gap:8px 6px;padding:4px 2px}
+ body .mailbox .findMessages small[role=status]{line-height:1.4;font-size:13px;font-variant-numeric:tabular-nums}
+ body .mailbox .findMessages small:empty{display:none}
+ body dialog .hnRow>span{min-width:0;line-height:1.45}
+ body dialog .hnRow small{display:block;margin-top:3px}
+ body dialog .hnSearch input{text-overflow:ellipsis}
+ body .rooms55 article :is(h3,strong,p){overflow-wrap:anywhere;line-height:1.45}
+ body .rooms55 article .line55{gap:8px;flex-wrap:wrap}
+ body .rooms55 article .badge55{line-height:1.4}
+ body .rmRoute .duetPath{line-height:1.5}
+ body .rmRoute .duetPath small{line-height:1.45}
+ body #filters .rmFilterJumps{justify-self:stretch;width:100%;gap:8px}
+ body #filters .rmFilterJumps button{width:100%;padding:8px 6px;line-height:1.4}
+ body #filters fieldset legend{line-height:1.45;margin-bottom:6px}
+}
+@media screen and (max-width:560px){
+ body .nest article>button:is([data-a=findPairRooms],[data-a=movePlan49]){display:flex;width:100%;justify-content:center;align-items:center;line-height:1.4;padding:10px 12px;min-height:46px}
+ body .nest article>button[data-a=findPairRooms]+button[data-a=movePlan49]{margin:10px 0 0}
+ body .mailbox .mailTop .findMessages button:last-child{margin-inline-start:auto}
+ body .mailbox .mailTop .findMessages input{flex:1 0 100%}
+ body #filters .rmFilterJumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:700px){
+ body .pkPlan details.rmMeetExtras>label{display:grid;gap:6px;margin-block:0}
+ body .pkPlan details.rmMeetExtras>label+label{margin-top:14px}
+ body .pkPlan details.rmMeetExtras>label>input{margin:0}
+ body .nest article .viewSteps{gap:12px}
+ body .nest article .viewSteps :is(h3,p){margin-block:0}
+ body .nest :is(.bookTotal,.viewSteps)>small{margin:0;line-height:1.5}
+ body #filters fieldset>div>label:has(>.rmChoice),body #filters fieldset>div>label>span:has(>.rmChoice){display:flex;flex-direction:column;height:100%;min-width:0}
+ body #filters fieldset .rmChoice{flex:1 0 auto;line-height:1.4}
+ body .resultsList .entry details>summary{min-height:40px;line-height:1.45}
+}
